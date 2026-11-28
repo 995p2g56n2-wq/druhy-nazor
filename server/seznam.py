@@ -13,7 +13,8 @@ Spouští ho GitHub každých 15 minut (.github/workflows/seznam.yml). Udělá t
 
 Server nezná text zpráv, jména ani čísla seniorů. Telefony se poznají jen podle náhodného označení,
 a i to se ukládá jen zahashované. Dokud věc nenahlásí aspoň 3 telefony, ukládá se jen její otisk (hash),
-takže omylem nahlášené číslo kamaráda se nikde neobjeví čitelně.
+takže omylem nahlášené číslo kamaráda se nikde neobjeví čitelně. Telefonní čísla se nezveřejňují
+čitelně nikdy, ani po 3 hlášeních: ven jde jen jejich otisk (otisky.txt), telefon si porovná otisk sám.
 
 Použití: python seznam.py <složka s daty>
 Bez internetu se dá vyzkoušet: SEZNAM_HLASENI=soubor.jsonl (řádky ve tvaru odpovědi ntfy).
@@ -60,6 +61,11 @@ PROTECTED_NUMBERS = {
 }
 
 # Výjimky: čísla a stránky, které někdo nechal vyřadit (omylem nahlášené). Nikdy se nezveřejní.
+def otisk(number):
+    """Otisk telefonního čísla (stejný výpočet jako SharedList.otisk v aplikaci)."""
+    return hashlib.sha256(("postarano-cislo-v1:" + number).encode("utf-8")).hexdigest()[:20]
+
+
 VYJIMKY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vyjimky.txt")
 # Adresa serveru na čtení dopisů (server/dopisy). Prázdná = aplikace čte dopisy jen v telefonu.
 DOPISY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dopisy-adresa.txt")
@@ -188,7 +194,8 @@ def apply_reports(state: dict, lines, now: int) -> int:
         it["h"][who] = [r, ts]       # od jednoho telefonu platí jen poslední verdikt
         scam = sum(1 for v in it["h"].values() if v[0] == "s")
         if scam >= MIN_REPORTERS:
-            it["x"] = x              # čitelně až po 3 nezávislých hlášeních
+            # zveřejní se až po 3 nezávislých hlášeních; číslo jen jako otisk, stránka čitelně
+            it["x"] = otisk(x) if t == "n" else x
         counted += 1
     # Úklid: stará hlášení, vyřazená čísla a stránky, staré denní limity
     limit = now - WINDOW_DAYS * 86400
@@ -321,6 +328,11 @@ def main():
             state = json.load(f)
     now = int(time.time())
     notes = []
+    # Starší stav měl zveřejněná čísla čitelně: převést na otisky (stav.json je ve veřejné větvi)
+    for it in state.get("polozky", {}).values():
+        x = it.get("x", "")
+        if it.get("t") == "n" and len(x) == 9 and x.isdigit():
+            it["x"] = otisk(x)
 
     try:
         counted = apply_reports(state, read_reports(state.get("od") or "12h"), now)
@@ -331,12 +343,17 @@ def main():
 
     nums, community = listed(state)
     coi = state.get("verejne", {}).get("coi", [])
-    with open(os.path.join(folder, "cisla.txt"), "w", encoding="utf-8") as f:
+    # Čitelná čísla se nezveřejňují (GDPR: mezi nahlášenými může být i napodobené číslo nevinného
+    # člověka). Ven jdou jen otisky, aplikace od 0.48 spočítá otisk příchozího čísla a porovná ho.
+    # cisla.txt zůstává prázdný, aby starší verze aplikace nespadly.
+    with open(os.path.join(folder, "otisky.txt"), "w", encoding="utf-8") as f:
         f.write("".join(n + "\n" for n in nums))
+    with open(os.path.join(folder, "cisla.txt"), "w", encoding="utf-8") as f:
+        f.write("")
     with open(os.path.join(folder, "weby.txt"), "w", encoding="utf-8") as f:
         f.write("".join(f"komunita {w}\n" for w in community))
         f.write("".join(f"coi {w}\n" for w in coi if w not in set(community) and not excepted(w)))
-    with open(os.path.join(folder, "cisla.txt"), "rb") as a, open(os.path.join(folder, "weby.txt"), "rb") as b:
+    with open(os.path.join(folder, "otisky.txt"), "rb") as a, open(os.path.join(folder, "weby.txt"), "rb") as b:
         version = hashlib.sha256(a.read() + b"|" + b.read()).hexdigest()[:12]
     info = {
         "verze": version,

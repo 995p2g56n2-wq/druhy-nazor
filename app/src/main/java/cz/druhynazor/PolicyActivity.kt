@@ -51,13 +51,14 @@ class PolicyActivity : Activity() {
                 "Tyto údaje nevidíme my ani nikdo jiný. Smažete je odinstalováním.",
 
             "3. Upozornění rodině (SMS a MMS)" to
-                "Co: text podezřelé zprávy, číslo odesílatele, shrnutí nebo fotka dopisu. " +
+                "Co: u podezřelé zprávy jen odesílatel, proč je podezřelá, adresa odkazu a krátký začátek zprávy (nejvýš 60 znaků), " +
+                "dále shrnutí nebo fotka dopisu. Celou zprávu rodina uvidí jen ve vašem telefonu. " +
                 "Dále: název léku, když ho do hodiny nepotvrdíte (to je údaj o zdraví), odpověď Není mi dobře " +
                 "nebo to, že jste do určené doby neodpověděli na Jak se máte, a po zmáčknutí Pomoc odkaz na mapu s místem, kde jste.\n" +
                 "Komu: jen lidem z rodiny, které jste vybrali, přes vašeho mobilního operátora.\n" +
                 "Proč: aby vám rodina mohla poradit.\n" +
                 "Jak dlouho: v telefonech rodiny, dokud zprávu nesmažou.\n" +
-                "Právní důvod: váš souhlas (čl. 6 odst. 1 písm. a) GDPR), u léků výslovný souhlas (čl. 9 odst. 2 písm. a) GDPR). " +
+                "Právní důvod: váš souhlas (čl. 6 odst. 1 písm. a) GDPR), u léků výslovný souhlas, který dáváte zvlášť tlačítkem v Lécích (čl. 9 odst. 2 písm. a) GDPR). " +
                 "Souhlas můžete kdykoli odvolat odinstalováním, odebráním lidí z rodiny nebo vypnutím Léků, " +
                 "Jsem v pořádku a Pomoci v části Pro rodinu.",
 
@@ -81,8 +82,9 @@ class PolicyActivity : Activity() {
                 "Komu: hlášení jde přes schránku na ntfy.sh (ntfy LLC, USA), kde leží 12 hodin, a pak na GitHub " +
                 "(GitHub Inc., skupina Microsoft, USA), kde se z hlášení skládá veřejný seznam.\n" +
                 "Proč: aby varování chránilo i ostatní lidi.\n" +
-                "Jak dlouho: 90 dní od posledního hlášení. Číslo se zveřejní, až když ho nahlásí aspoň 3 různé telefony. " +
-                "Do té doby se ukládá jen jako nevratně zakódovaný otisk.\n" +
+                "Jak dlouho: 90 dní od posledního hlášení. Do seznamu se číslo dostane, až když ho nahlásí aspoň 3 různé telefony. " +
+                "Telefonní čísla se nikdy nezveřejňují čitelně, ani pak: v seznamu je jen jejich zakódovaný otisk, " +
+                "telefon si příchozí číslo porovná sám. Adresy podvodných webů jsou v seznamu čitelně.\n" +
                 "Právní důvod: oprávněný zájem na ochraně lidí před podvody (čl. 6 odst. 1 písm. f) GDPR).\n\n" +
                 "Hlášení můžete vypnout v části Pro rodinu, vypínač Hlásit podvodníky do společného seznamu.\n\n" +
                 "Jednou za hodinu si telefon seznam stahuje z GitHubu. GitHub přitom vidí IP adresu telefonu.",

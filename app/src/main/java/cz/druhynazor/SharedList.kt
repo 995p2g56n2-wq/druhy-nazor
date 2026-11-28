@@ -47,9 +47,13 @@ object SharedList {
     @Volatile private var webs: Map<String, Source>? = null
     @Volatile private var phish: ByteArray? = null
 
+    /** Otisky čísel ze společného seznamu (soubor otisky.txt; starší cisla.txt se převede). */
     private fun loadNumbers(ctx: Context): Set<String> = numbers ?: (try {
-        File(dir(ctx), "cisla.txt").takeIf { it.exists() }?.readLines()
-            ?.map { it.trim() }?.filter { it.length == 9 && it.all(Char::isDigit) }?.toSet() ?: emptySet()
+        val hashes = File(dir(ctx), "otisky.txt").takeIf { it.exists() }?.readLines()
+            ?.map { it.trim() }?.filter { it.length == 20 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } } ?: emptyList()
+        val old = File(dir(ctx), "cisla.txt").takeIf { it.exists() }?.readLines()
+            ?.map { it.trim() }?.filter { it.length == 9 && it.all(Char::isDigit) }?.map { Otisk.cisla(it) } ?: emptyList()
+        (hashes + old).toSet()
     } catch (e: Exception) { emptySet() }).also { numbers = it }
 
     /** „komunita host“ / „coi host“ → host → zdroj. */
@@ -77,7 +81,7 @@ object SharedList {
     fun numberHit(ctx: Context, number: String?): Hit? {
         val n = reportableNumber(number) ?: return null
         if (n in familyNumbers(ctx)) return Hit(Source.FAMILY, n)
-        if (n in loadNumbers(ctx)) return Hit(Source.COMMUNITY, n)
+        if (Otisk.cisla(n) in loadNumbers(ctx)) return Hit(Source.COMMUNITY, n)
         return null
     }
 
@@ -323,9 +327,12 @@ object SharedList {
                     val info = JSONObject(String(infoRaw, Charsets.UTF_8))
                     val updated = info.optString("verze")
                     if (force || updated != p.getString("aktualizovano", null)) {
-                        val nums = get(LIST_URL + "cisla.txt")
+                        // Od 0.48 server dává jen otisky čísel (otisky.txt). Dokud je nemá, platí staré cisla.txt.
+                        val hashes = get(LIST_URL + "otisky.txt")
+                        val nums = if (hashes != null) ByteArray(0) else get(LIST_URL + "cisla.txt")
                         val webData = get(LIST_URL + "weby.txt")
                         if (nums != null && webData != null) {
+                            save(app, "otisky.txt", hashes ?: ByteArray(0))
                             save(app, "cisla.txt", nums); save(app, "weby.txt", webData)
                             numbers = null; webs = null
                             p.edit().putString("aktualizovano", updated).putString("info", info.toString()).apply()

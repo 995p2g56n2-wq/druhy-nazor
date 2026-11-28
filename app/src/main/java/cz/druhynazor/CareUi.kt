@@ -109,6 +109,21 @@ object CareUi {
                 "připomíná to každých 5 minut a po hodině vám přijde SMS.", 17f, color = Ui.MUTED))
         if (!Care.enabled(a, Care.LEKY)) return card
 
+        if (!Care.healthConsent(a)) {
+            // Údaje o lécích jsou zdravotní údaje: zvlášť výslovný souhlas seniora, ne jen souhlas na začátku.
+            card.addView(Ui.text(a,
+                "Než přidáte lék: názvy léků jsou údaje o zdraví. Na tlačítko dole ať ťukne ten, komu telefon patří.",
+                18f, bold = true))
+            card.addView(Ui.text(a,
+                "Názvy léků a jestli jsou vzaté zůstávají v telefonu. Rodině je Postaráno pošle jen v SMS, když lék nebude potvrzený. " +
+                    "Souhlas jde kdykoli zrušit tady, vypnutím Léků.", 16f, color = Ui.MUTED))
+            card.addView(Ui.button(a, "Souhlasím, ať Postaráno hlídá moje léky", Ui.OK, sp = 19f) {
+                Care.setHealthConsent(a, true)
+                onChanged()
+            })
+            return card
+        }
+
         val list = Care.meds(a)
         if (list.isEmpty()) card.addView(Ui.text(a, "Zatím žádný lék.", 18f, bold = true, color = Ui.MUTED))
         for (m in list) {

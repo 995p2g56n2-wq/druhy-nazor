@@ -163,9 +163,11 @@ class MainActivity : Activity() {
         spacer(root, 24)
         root.addView(Ui.text(this, "🤝", 64f, center = true))
         root.addView(Ui.text(this, "Než začneme", 30f, bold = true, center = true))
-        val say = "Postaráno hlídá vaše zprávy, hovory a dopisy přímo v telefonu. " +
-            "Když přijde podvod, pošle SMS vybraným lidem z rodiny a číslo podvodníka nahlásí, aby varovalo i ostatní. " +
-            "Teď ťukněte dole na Souhlasím."
+        // Souhlas musí dát sám ten, komu telefon patří (tajné čtení cizích zpráv je trestný čin, § 182 trestního zákoníku).
+        val say = "Tohle musí odsouhlasit ten, komu telefon patří. " +
+            "Postaráno bude číst vaše SMS a zprávy, hlídat hovory a dopisy. " +
+            "Když přijde podvod, pošle SMS vybraným lidem z rodiny. " +
+            "Když s tím souhlasíte, ťukněte dole na Ano, souhlasím."
         root.addView(Ui.text(this, say, 21f, center = true))
         speakDone(say)
         spacer(root, 8)
@@ -174,18 +176,30 @@ class MainActivity : Activity() {
         })
         spacer(root, 8)
         root.addView(Ui.text(this, "👇", 44f, center = true))
-        root.addView(Ui.button(this, "Souhlasím", sp = 24f) {
+        root.addView(Ui.button(this, "Ano, souhlasím.\nTelefon je můj.", sp = 24f) {
             Prefs(this).consentVersion = CONSENT_VERSION
             afterConsent()
         })
+        root.addView(Ui.button(this, "Ne, nesouhlasím", Ui.BG, Ui.MUTED, sp = 18f) { declined() })
         spacer(root, 16)
         root.addView(Ui.text(this,
-            "Varování je pomůcka a nepozná úplně každý podvod. Text zpráv nikam neposíláme, jen rodině v SMS. " +
+            "Postaráno se nedá schovat: má ikonku na ploše a kdykoli ho můžete vypnout. " +
+                "Varování je pomůcka a nepozná úplně každý podvod. Text zpráv nikam neposíláme. Rodina v SMS dostane jen, od koho zpráva je, proč je podezřelá, a její krátký začátek. " +
                 "Dopis přečte umělá inteligence, jen když s tím u dopisu souhlasíte. " +
                 "Léky, odpověď na Jak se máte a místo, kde jste, když zmáčknete Pomoc, dostane jen rodina v SMS. " +
                 "Fotky a vzkazy od rodiny leží 30 dní na našem serveru, pro počasí se posílá jen přibližné místo. " +
                 "Hlášení do společného seznamu a každého pomocníka jde vypnout v části Pro rodinu.",
             16f, center = true, color = Ui.MUTED))
+    }
+
+    private fun declined() {
+        val say = "Dobře, Postaráno nezapneme. Bez vašeho souhlasu ho nikdo zapnout nesmí."
+        speakDone(say)
+        android.app.AlertDialog.Builder(this)
+            .setMessage(say)
+            .setPositiveButton("Rozumím") { _, _ -> finish() }
+            .setCancelable(false)
+            .show()
     }
 
     // ---------- 2. Komu dáme vědět ----------
@@ -414,7 +428,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_DN_SETUP = 20
         /** Zvýšit, když se změní, co se posílá ven. Senior pak souhlasí znovu. */
-        const val CONSENT_VERSION = 4
+        const val CONSENT_VERSION = 5
         /** Na co mám nárok (zapnuto / vypnuto přes Care.enabled). */
         const val BENEFITS = "na"
         private const val DAY = 24L * 3600 * 1000
