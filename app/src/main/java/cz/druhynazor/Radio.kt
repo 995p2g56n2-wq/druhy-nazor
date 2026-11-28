@@ -40,11 +40,11 @@ object Radio {
 
     /** Adresy podle rozhlas.stream (128 kb/s MP3, záložně AAC). */
     val STATIONS = listOf(
-        Station("dvojka", "Dvojka", "zábava, písničky, povídání"),
+        Station("dvojka", "Dvojka", "písničky a povídání"),
         Station("radiozurnal", "Radiožurnál", "zprávy a sport"),
         Station("pohoda", "Pohoda", "staré dobré písničky"),
-        Station("vltava", "Vltava", "vážná hudba a četba"),
-        Station("plus", "Plus", "rozhovory a publicistika"),
+        Station("vltava", "Vltava", "vážná hudba"),
+        Station("plus", "Plus", "rozhovory"),
     )
 
     fun urls(s: Station) = listOf(

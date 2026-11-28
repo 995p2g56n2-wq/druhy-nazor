@@ -346,11 +346,11 @@ class MainActivity : Activity() {
         }
         if (FamilyMail.enabled(this) && family.isNotEmpty()) {
             val n = FamilyMail.unseen(this)
-            tiles += Tile("📷\nOd rodiny" + if (n > 0) "\n🔴 $n nové" else "") {
+            tiles += Tile("📷\nOd rodiny" + if (n > 0) "\n● $n nové" else "") {
                 startActivity(Intent(this, FamilyMailActivity::class.java))
             }
         }
-        if (Quiz.enabled(this)) tiles += Tile("🧩\nHádanka" + if (!Quiz.doneToday(this)) "\n🔴 dnešní" else "") {
+        if (Quiz.enabled(this)) tiles += Tile("🧩\nHádanka" + if (!Quiz.doneToday(this)) "\n● dnešní" else "") {
             startActivity(Intent(this, QuizActivity::class.java))
         }
         if (Weather.enabled(this)) tiles += Tile("☀️\nPočasí") {
@@ -365,17 +365,36 @@ class MainActivity : Activity() {
         }
         // Další hotoví pomocníci sem přibydou sami.
         tiles.chunked(2).forEach { pair ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním
+            // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             pair.forEachIndexed { i, t ->
                 val bg = if (t.red) Ui.BAD else Ui.CARD
-                val tile = Ui.button(this, t.label, bg, if (t.red) android.graphics.Color.WHITE else Ui.INK, sp = 24f) { t.open() }.apply {
-                    minHeight = dp(150)
-                    maxLines = 4
-                    ellipsize = null
-                    setPadding(dp(6), dp(16), dp(6), dp(16))
+                val fg = if (t.red) android.graphics.Color.WHITE else Ui.INK
+                val parts = t.label.split("\n")
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(6), dp(18), dp(6), dp(10))
                     background = Ui.rounded(bg, 22, this@MainActivity, if (t.red) null else Ui.LINE)
+                    isClickable = true
+                    isFocusable = true
+                    foreground = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(0x22000000), null,
+                        Ui.rounded(android.graphics.Color.BLACK, 22, this@MainActivity))
+                    setOnClickListener { t.open() }
+                    contentDescription = parts.drop(1).joinToString(", ")
                 }
-                row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                tile.addView(Ui.text(this, parts.getOrElse(0) { "" }, 34f, center = true, color = fg))
+                tile.addView(Ui.text(this, parts.getOrElse(1) { "" }, 22f, bold = true, center = true, color = fg).apply {
+                    maxLines = 2
+                })
+                val badge = parts.drop(2).joinToString(" ")
+                if (badge.isNotEmpty()) tile.addView(Ui.text(this, badge, 17f, bold = true, center = true,
+                    color = if (t.red) fg else Ui.BAD))
+                // Stejná výška v řádku (MATCH_PARENT), aspoň 175 dp; při velkém písmu telefonu se zvětší, neusekne
+                tile.minimumHeight = dp(175)
+                row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (i == 0) marginEnd = dp(14)
                 })
             }
