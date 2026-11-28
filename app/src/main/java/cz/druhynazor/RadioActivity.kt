@@ -47,15 +47,19 @@ class RadioActivity : Activity() {
         if (Radio.playing) {
             root.addView(Ui.button(this, "⏹  Vypnout rádio", Ui.BAD, sp = 28f) { Radio.stop(this) }.apply { minHeight = dp(110) })
             val audio = getSystemService(AudioManager::class.java)
-            val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            val lp = { android.widget.LinearLayout.LayoutParams(0, dp(90), 1f).apply { marginEnd = dp(6); marginStart = dp(6) } }
-            row.addView(Ui.button(this, "🔉 Tišeji", Ui.CARD, Ui.ACCENT, sp = 22f) {
+            // Obě tlačítka stejná: ikona nahoře, slovo dole, stejná výška (baselineAligned=false, jinak se posunou)
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                isBaselineAligned = false
+            }
+            val lp = { android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(6); marginStart = dp(6) } }
+            row.addView(Ui.button(this, "🔉\nTišeji", Ui.CARD, Ui.ACCENT, sp = 21f) {
                 audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
             }, lp())
-            row.addView(Ui.button(this, "🔊 Hlasitěji", Ui.CARD, Ui.ACCENT, sp = 22f) {
+            row.addView(Ui.button(this, "🔊\nHlasitěji", Ui.CARD, Ui.ACCENT, sp = 21f) {
                 audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
             }, lp())
-            root.addView(row)
+            root.addView(row, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
         }
 
         root.addView(Ui.text(this, "Stanice Českého rozhlasu:", 20f, color = Ui.MUTED))

@@ -85,6 +85,9 @@ object Ui {
             background = rounded(bg, 18, ctx, if (bg == CARD) ACCENT else null)
             setPadding(ctx.dp(16), ctx.dp(18), ctx.dp(16), ctx.dp(18))
             stateListAnimator = null
+            // Text tlačítka se nikdy nezkracuje na „…“, při velkém písmu se raději zalomí
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
             setOnClickListener(onClick)
         }
 
