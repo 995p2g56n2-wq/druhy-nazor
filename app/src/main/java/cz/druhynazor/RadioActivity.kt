@@ -31,6 +31,14 @@ class RadioActivity : Activity() {
         Radio.listener = null
     }
 
+    // Odejde z rádia (Zpět, Domů, jiná aplikace) = rádio přestane hrát, ať senior neslyší hudbu odnikud.
+    // Jen když zhasne displej, hraje dál.
+    override fun onStop() {
+        super.onStop()
+        val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (screenOn && !isChangingConfigurations) Radio.stop(this)
+    }
+
     // Obrazovka se postaví jednou a při přepínání stanic se jen mění texty a barvy (dřív se celá
     // překreslovala při každé změně stavu, a proto problikávala).
     private lateinit var status: android.widget.TextView
@@ -72,7 +80,7 @@ class RadioActivity : Activity() {
             stationButtons += s to b
             root.addView(b)
         }
-        root.addView(Ui.text(this, "Rádio hraje i se zhasnutou obrazovkou. Vypnete ho tady nebo ťuknutím na oznámení nahoře. " +
+        root.addView(Ui.text(this, "Když odejdete z této obrazovky, rádio se vypne. Se zhasnutým displejem hraje dál. " +
             "Spotřebuje asi 60 MB dat za hodinu, na Wi-Fi je zdarma.", 16f, center = true, color = Ui.MUTED))
         root.addView(Ui.text(this, "Vysílání: Český rozhlas", 15f, center = true, color = Ui.MUTED))
         root.addView(Ui.button(this, "Zpět", Ui.BG, Ui.MUTED, sp = 20f) { finish() })

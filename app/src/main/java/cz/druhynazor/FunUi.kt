@@ -170,7 +170,7 @@ object FunUi {
         card.addView(toggle(a, Radio.ID, "Ukázat Rádio na úvodní obrazovce", onChanged))
         card.addView(Ui.text(a,
             "Jedno ťuknutí na dlaždici Rádio a hraje, nic se neinstaluje. Poprvé Dvojka, pak naposledy poslouchaná stanice. " +
-                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava a Plus (Český rozhlas). Hraje i se zhasnutou obrazovkou, " +
+                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava a Plus (Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
                 "při telefonátu ztichne. Potřebuje internet, asi 60 MB za hodinu.",
             17f, color = Ui.MUTED))
         if (!Radio.enabled(a)) return card
