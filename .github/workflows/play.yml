@@ -1,0 +1,70 @@
+name: Sestavit pro Google Play
+
+# Spouští se ručně: Actions → „Sestavit pro Google Play“ → Run workflow.
+# U návrhu změn (PR) se jen vyzkouší, že balíček jde sestavit (s pokusným klíčem).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["app/**", "*.gradle.kts", ".github/workflows/play.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Připravit klíč pro Google Play
+        env:
+          KEYSTORE_B64: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          K_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          K_PASS: ${{ secrets.PLAY_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/play.jks"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            {
+              echo "PLAY_KEYSTORE=$KS"
+              echo "PLAY_KEYSTORE_PASSWORD=$KS_PASS"
+              echo "PLAY_KEY_ALIAS=$K_ALIAS"
+              echo "PLAY_KEY_PASSWORD=$K_PASS"
+            } >> "$GITHUB_ENV"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            # Jen zkouška sestavení, tenhle balíček se nikam nenahrává
+            keytool -genkeypair -keystore "$KS" -storepass pokus123 -keypass pokus123 \
+              -alias pokus -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Pokus"
+            {
+              echo "PLAY_KEYSTORE=$KS"
+              echo "PLAY_KEYSTORE_PASSWORD=pokus123"
+              echo "PLAY_KEY_ALIAS=pokus"
+              echo "PLAY_KEY_PASSWORD=pokus123"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::error::Chybí klíč pro Google Play (tajná hodnota PLAY_KEYSTORE_BASE64)."
+            exit 1
+          fi
+
+      - name: Sestavit balíček AAB
+        run: gradle :app:bundleRelease --stacktrace
+
+      - name: Pojmenovat soubor
+        run: cp app/build/outputs/bundle/release/app-release.aab Postarano.aab
+
+      - name: Uložit balíček
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Postarano-Google-Play
+          path: Postarano.aab

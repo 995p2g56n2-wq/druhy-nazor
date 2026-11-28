@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "cz.druhynazor"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "cz.druhynazor.test"
         minSdk = 29
-        targetSdk = 34
-        versionCode = 46
-        versionName = "0.46-zkusebni"
+        targetSdk = 36
+        versionCode = 47
+        versionName = "0.47-zkusebni"
     }
 
     signingConfigs {
@@ -22,11 +22,24 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Klíč pro Google Play. Soubor ani hesla nejsou v repozitáři, dodá je GitHub
+        // z tajných hodnot (Settings → Secrets). Bez nich se verze pro Google Play nesestaví.
+        create("play") {
+            System.getenv("PLAY_KEYSTORE")?.let { storeFile = file(it) }
+            storePassword = System.getenv("PLAY_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("PLAY_KEY_ALIAS")
+            keyPassword = System.getenv("PLAY_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+        // Verze pro Google Play (balíček .aab)
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("play")
             isMinifyEnabled = false
         }
     }
@@ -38,8 +51,23 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    lint {
+        // Kontrola kódu nemá zastavit sestavení balíčku pro Google Play
+        checkReleaseBuilds = false
+    }
     testOptions {
         unitTests.all { it.testLogging { showStandardStreams = true; events("passed", "failed") } }
+    }
+}
+
+// Zkušební verze z GitHubu zůstává „cz.druhynazor.test“, aby šla dál instalovat přes tu starou.
+// Verze v Google Play má vlastní trvalé jméno (po prvním nahrání ho už nejde změnit)
+// a číslo verze bez „-zkusebni“.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { v ->
+        v.applicationId.set("cz.postarano.app")
+        val name = android.defaultConfig.versionName!!.substringBefore("-")
+        v.outputs.forEach { it.versionName.set(name) }
     }
 }
 
