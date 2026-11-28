@@ -48,13 +48,29 @@ object Care {
     fun setEnabled(ctx: Context, id: String, on: Boolean) {
         prefs(ctx).edit().putBoolean("zap_$id", on).apply()
         if (!on) when (id) {
-            LEKY -> plans(ctx).keys.filter { it.startsWith("m|") }.forEach { clear(ctx, it) }
+            LEKY -> {
+                plans(ctx).keys.filter { it.startsWith("m|") }.forEach { clear(ctx, it) }
+                setHealthConsent(ctx, false)   // vypnutím Léků se souhlas se zdravotními údaji ruší
+            }
             OK -> plans(ctx).keys.filter { it.startsWith("c|") }.forEach { clear(ctx, it) }
         }
         restore(ctx)
     }
 
     // ---------- Léky ----------
+
+    /**
+     * Zvláštní výslovný souhlas seniora s údaji o lécích (zdravotní údaje, čl. 9 odst. 2 písm. a) GDPR).
+     * Bez něj nejde přidat lék a rodině se v SMS neposílá název léku.
+     */
+    fun healthConsent(ctx: Context): Boolean = prefs(ctx).getBoolean("souhlas_zdravi", false)
+
+    fun setHealthConsent(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("souhlas_zdravi", on).apply()
+    }
+
+    /** Název léku pro SMS rodině: jen se souhlasem, jinak jen čas. */
+    private fun medForSms(ctx: Context, m: Med) = if (healthConsent(ctx)) "lék ${m.name}" else "lék"
 
     fun meds(ctx: Context): List<Med> = try {
         val arr = org.json.JSONArray(prefs(ctx).getString("leky", "[]"))
@@ -113,7 +129,7 @@ object Care {
         if (late.isNotEmpty()) {
             val prefsMain = Prefs(ctx)
             Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} už ${g(prefsMain, "potvrdila", "potvrdil")} " +
-                "lék ${late.joinToString(", ") { it.name }}. Nemusíte nic dělat.")
+                (if (healthConsent(ctx)) "lék ${late.joinToString(", ") { it.name }}" else "lék") + ". Nemusíte nic dělat.")
         }
     }
 
@@ -266,7 +282,7 @@ object Care {
                     p.edit().putLong("hlaseno_${med.id}", now).apply()
                     val prefsMain = Prefs(ctx)
                     Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} zatím ${g(prefsMain, "nepotvrdila", "nepotvrdil")}, " +
-                        "že si ${g(prefsMain, "vzala", "vzal")} lék ${med.name} (v ${med.time}). " +
+                        "že si ${g(prefsMain, "vzala", "vzal")} ${medForSms(ctx, med)} (v ${med.time}). " +
                         "Zkuste ${g(prefsMain, "jí", "mu")} zavolat.")
                 }
             }

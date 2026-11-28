@@ -40,4 +40,21 @@ object SmsText {
 
     /** Nejvýš kolik znaků smí mít SMS, aby nepřesáhla parts částí. */
     fun limit(parts: Int) = if (parts <= 1) ONE_SMS else PART * parts
+
+    /** Kolik znaků cizí zprávy nejvýš dostane rodina (GDPR: co nejméně z textu, který psal někdo jiný). */
+    const val EXCERPT = 60
+
+    /**
+     * Text upozornění pro rodinu: od koho, proč je zpráva podezřelá, kam vede odkaz
+     * a jen krátký začátek zprávy. Celou zprávu rodina uvidí v telefonu seniora.
+     */
+    fun alert(from: String, signs: List<String>, hosts: List<String>, text: String): String {
+        val parts = mutableListOf("Od $from.")
+        val why = signs.filter { it.isNotBlank() }.distinct().take(3)
+        if (why.isNotEmpty()) parts += "Proc: ${why.joinToString(", ")}."
+        hosts.firstOrNull()?.let { parts += "Odkaz: $it." }
+        val start = fit(text.replace(Regex("\\s+"), " ").trim(), EXCERPT)
+        if (start.isNotEmpty()) parts += "Zacatek: \"$start\""
+        return parts.joinToString(" ")
+    }
 }
