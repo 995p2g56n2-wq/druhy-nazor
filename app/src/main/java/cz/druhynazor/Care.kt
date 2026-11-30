@@ -128,7 +128,7 @@ object Care {
         e.apply()
         if (late.isNotEmpty()) {
             val prefsMain = Prefs(ctx)
-            Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} už ${g(prefsMain, "potvrdila", "potvrdil")} " +
+            Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} už ${g(prefsMain, "potvrdila", "potvrdil")} " +
                 (if (healthConsent(ctx)) "lék ${late.joinToString(", ") { it.name }}" else "lék") + ". Nemusíte nic dělat.")
         }
     }
@@ -172,10 +172,10 @@ object Care {
         for (step in 1 until CHECK_STEPS.size) clear(ctx, "c|$step")
         val prefsMain = Prefs(ctx)
         if (!good) {
-            Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} dnes na otázku Jak se máte ${g(prefsMain, "odpověděla", "odpověděl")}: " +
+            Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} dnes na otázku Jak se máte ${g(prefsMain, "odpověděla", "odpověděl")}: " +
                 "Není mi dobře. Zavolejte ${g(prefsMain, "jí", "mu")} prosím co nejdřív.")
         } else if (late) {
-            Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} se už ${g(prefsMain, "ozvala", "ozval")}: je v pořádku. Nemusíte nic dělat.")
+            Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} se už ${g(prefsMain, "ozvala", "ozval")}: je v pořádku. Nemusíte nic dělat.")
         }
     }
 
@@ -281,7 +281,7 @@ object Care {
                     CareActivity.showMeds(ctx)
                     p.edit().putLong("hlaseno_${med.id}", now).apply()
                     val prefsMain = Prefs(ctx)
-                    Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} zatím ${g(prefsMain, "nepotvrdila", "nepotvrdil")}, " +
+                    Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} zatím ${g(prefsMain, "nepotvrdila", "nepotvrdil")}, " +
                         "že si ${g(prefsMain, "vzala", "vzal")} ${medForSms(ctx, med)} (v ${med.time}). " +
                         "Zkuste ${g(prefsMain, "jí", "mu")} zavolat.")
                 }
@@ -307,7 +307,7 @@ object Care {
                     CareActivity.showCheck(ctx)
                     p.edit().putLong("hlaseno_c", now).apply()
                     val prefsMain = Prefs(ctx)
-                    Family.sms(ctx, "Postaráno: ${prefsMain.seniorName} dnes do ${deadlineTime(ctx)} ${g(prefsMain, "neodpověděla", "neodpověděl")} " +
+                    Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} dnes do ${deadlineTime(ctx)} ${g(prefsMain, "neodpověděla", "neodpověděl")} " +
                         "na otázku Jak se máte. Zkuste ${g(prefsMain, "jí", "mu")} zavolat.")
                 }
             }
@@ -321,7 +321,7 @@ object Care {
         if (p.getBoolean("ohlaseno", false) || prefsMain.familyContacts.isEmpty()) return
         if (ctx.checkSelfPermission(android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         p.edit().putBoolean("ohlaseno", true).apply()
-        Family.sms(ctx, "Postaráno: Na telefonu ${prefsMain.seniorGenitive} jsou na zkoušku 3 noví pomocníci. " +
+        Family.sms(ctx, "Nebojím se: Na telefonu ${prefsMain.seniorGenitive} jsou na zkoušku 3 noví pomocníci. " +
             "Pomoc: červené tlačítko vám zavolá a pošle polohu. " +
             "Jsem v pořádku: v ${checkTime(ctx)} se zeptá, jak se má, a když do ${deadlineTime(ctx)} neodpoví, přijde vám SMS. " +
             "Léky: připomene lék nahlas, když ho zadáte v Pro rodinu. Vypnout jde každý tamtéž.", maxParts = 3)

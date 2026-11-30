@@ -30,7 +30,7 @@ object Family {
         val question = reviewKey?.let { Verdicts.smsQuestion(context, it) } ?: ""
         // Celé upozornění se musí vejít do jedné SMS (každá další část stojí kredit).
         // Nadpis a otázka zůstanou celé, zkrátí se jen text zprávy uprostřed.
-        val head = SmsText.clean("Postaráno: $title")
+        val head = SmsText.clean("Nebojím se: $title")
         val tail = SmsText.clean(question)
         val room = SmsText.ONE_SMS - head.length - 1 - (if (tail.isNotEmpty()) tail.length + 1 else 0)
         val body = SmsText.fit(SmsText.clean(message), room.coerceAtLeast(0))
@@ -177,7 +177,7 @@ object Family {
             // Když telefon do 2 minut nic neřekne, bereme to jako neodeslané
             main.postDelayed({ finish(false) }, 120_000)
         } catch (e: SecurityException) {
-            lastProblem = "Postaráno nemá povolení posílat SMS"
+            lastProblem = "„Nebojím se“ nemá povolení posílat SMS"
             Log.w("DruhyNazor", "SMS rodině: chybí povolení", e)
             main.post { result?.invoke(false) }
         } catch (e: Exception) {

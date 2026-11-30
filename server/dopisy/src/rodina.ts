@@ -10,6 +10,7 @@
  * a jestli poslal srdíčko. Všechno se samo maže po 30 dnech, ve schránce je nejvýš 40 věcí.
  */
 import { DurableObject } from "cloudflare:workers";
+import { IKONA_SVG, IKONA_180, IKONA_192, IKONA_512 } from "./ikony";
 
 export interface RodinaEnv {
   POSTARANO_KLIC: string;
@@ -215,6 +216,17 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     return json({ ok: false, chyba: "neznama-adresa" }, 404);
   }
 
+  // ---------- Ikonka „Jsme tu“ pro plochu telefonu ----------
+  const ik = /^\/ikona\/jsme-tu(?:-(180|192|512))?\.(png|svg)$/.exec(cesta);
+  if (ik && req.method === "GET") {
+    const hlavicky = { "cache-control": "public, max-age=604800" };
+    if (ik[2] === "svg" && !ik[1]) return new Response(IKONA_SVG, { headers: { ...hlavicky, "content-type": "image/svg+xml" } });
+    const b64 = ik[1] === "512" ? IKONA_512 : ik[1] === "192" ? IKONA_192 : ik[1] === "180" ? IKONA_180 : null;
+    if (ik[2] === "png" && b64) {
+      return new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { headers: { ...hlavicky, "content-type": "image/png" } });
+    }
+  }
+
   // ---------- Stránka pro rodinu: /r/<schránka>/<klíč člověka z rodiny> ----------
   const m = /^\/r\/([A-Za-z0-9_-]{16,64})\/([A-Za-z0-9_-]{16,64})(\/[a-z]+)?$/.exec(cesta);
   if (!m) return null;
@@ -230,10 +242,22 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     // mají 2. pád napevno, jinak věta bez jména.
     const gen = GENITIV[kdo.senior];
     const nadpis = gen ? "Na telefon " + gen : "Od rodiny";
-    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis));
+    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
+  }
+  if (akce === "/manifest" && req.method === "GET") {
+    // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a oranžový domeček.
+    return new Response(JSON.stringify({
+      name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
+      start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
+      background_color: "#EEF2F1", theme_color: "#E0703A",
+      icons: [
+        { src: "/ikona/jsme-tu-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      ],
+    }), { headers: { "content-type": "application/manifest+json", "cache-control": "no-store" } });
   }
   if (akce === "/stav" && req.method === "GET") {
     const p = await box.posledni();
@@ -289,11 +313,15 @@ li{margin:8px 0;list-style:none}ul{padding:0;margin:0}ol{padding-left:22px;margi
 summary{cursor:pointer;font-size:19px}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Postaráno – Od rodiny</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
-<p>Tento odkaz nefunguje. Na telefonu seniora otevřete Postaráno, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
+<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#E0703A">
+<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png">
+<title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
+<p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Od rodiny</title><style>${STYL}</style></head><body><main>
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#E0703A">
+<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png">
+<link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
 <p>Dobrý den. Co sem pošlete, ukáže se na telefonu přes celou obrazovku a přečte se nahlas. Odpovědět může srdíčkem nebo vám zavolá.</p>
 

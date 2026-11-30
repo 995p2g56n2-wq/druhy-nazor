@@ -67,15 +67,15 @@ class DnSetupActivity : Activity() {
             "Telefon zatím neumí mluvit česky.",
             "V okénku pak u češtiny stiskněte Instalovat a vraťte se šipkou vlevo nahoře.",
             button = "Ano, nastavit"),
-        Step("sms", "💬", "Zprávy přes Postaráno",
+        Step("sms", "💬", "Zprávy přes „Nebojím se“",
             "Zprávy budu otevírat já, abych podvod zachytila dřív než vy.",
-            "V okénku je několik řádků. Ťukněte jen na řádek Postaráno a pak na Změnit na výchozí."),
+            "V okénku je několik řádků. Ťukněte jen na řádek „Nebojím se“ a pak na Změnit na výchozí."),
         Step("perms", "✉️", "Zprávy a hovory",
             "Budu hlídat vaše zprávy a hovory, abych vás včas varovala.",
             "Ukážou se okénka pro oznámení, hovory a SMS. V každém stiskněte Povolit."),
         if (needsAppIcon) Step("uklid", "✉️", "Ikony na plochu",
-            if (withHelp) "Na plochu dám štít Postaráno, obálku Zprávy a velké červené tlačítko Pomoc."
-            else "Na plochu dám štít Postaráno a obálku Zprávy, která hlídá podvody.",
+            if (withHelp) "Na plochu dám zelený domeček „Nebojím se“, obálku Zprávy a velké červené tlačítko Pomoc."
+            else "Na plochu dám zelený domeček „Nebojím se“ a obálku Zprávy, která hlídá podvody.",
             if (withHelp) "Ukážou se tři okénka a ve všech zmáčkněte Přidat." else "Ukážou se dvě okénka a v obou zmáčkněte Přidat.")
         else Step("uklid", "✉️", if (withHelp) "Ikony na plochu" else "Obálka na plochu",
             if (withHelp) "Na plochu dám obálku Zprávy a velké červené tlačítko Pomoc."
@@ -83,14 +83,14 @@ class DnSetupActivity : Activity() {
             if (withHelp) "Ukážou se dvě okénka a v obou zmáčkněte Přidat." else "V okénku pak zmáčkněte Přidat."),
         Step("calls", "📞", "Hlídání hovorů",
             "Budu hlídat hovory, abych poznala podvodníka dřív, než zvednete telefon.",
-            "V okénku je několik řádků. Ťukněte jen na řádek Postaráno a pak vpravo dole na Změnit na výchozí."),
+            "V okénku je několik řádků. Ťukněte jen na řádek „Nebojím se“ a pak vpravo dole na Změnit na výchozí."),
         Step("overlay", "🚨", "Varování při hovoru",
             "Když volá podvodník, ukážu přes celou obrazovku červené varování.",
-            "Ukáže se dlouhý seznam aplikací. V klidu v něm najděte Postaráno, klidně posuňte prstem, a zapněte přepínač vpravo."),
+            "Ukáže se dlouhý seznam aplikací. V klidu v něm najděte „Nebojím se“, klidně posuňte prstem, a zapněte přepínač vpravo."),
         Step("chats", "🟢", "WhatsApp a Messenger",
             "Budu hlídat i WhatsApp a Messenger.",
-            "Ukáže se dlouhý seznam aplikací. V klidu v něm najděte Postaráno, klidně posuňte prstem, zapněte přepínač vpravo a stiskněte Povolit.",
-            note = "Je-li přepínač šedý („Omezené nastavení“): Nastavení → Aplikace → Postaráno → ⋮ vpravo nahoře → Povolit omezená nastavení. Pak to zkuste znovu."),
+            "Ukáže se dlouhý seznam aplikací. V klidu v něm najděte „Nebojím se“, klidně posuňte prstem, zapněte přepínač vpravo a stiskněte Povolit.",
+            note = "Je-li přepínač šedý („Omezené nastavení“): Nastavení → Aplikace → „Nebojím se“ → ⋮ vpravo nahoře → Povolit omezená nastavení. Pak to zkuste znovu."),
     ) }
 
     /** Kroky, které na začátku průvodce ještě nebyly hotové. */
@@ -146,18 +146,18 @@ class DnSetupActivity : Activity() {
         // Aspoň dopředu říct, kolik jich bude, a vypsat je na jednom místě.
         "perms" -> listOf(permsLeftText(), "V každém stiskněte Povolit.")
         // Okénko nabízí víc řádků (třeba Postaráno, Zprávy Samsung, Zprávy Google). Říct přesně, který.
-        "sms", "calls" -> listOf("V okénku je několik řádků. Ťukněte jen na řádek Postaráno.", "Potom vpravo dole stiskněte Změnit na výchozí.")
+        "sms", "calls" -> listOf("V okénku je několik řádků. Ťukněte jen na řádek „Nebojím se“.", "Potom vpravo dole stiskněte Změnit na výchozí.")
         "uklid" -> listOf("Zmáčkněte Přidat.")
         // Seznam aplikací je dlouhý a senior v něm Postaráno snadno přehlédne: polopatě, jak hledat a posunout
         "overlay" -> listOf(
             "Teď uvidíte seznam. Každý řádek je jedna aplikace.",
-            "V klidu řádky projděte a najděte Postaráno. Když ho nevidíte, přejeďte prstem po obrazovce zdola nahoru.",
-            "Na Postaráno ťukněte.",
+            "V klidu řádky projděte a najděte „Nebojím se“. Když ho nevidíte, přejeďte prstem po obrazovce zdola nahoru.",
+            "Na „Nebojím se“ ťukněte.",
             "Potom zmáčkněte přepínač vpravo, aby svítil modře.")
         "chats" -> listOf(
             "Teď uvidíte seznam. Každý řádek je jedna aplikace.",
-            "V klidu řádky projděte a najděte Postaráno. Když ho nevidíte, přejeďte prstem po obrazovce zdola nahoru.",
-            "U Postaráno vpravo zmáčkněte přepínač, aby svítil modře.",
+            "V klidu řádky projděte a najděte „Nebojím se“. Když ho nevidíte, přejeďte prstem po obrazovce zdola nahoru.",
+            "U „Nebojím se“ vpravo zmáčkněte přepínač, aby svítil modře.",
             "Potom stiskněte Povolit.")
         else -> listOf("Stiskněte Povolit.")
     }
@@ -251,8 +251,8 @@ class DnSetupActivity : Activity() {
 
     private fun wrongChoice(step: Step) {
         val msg = if (step.id == "sms" || step.id == "calls")
-            "To nebylo správně, zkusíme to znovu. Ťukněte na řádek Postaráno."
-        else "Postaráno ještě není zapnuté. Zkusíme to znovu. Najděte řádek Postaráno a zapněte jeho přepínač."
+            "To nebylo správně, zkusíme to znovu. Ťukněte na řádek „Nebojím se“."
+        else "„Nebojím se“ ještě není zapnuté. Zkusíme to znovu. Najděte řádek „Nebojím se“ a zapněte jeho přepínač."
         wrongMsg = msg
         if (Prefs(this).voiceOk) speaker.say(msg)
         window.decorView.postDelayed({
@@ -361,7 +361,7 @@ class DnSetupActivity : Activity() {
     private fun later(label: String = "Později", onClick: () -> Unit) =
         Ui.button(this, label, Ui.BG, Ui.MUTED, sp = 16f) { onClick() }
 
-    /** Co ještě dát na plochu: "app" = štít Postaráno, "zpravy" = obálka Zprávy, "pomoc" = červená Pomoc. */
+    /** Co ještě dát na plochu: "app" = zelený domeček „Nebojím se“, "zpravy" = obálka Zprávy, "pomoc" = červená Pomoc. */
     private val pinQueue = ArrayDeque<String>()
     /** Číslo posledního okénka, aby starý odpočet neposunul průvodce u dalšího okénka. */
     private var pinToken = 0
@@ -456,9 +456,9 @@ class DnSetupActivity : Activity() {
                     // Zapnul jinou aplikaci (Huawei Zdraví, Domovská obrazovka…): hned upozornit, jak to vrátit
                     val now = otherListeners() - before
                     if (now.isNotEmpty()) guide(listOf(
-                        "Pozor, to nebylo Postaráno. Ťukněte znovu na přepínač, který jste právě zapnuli, aby zhasl.",
-                        "Pak najděte řádek Postaráno se zeleným štítem a zapněte jeho přepínač."), repeatMs = 15_000, times = 4)
-                    else guide(listOf("Výborně, je to vypnuté. Teď najděte řádek Postaráno se zeleným štítem a zapněte jeho přepínač."),
+                        "Pozor, to nebylo „Nebojím se“. Ťukněte znovu na přepínač, který jste právě zapnuli, aby zhasl.",
+                        "Pak najděte řádek „Nebojím se“ se zeleným domečkem a zapněte jeho přepínač."), repeatMs = 15_000, times = 4)
+                    else guide(listOf("Výborně, je to vypnuté. Teď najděte řádek „Nebojím se“ se zeleným domečkem a zapněte jeho přepínač."),
                         repeatMs = 20_000, times = 4)
                     warned = now
                 } else if (paused && isDone(this@DnSetupActivity, id)) {
@@ -537,7 +537,7 @@ class DnSetupActivity : Activity() {
     }
 
     companion object {
-        /** Dá na plochu štít Postaráno nebo obálku Zprávy. */
+        /** Dá na plochu zelený domeček „Nebojím se“ nebo obálku Zprávy. */
         fun pinShortcut(ctx: Context, what: String): Boolean {
             // Pomoc: nejradši velké tlačítko (2 × 2 ikony), jinak aspoň obyčejná ikona
             if (what == "pomoc" && (PomocWidget.placed(ctx) || PomocWidget.pin(ctx))) return !PomocWidget.placed(ctx)
@@ -552,8 +552,8 @@ class DnSetupActivity : Activity() {
                     .build()
             } else if (what == "app") {
                 ShortcutInfo.Builder(ctx, "postarano")
-                    .setShortLabel("Postaráno")
-                    .setIcon(Icon.createWithResource(ctx, R.drawable.ic_shield))
+                    .setShortLabel("Nebojím se")
+                    .setIcon(Icon.createWithResource(ctx, R.mipmap.ic_launcher))
                     .setIntent(Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
                     .build()
             } else {
@@ -603,7 +603,7 @@ class DnSetupActivity : Activity() {
         /** Lidské názvy kroků pro obrazovku Pro rodinu. */
         private val TITLES = mapOf(
             "perms" to "Zprávy, hovory a upozornění",
-            "sms" to "Postaráno jako aplikace na zprávy",
+            "sms" to "„Nebojím se“ jako aplikace na zprávy",
             "calls" to "Hlídání hovorů",
             "overlay" to "Varování přes celou obrazovku při hovoru",
             "chats" to "Hlídání WhatsAppu a Messengeru",

@@ -346,7 +346,7 @@ class LetterActivity : Activity() {
         root.addView(Ui.button(this, "Vyfotit znovu") { pages = emptyList(); scan() })
         root.addView(Ui.button(this, "Vybrat z Fotek nebo Souborů", Ui.CARD, Ui.INK, sp = 18f) { pick() })
         if (hasPhoto && Prefs(this).familyContacts.isNotEmpty()) {
-            waButtons(root, pages.first(), "Posílám fotku dopisu, Postaráno ho nepřečetlo. Podívejte se na něj prosím.")
+            waButtons(root, pages.first(), "Posílám fotku dopisu, „Nebojím se“ ho nepřečetlo. Podívejte se na něj prosím.")
         }
         root.addView(Ui.button(this, "Zpět", Ui.BG, Ui.MUTED, sp = 16f) { finish() })
     }
@@ -519,7 +519,7 @@ class LetterActivity : Activity() {
         if (prefs.familyContacts.isEmpty()) return
         if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
             Log.w("DruhyNazor", "Dopis rodině: chybí povolení posílat SMS")
-            Family.lastProblem = "Postaráno nemá povolení posílat SMS"
+            Family.lastProblem = "„Nebojím se“ nemá povolení posílat SMS"
             sendFailed = true; spoken = null; render(); return
         }
         sending = true; sendFailed = false; spoken = null

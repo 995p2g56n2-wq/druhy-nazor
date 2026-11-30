@@ -526,9 +526,9 @@ object LetterReader {
         val parts = mutableListOf<String>()
         val took = if (male) "vyfotil" else "vyfotila"
         parts += when (l.level) {
-            ScamCheck.Level.SCAM -> "Postaráno: $senior $took PODEZŘELÝ dopis."
-            ScamCheck.Level.WARN -> "Postaráno: $senior $took dopis, podívejte se na něj."
-            ScamCheck.Level.OK -> "Postaráno: $senior $took dopis."
+            ScamCheck.Level.SCAM -> "Nebojím se: $senior $took PODEZŘELÝ dopis."
+            ScamCheck.Level.WARN -> "Nebojím se: $senior $took dopis, podívejte se na něj."
+            ScamCheck.Level.OK -> "Nebojím se: $senior $took dopis."
         }
         parts += about(l)
         l.due?.let { parts += "Termín: ${date(it)} ${it.year}." }

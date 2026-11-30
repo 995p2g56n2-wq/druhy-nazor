@@ -132,7 +132,7 @@ class MainActivity : Activity() {
     private fun start(root: LinearLayout) {
         spacer(root, 40)
         root.addView(Ui.text(this, "🛡️", 80f, center = true))
-        root.addView(Ui.text(this, "Postaráno", 36f, bold = true, center = true))
+        root.addView(Ui.text(this, "Nebojím se", 36f, bold = true, center = true))
         root.addView(Ui.text(this, "Ochrana před podvody.\nRodina je vždy v obraze.", 24f, bold = true, center = true))
         root.addView(Ui.text(this, "Teď ťukněte dole na Zapnout ochranu.", 20f, center = true))
         spacer(root, 40)
@@ -165,7 +165,7 @@ class MainActivity : Activity() {
         root.addView(Ui.text(this, "Než začneme", 30f, bold = true, center = true))
         // Souhlas musí dát sám ten, komu telefon patří (tajné čtení cizích zpráv je trestný čin, § 182 trestního zákoníku).
         val say = "Tohle musí odsouhlasit ten, komu telefon patří. " +
-            "Postaráno bude číst vaše SMS a zprávy, hlídat hovory a dopisy. " +
+            "„Nebojím se“ bude číst vaše SMS a zprávy, hlídat hovory a dopisy. " +
             "Když přijde podvod, pošle SMS vybraným lidem z rodiny. " +
             "Když s tím souhlasíte, ťukněte dole na Ano, souhlasím."
         root.addView(Ui.text(this, say, 21f, center = true))
@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         root.addView(Ui.button(this, "Ne, nesouhlasím", Ui.BG, Ui.MUTED, sp = 18f) { declined() })
         spacer(root, 16)
         root.addView(Ui.text(this,
-            "Postaráno se nedá schovat: má ikonku na ploše a kdykoli ho můžete vypnout. " +
+            "„Nebojím se“ se nedá schovat: má ikonku na ploše a kdykoli ho můžete vypnout. " +
                 "Varování je pomůcka a nepozná úplně každý podvod. Text zpráv nikam neposíláme. Rodina v SMS dostane jen, od koho zpráva je, proč je podezřelá, a její krátký začátek. " +
                 "Dopis přečte umělá inteligence, jen když s tím u dopisu souhlasíte. " +
                 "Léky, odpověď na Jak se máte a místo, kde jste, když zmáčknete Pomoc, dostane jen rodina v SMS. " +
@@ -193,7 +193,7 @@ class MainActivity : Activity() {
     }
 
     private fun declined() {
-        val say = "Dobře, Postaráno nezapneme. Bez vašeho souhlasu ho nikdo zapnout nesmí."
+        val say = "Dobře, „Nebojím se“ nezapneme. Bez vašeho souhlasu ho nikdo zapnout nesmí."
         speakDone(say)
         android.app.AlertDialog.Builder(this)
             .setMessage(say)
@@ -419,8 +419,8 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         if (now - prefs.setupAlertTime < DAY) return
         prefs.setupAlertTime = now
-        Family.sms(this, "Postaráno: Na telefonu ${prefs.seniorGenitive} není ochrana celá zapnutá. " +
-            "Až tam budete: Postaráno, Pro rodinu, Dokončit nastavení.")
+        Family.sms(this, "Nebojím se: Na telefonu ${prefs.seniorGenitive} není ochrana celá zapnutá. " +
+            "Až tam budete: „Nebojím se“, Pro rodinu, Dokončit nastavení.")
     }
 
     /** Nový pomocník Dopisy: rodina to jednou dostane v SMS, senior nemusí nic vysvětlovat. */
@@ -429,7 +429,7 @@ class MainActivity : Activity() {
         val p = getSharedPreferences("dopisy", MODE_PRIVATE)
         if (p.getBoolean("ohlaseno", false) || prefs.familyContacts.isEmpty() || !canSms()) return
         p.edit().putBoolean("ohlaseno", true).apply()
-        Family.sms(this, "Postaráno: Na telefonu ${prefs.seniorGenitive} přibyl pomocník Dopisy. Na úvodní obrazovce je dlaždice Dopis: " +
+        Family.sms(this, "Nebojím se: Na telefonu ${prefs.seniorGenitive} přibyl pomocník Dopisy. Na úvodní obrazovce je dlaždice Dopis: " +
             "stačí namířit telefon na dopis a aplikace nahlas řekne, o co jde, jestli to není podvod a co udělat. " +
             "Tlačítkem Poslat rodině vám přijde SMS se shrnutím dopisu, fotku vám může poslat přes WhatsApp. Podezřelý dopis vám pošle sama.", maxParts = 3)
     }
