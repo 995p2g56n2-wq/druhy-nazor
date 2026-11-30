@@ -35,10 +35,10 @@ class PolicyActivity : Activity() {
                 "a zákonem č. 110/2019 Sb., o zpracování osobních údajů.",
 
             "2. Co zůstává jen ve vašem telefonu" to
-                "Postaráno chrání před podvody. Kontroluje SMS, příchozí hovory, zprávy z WhatsAppu a dopisy, které vyfotíte, " +
+                "„Nebojím se“ chrání před podvody. Kontroluje SMS, příchozí hovory, zprávy z WhatsAppu a dopisy, které vyfotíte, " +
                 "a při podezření varuje vás a vaši rodinu.\n\n" +
                 "Tohle všechno se vyhodnocuje jen ve vašem telefonu a nikam se neposílá:\n" +
-                "•  obsah SMS a MMS (Postaráno je vaše výchozí aplikace na zprávy, zprávy zůstávají v telefonu, dokud je nesmažete),\n" +
+                "•  obsah SMS a MMS („Nebojím se“ je vaše výchozí aplikace na zprávy, zprávy zůstávají v telefonu, dokud je nesmažete),\n" +
                 "•  čísla příchozích hovorů,\n" +
                 "•  odesílatel a text oznámení z WhatsAppu a podobných aplikací,\n" +
                 "•  fotky dopisů (text z fotky čte nástroj Google ML Kit přímo v telefonu, fotka se smaže po 60 dnech),\n" +
@@ -131,7 +131,7 @@ class PolicyActivity : Activity() {
 
             "12. Bezpečnost a odpovědnost" to
                 "Údaje v telefonu chrání Android. Spojení s ntfy.sh, GitHubem, Cloudflare i Anthropic je šifrované (HTTPS).\n\n" +
-                "Varování je pomůcka. Nezaručí, že Postaráno pozná každý podvod, a může se splést i opačně. " +
+                "Varování je pomůcka. Nezaručí, že „Nebojím se“ pozná každý podvod, a může se splést i opačně. " +
                 "Při pochybnostech vždy zavolejte někomu z rodiny nebo přímo bance či policii.",
 
             "13. Změny" to

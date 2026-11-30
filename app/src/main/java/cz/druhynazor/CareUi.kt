@@ -115,9 +115,9 @@ object CareUi {
                 "Než přidáte lék: názvy léků jsou údaje o zdraví. Na tlačítko dole ať ťukne ten, komu telefon patří.",
                 18f, bold = true))
             card.addView(Ui.text(a,
-                "Názvy léků a jestli jsou vzaté zůstávají v telefonu. Rodině je Postaráno pošle jen v SMS, když lék nebude potvrzený. " +
+                "Názvy léků a jestli jsou vzaté zůstávají v telefonu. Rodině je „Nebojím se“ pošle jen v SMS, když lék nebude potvrzený. " +
                     "Souhlas jde kdykoli zrušit tady, vypnutím Léků.", 16f, color = Ui.MUTED))
-            card.addView(Ui.button(a, "Souhlasím, ať Postaráno hlídá moje léky", Ui.OK, sp = 19f) {
+            card.addView(Ui.button(a, "Souhlasím, ať „Nebojím se“ hlídá moje léky", Ui.OK, sp = 19f) {
                 Care.setHealthConsent(a, true)
                 onChanged()
             })

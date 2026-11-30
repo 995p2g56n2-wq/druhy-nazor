@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jednobarevná ikonka (Android 13+ „tematické ikony“): domeček s vykrojeným srdíčkem. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M54,26 L82,50 L76,50 L76,80 L32,80 L32,50 L26,50 Z M54,78.35 C50.55,74.9 40.2,68 40.2,61.1 C40.2,55.35 44.8,53.05 48.25,53.05 C51.13,53.05 53.08,54.78 54,57.08 C54.92,54.78 56.88,53.05 59.75,53.05 C63.2,53.05 67.8,55.35 67.8,61.1 C67.8,68 57.45,74.9 54,78.35 Z" />
+</vector>

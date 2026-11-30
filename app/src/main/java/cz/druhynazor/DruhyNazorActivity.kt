@@ -65,7 +65,7 @@ class DruhyNazorActivity : Activity() {
             setup.addView(Ui.text(this, DnSetupActivity.missing(this).joinToString("\n") { "•  $it" }, 18f))
             if (DnSetupActivity.chatsMissing(this)) {
                 setup.addView(Ui.text(this,
-                    "Když je u WhatsAppu přepínač šedý: otevřete Nastavení telefonu → Aplikace → Postaráno → " +
+                    "Když je u WhatsAppu přepínač šedý: otevřete Nastavení telefonu → Aplikace → „Nebojím se“ → " +
                     "tři tečky vpravo nahoře → Povolit omezená nastavení. Pak znovu Dokončit nastavení.", 16f, color = Ui.MUTED))
             }
             setup.addView(Ui.button(this, "Dokončit nastavení", Ui.WARN) {
@@ -81,7 +81,7 @@ class DruhyNazorActivity : Activity() {
         icons.addView(Ui.button(this, "✉️  Dát na plochu obálku Zprávy", Ui.CARD, Ui.ACCENT, sp = 18f) {
             DnSetupActivity.pinShortcut(this, "zpravy")
         })
-        icons.addView(Ui.button(this, "🛡️  Dát na plochu štít Postaráno", Ui.CARD, Ui.ACCENT, sp = 18f) {
+        icons.addView(Ui.button(this, "🏠  Dát na plochu domeček „Nebojím se“", Ui.CARD, Ui.ACCENT, sp = 18f) {
             DnSetupActivity.pinShortcut(this, "app")
         })
         root.addView(icons)
@@ -95,7 +95,7 @@ class DruhyNazorActivity : Activity() {
                 "1.  Ťukněte dole na tlačítko Domů.\n" +
                 "2.  Podržte prst na původní ikoně Zprávy. To je ta s bublinou, ne naše obálka ✉️.\n" +
                 "3.  Stiskněte Odebrat. Pozor, ne Odinstalovat.\n" +
-                "4.  Vraťte se sem: ťukněte na ikonu Postaráno se štítem a dole na Pro rodinu.", 18f))
+                "4.  Vraťte se sem: ťukněte na zelený domeček „Nebojím se“ a dole na Pro rodinu.", 18f))
             hide.addView(Ui.button(this, "Hotovo, je schovaná", Ui.CARD, Ui.ACCENT, sp = 18f) {
                 prefs.uklidDone = true; render()
             })

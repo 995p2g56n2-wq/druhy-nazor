@@ -20,7 +20,7 @@ object FamilyUi {
 
     /** První SMS novému člověku z rodiny: co od aplikace čekat. */
     fun welcomeText(prefs: Prefs) =
-        "Postaráno: Dobrý den, od teď vám napíšu, když na telefon ${prefs.seniorGenitive} přijde podvod " +
+        "Nebojím se: Dobrý den, od teď vám napíšu, když na telefon ${prefs.seniorGenitive} přijde podvod " +
         "nebo něco podezřelého. U nejasné zprávy stačí odpovědět ANO, nebo NE. Nic nemusíte instalovat."
 
     private fun sentWord(n: Int) = when (n) { 1 -> "odešla"; 2, 3, 4 -> "odešly"; else -> "odešlo" }
@@ -77,8 +77,8 @@ object FamilyUi {
                 prefs.familyContacts = prefs.familyContacts.filter { it != c }
                 lastRemoved = c
                 if (canSms(a)) {
-                    Family.sendSms(a, c.phone, "Postaráno: Od teď vám už nebudu psát o telefonu ${prefs.seniorGenitive}.")
-                    Family.sms(a, "Postaráno: ${c.name} už nedostává zprávy o telefonu ${prefs.seniorGenitive}.")
+                    Family.sendSms(a, c.phone, "Nebojím se: Od teď vám už nebudu psát o telefonu ${prefs.seniorGenitive}.")
+                    Family.sms(a, "Nebojím se: ${c.name} už nedostává zprávy o telefonu ${prefs.seniorGenitive}.")
                 }
                 onChanged()
             } }.apply { setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10)) })

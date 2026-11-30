@@ -66,7 +66,7 @@ object Verdicts {
 
         // Tomu, kdo odpověděl, už nic neposíláme (každá SMS stojí kredit). Ostatním z rodiny jen krátce, ať to neřeší dvakrát.
         if (byNumber != null && prefsMain.familyContacts.size > 1) {
-            Family.sms(ctx, "Postaráno: Vyřízeno, $who napsal(a): ${if (ok) "v pořádku" else "podvod"}. Nemusíte nic dělat.", except = byNumber)
+            Family.sms(ctx, "Nebojím se: Vyřízeno, $who napsal(a): ${if (ok) "v pořádku" else "podvod"}. Nemusíte nic dělat.", except = byNumber)
         }
         return true
     }
@@ -79,7 +79,7 @@ object Verdicts {
         Notify.show(ctx, 7999, Notify.CH_MSG, "✅ Zkouška vyšla",
             "$who odpověděl(a) $answer. Odpovědi rodiny fungují.", tap, Ui.OK)
         val text = "Zkouška vyšla, vaše odpověď $answer dorazila. Stejně odpovíte, až přijde opravdu podezřelá zpráva."
-        if (byNumber != null) Family.sendSms(ctx, byNumber, "Postaráno: $text")
+        if (byNumber != null) Family.sendSms(ctx, byNumber, "Nebojím se: $text")
     }
 
     // ---------- Odpovědi rodiny přes SMS ----------
@@ -112,7 +112,7 @@ object Verdicts {
         if (now - p.getLong("pt_$n", 0L) > week) return false
         val key = p.getString("p_$n", null) ?: return false
         if (!record(ctx, key, verdict, member.name, from)) {
-            Family.sendSms(ctx, from, "Postaráno: Tahle zpráva už je vyřízená. Nemusíte nic dělat.")
+            Family.sendSms(ctx, from, "Nebojím se: Tahle zpráva už je vyřízená. Nemusíte nic dělat.")
         }
         return true
     }

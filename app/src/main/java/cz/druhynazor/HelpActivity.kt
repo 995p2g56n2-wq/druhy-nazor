@@ -151,7 +151,7 @@ object Help {
     fun alert(ctx: Context, test: Boolean) {
         val app = ctx.applicationContext
         val prefs = Prefs(app)
-        val head = if (test) "Postaráno: ZKOUŠKA tlačítka Pomoc, nic se neděje. " else "Postaráno: POMOC! "
+        val head = if (test) "Nebojím se: ZKOUŠKA tlačítka Pomoc, nic se neděje. " else "Nebojím se: POMOC! "
         val who = "${prefs.seniorName} ${Care.g(prefs, "zmáčkla", "zmáčkl")} tlačítko Pomoc a volá vám."
         val lm = app.getSystemService(LocationManager::class.java)
         if (!locationAllowed(app) || lm == null) {
@@ -168,8 +168,8 @@ object Help {
         val old = last?.let { " Naposledy ${minutesAgo(now - it.time)} byl telefon tady: ${link(it)}" } ?: ""
         Family.sms(app, "$head$who Polohu ještě hledám, pošlu ji v další SMS.$old", maxParts = 2)
         current(app, lm) { loc ->
-            val text = if (loc != null) "Postaráno: ${prefs.seniorName} je teď tady: ${where(loc)}"
-                       else "Postaráno: Polohu ${prefs.seniorGenitive} se nepodařilo zjistit" +
+            val text = if (loc != null) "Nebojím se: ${prefs.seniorName} je teď tady: ${where(loc)}"
+                       else "Nebojím se: Polohu ${prefs.seniorGenitive} se nepodařilo zjistit" +
                            if (!lm.isLocationEnabled) ", v telefonu je vypnutá poloha." else "."
             Family.sms(app, if (test) "$text (zkouška)" else text, maxParts = 2)
         }
