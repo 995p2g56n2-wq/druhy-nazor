@@ -242,20 +242,24 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     // mají 2. pád napevno, jinak věta bez jména.
     const gen = GENITIV[kdo.senior];
     const nadpis = gen ? "Na telefon " + gen : "Od rodiny";
-    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
+    // Úvodní věta musí jasně říct, že se to posílá tomu druhému (Staňa: „sám sobě nic posílat nebudu“).
+    const [komu, zajmeno] = DATIV[kdo.senior] ?? ["vašemu blízkému", "mu"];
+    const uvod = `Co pošlete ${komu}, ukáže se ${zajmeno} na telefonu přes celou obrazovku a přečte se nahlas. ` +
+      `Odpovědět vám může srdíčkem, nebo vám zavolá.`;
+    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
   }
   if (akce === "/manifest" && req.method === "GET") {
-    // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a oranžový domeček.
+    // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a stejný zelený domeček jako aplikace seniora.
     return new Response(JSON.stringify({
       name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
-      background_color: "#EEF2F1", theme_color: "#E0703A",
+      background_color: "#EEF2F1", theme_color: "#0F6B5C",
       icons: [
-        { src: "/ikona/jsme-tu-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-        { src: "/ikona/jsme-tu-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-192.png?v=2", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "any maskable" },
       ],
     }), { headers: { "content-type": "application/manifest+json", "cache-control": "no-store" } });
   }
@@ -294,6 +298,12 @@ const GENITIV: Record<string, string> = {
   "Mamka": "mamky", "Taťka": "taťky", "Babička": "babičky", "Děda": "dědy", "Váš blízký": "vašeho blízkého",
 };
 
+/** Tatáž oslovení ve 3. pádě a zájmeno: „Co pošlete mamce, ukáže se jí…“. */
+const DATIV: Record<string, [string, string]> = {
+  "Mamka": ["mamce", "jí"], "Taťka": ["taťkovi", "mu"], "Babička": ["babičce", "jí"], "Děda": ["dědovi", "mu"],
+  "Váš blízký": ["vašemu blízkému", "mu"],
+};
+
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
@@ -310,36 +320,62 @@ button:disabled{opacity:.5}textarea,input[type=text]{width:100%;font:18px system
 video.nahled{width:100%;max-height:360px;background:#000}img.nahled{max-width:100%;border-radius:12px;margin-top:10px}audio{width:100%;margin-top:10px}
 .stav{font-weight:700;margin-top:10px}.ok{color:var(--ok)}.chyba{color:var(--bad)}
 li{margin:8px 0;list-style:none}ul{padding:0;margin:0}ol{padding-left:22px;margin:6px 0}ol li{list-style:decimal;margin:4px 0}
-summary{cursor:pointer;font-size:19px}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
+summary{cursor:pointer;font-size:19px}
+[hidden]{display:none!important}.meric{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px;border-radius:14px;background:var(--bg);border:2px solid var(--bad)}
+.meric canvas{flex:1 1 0;min-width:0;height:56px;display:block}.meric b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:20px;color:var(--bad)}
+.tecka{flex:none;width:16px;height:16px;border-radius:50%;background:var(--bad);animation:blik 1s infinite}
+@keyframes blik{50%{opacity:.2}}button.rec.bezi{animation:pulz 1.2s infinite}
+@keyframes pulz{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--bad) 30%,transparent)}}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#E0703A">
-<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png">
+<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0F6B5C">
+<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=2"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=2">
 <title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
 <p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#E0703A">
-<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0F6B5C">
+<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=2"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=2">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
-<p>Dobrý den. Co sem pošlete, ukáže se na telefonu přes celou obrazovku a přečte se nahlas. Odpovědět může srdíčkem nebo vám zavolá.</p>
+<p>Dobrý den. {{UVOD}}</p>
 
 <details class="card" id="ulozit">
   <summary><b>📌 Jak si tuhle stránku uložit</b> (ťukněte)</summary>
   <p class="muted">Ať ji příště nemusíte hledat v SMS. Stačí jednou.</p>
+  <div class="navod" data-pro="android">
   <p><b>Android (Chrome):</b></p>
   <ol>
     <li>Vpravo nahoře ťukněte na tři tečky <b>⋮</b>.</li>
     <li>Ťukněte na <b>Přidat na plochu</b> (někde <b>Přidat na úvodní obrazovku</b>).</li>
-    <li>Ťukněte na <b>Přidat</b>. Na ploše vám přibude ikona „Od rodiny“.</li>
+    <li>Ťukněte na <b>Přidat</b>. Na ploše vám přibude ikona „Jsme tu“.</li>
   </ol>
+  </div>
+  <div class="navod" data-pro="ios-chrome">
+  <p><b>iPhone (Chrome):</b></p>
+  <ol>
+    <li>Nahoře v řádku s adresou, <b>úplně vpravo</b>, ťukněte na tlačítko <b>Sdílet</b> (čtvereček se šipkou nahoru).</li>
+    <li>Sjeďte níž a ťukněte na <b>Přidat na plochu</b>. Když tam není, ťukněte nejdřív na <b>Další</b> nebo <b>Upravit akce</b>.</li>
+    <li>Vpravo nahoře ťukněte na <b>Přidat</b>.</li>
+  </ol>
+  </div>
+  <div class="navod" data-pro="ios-safari">
   <p><b>iPhone (Safari):</b></p>
   <ol>
-    <li>Dole ťukněte na tlačítko <b>Sdílet</b> (čtvereček se šipkou nahoru).</li>
+    <li>Ťukněte na tlačítko <b>Sdílet</b> (čtvereček se šipkou nahoru). Bývá dole uprostřed. Když ho nevidíte, ťukněte nejdřív dole na tři tečky <b>⋯</b>.</li>
     <li>Sjeďte níž a ťukněte na <b>Přidat na plochu</b>.</li>
     <li>Vpravo nahoře ťukněte na <b>Přidat</b>.</li>
   </ol>
+  </div>
+  <div class="navod" data-pro="ios-jiny">
+  <p><b>iPhone (jiný prohlížeč):</b></p>
+  <ol>
+    <li>Najděte tlačítko <b>Sdílet</b> (čtvereček se šipkou nahoru). Bývá nahoře vedle adresy nebo dole, někdy schované pod <b>⋯</b> nebo <b>☰</b>.</li>
+    <li>Sjeďte níž a ťukněte na <b>Přidat na plochu</b>.</li>
+    <li>Vpravo nahoře ťukněte na <b>Přidat</b>.</li>
+  </ol>
+  </div>
+  <button class="sec" id="jineNavody" hidden>Mám jiný telefon nebo prohlížeč</button>
   <p class="muted">Když to nejde, uložte si SMS s odkazem nebo si stránku dejte do záložek. Odkaz je jen váš, neposílejte ho dál.</p>
 </details>
 
@@ -369,6 +405,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <h2>🎤 Hlasový vzkaz</h2>
   <p class="muted">Nejvýš 1 minuta.</p>
   <button id="nahrat" class="rec">● Začít nahrávat</button>
+  <div class="meric" id="meric" hidden><span class="tecka"></span><canvas id="vlny" height="56"></canvas><b id="cas">0:00</b></div>
   <audio id="poslech" controls hidden></audio>
   <button id="hlasPoslat" disabled>Poslat vzkaz</button>
   <p id="hlasStav" class="stav"></p>
@@ -403,6 +440,20 @@ async function poslat(fd, el, tlacitko, zprava) {
   } catch (e) { stav(el, "Není připojení k internetu, zkuste to znovu.", false); }
   tlacitko.disabled = false; return false;
 }
+
+// Návod k uložení: ukázat jen ten pro telefon a prohlížeč, ve kterém je stránka otevřená
+(function () {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let pro = "";
+  if (ios) pro = /CriOS/.test(ua) ? "ios-chrome" : /FxiOS|EdgiOS|OPiOS|YaBrowser|GSA/.test(ua) ? "ios-jiny" : "ios-safari";
+  else if (/Android/.test(ua)) pro = "android";
+  if (!pro) return;
+  const navody = document.querySelectorAll(".navod");
+  navody.forEach((n) => { n.hidden = n.dataset.pro !== pro; });
+  $("jineNavody").hidden = false;
+  $("jineNavody").addEventListener("click", () => { navody.forEach((n) => { n.hidden = false; }); $("jineNavody").hidden = true; });
+})();
 
 // Fotka: zmenšit v telefonu, ať se posílá rychle
 let fotka = null;
@@ -513,10 +564,49 @@ $("videoPoslat").addEventListener("click", async () => {
   if (await poslat(fd, $("videoStav"), b, "Posílám video… může to trvat i minutu.")) { video = null; $("videoNahled").pause(); $("videoNahled").hidden = true; $("videoPopis").value = ""; $("video").value = ""; }
 });
 
-// Hlas
-let rec = null, kusy = [], zvuk = null, casovac = null;
+// Hlas: při nahrávání je vidět vlnění podle hlasu a čas, ať je jasné, že to slyší
+let rec = null, kusy = [], zvuk = null, casovac = null, ac = null, kresleni = 0;
+function meric(proud) {
+  const cv = $("vlny"), g = cv.getContext("2d");
+  cv.width = cv.clientWidth * (window.devicePixelRatio || 1); cv.height = 56 * (window.devicePixelRatio || 1);
+  let an = null, data = null;
+  try {
+    an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.6;
+    ac.createMediaStreamSource(proud).connect(an); data = new Uint8Array(an.fftSize);
+  } catch (e) { an = null; }
+  const pruhu = 28, hist = new Array(pruhu).fill(0), start = Date.now();
+  let ticho = Date.now(), krok = 0;
+  const barva = getComputedStyle(document.documentElement).getPropertyValue("--bad").trim() || "#B3261E";
+  function snimek() {
+    const t = Math.floor((Date.now() - start) / 1000);
+    $("cas").textContent = Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0") + " / 1:00";
+    if (an) {
+      an.getByteTimeDomainData(data);
+      let sum = 0; for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+      const hl = Math.min(1, Math.sqrt(sum / data.length) * 6);
+      if (++krok % 3 === 0) { hist.shift(); hist.push(hl); }
+      if (hl > 0.08) ticho = Date.now();
+      if (Date.now() - ticho > 4000) stav($("hlasStav"), "Neslyším vás. Mluvte blíž k telefonu.", false);
+      else stav($("hlasStav"), "Nahrávám… slyším vás, mluvte.", true);
+    } else {
+      // Když prohlížeč nedovolí měřit hlas, aspoň ať se to hýbe
+      if (++krok % 3 === 0) { hist.shift(); hist.push(0.25 + 0.2 * Math.sin(krok / 6)); }
+    }
+    const w = cv.width, h = cv.height, sir = w / pruhu;
+    g.clearRect(0, 0, w, h); g.fillStyle = barva;
+    hist.forEach((v, i) => { const vy = Math.max(h * 0.08, v * h); g.fillRect(i * sir + sir * 0.2, (h - vy) / 2, sir * 0.6, vy); });
+    kresleni = requestAnimationFrame(snimek);
+  }
+  snimek();
+}
+function zastavitMeric() {
+  cancelAnimationFrame(kresleni); $("meric").hidden = true; $("nahrat").classList.remove("bezi");
+  if (ac) { ac.close().catch(() => {}); ac = null; }
+}
 $("nahrat").addEventListener("click", async () => {
   if (rec && rec.state === "recording") { rec.stop(); return; }
+  // AudioContext vytvořit hned po ťuknutí, jinak ho iPhone nechá zamčený
+  try { const AC = window.AudioContext || window.webkitAudioContext; ac = AC ? new AC() : null; if (ac && ac.state === "suspended") ac.resume(); } catch (e) { ac = null; }
   try {
     const proud = await navigator.mediaDevices.getUserMedia({ audio: true });
     const typ = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
@@ -524,14 +614,18 @@ $("nahrat").addEventListener("click", async () => {
     kusy = [];
     rec.ondataavailable = (e) => { if (e.data.size) kusy.push(e.data); };
     rec.onstop = () => {
-      clearTimeout(casovac); proud.getTracks().forEach((t) => t.stop());
+      clearTimeout(casovac); zastavitMeric(); proud.getTracks().forEach((t) => t.stop());
       zvuk = new Blob(kusy, { type: (rec.mimeType || "audio/webm").split(";")[0] });
       $("poslech").src = URL.createObjectURL(zvuk); $("poslech").hidden = false;
       $("hlasPoslat").disabled = false; $("nahrat").textContent = "● Nahrát znovu";
+      stav($("hlasStav"), "Nahráno. Můžete si to pustit, pak ťukněte na Poslat vzkaz.", true);
     };
-    rec.start(); $("nahrat").textContent = "■ Zastavit"; stav($("hlasStav"), "Nahrávám… mluvte.", true);
+    rec.start(); $("nahrat").textContent = "■ Zastavit nahrávání"; $("nahrat").classList.add("bezi");
+    $("poslech").hidden = true; $("hlasPoslat").disabled = true;
+    $("meric").hidden = false; stav($("hlasStav"), "Nahrávám… mluvte.", true);
+    if (ac) meric(proud); else { ac = null; meric(proud); }
     casovac = setTimeout(() => rec.state === "recording" && rec.stop(), 60000);
-  } catch (e) { stav($("hlasStav"), "Mikrofon nejde zapnout. Povolte ho v prohlížeči.", false); }
+  } catch (e) { zastavitMeric(); stav($("hlasStav"), "Mikrofon nejde zapnout. Povolte ho v prohlížeči.", false); }
 });
 $("hlasPoslat").addEventListener("click", async () => {
   if (!zvuk) return;
