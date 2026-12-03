@@ -97,6 +97,7 @@
         <receiver android:name=".WeatherReceiver" android:exported="false" />
         <activity android:name=".QuizActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".BenefitsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".LinkaActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".RadioActivity" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity
             android:name=".WeatherActivity"

@@ -363,6 +363,10 @@ class MainActivity : Activity() {
         if (Care.enabled(this, Care.POMOC)) tiles += Tile("🆘\nPomoc", red = true) {
             startActivity(Intent(this, HelpActivity::class.java))
         }
+        // Popovídat si: Linka seniorů. Úplně dole, je to něco jiného než rodina (přání Staňi 3. 12. 2026).
+        if (Care.enabled(this, Linka.ID)) tiles += Tile("☎️\nPopovídat si") {
+            startActivity(Intent(this, LinkaActivity::class.java))
+        }
         // Další hotoví pomocníci sem přibydou sami.
         tiles.chunked(2).forEach { pair ->
             // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním

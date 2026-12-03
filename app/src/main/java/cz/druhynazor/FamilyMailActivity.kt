@@ -224,12 +224,6 @@ class FamilyMailActivity : Activity() {
             if (speak) speaker.say("Všechno od rodiny. Ťukněte na to, co chcete vidět.")
             for (it in items) root.addView(row(it))
         }
-        // Proti samotě: popovídat si s člověkem (zdarma, denně 8 až 20)
-        root.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(12)))
-        root.addView(Ui.button(this, "☎️  Popovídat si: Linka seniorů (zdarma)", Ui.CARD, Ui.ACCENT, sp = 18f) {
-            Linka.call(this)
-        })
-        root.addView(Ui.text(this, "Linka seniorů 800 200 007, každý den od 8 do 20 hodin, zdarma.", 16f, center = true, color = Ui.MUTED))
         root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })
     }
 
@@ -260,13 +254,5 @@ class FamilyMailActivity : Activity() {
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_ALBUM = "album"
-    }
-}
-
-/** Linka seniorů (Elpida): bezplatná, anonymní, každý den 8–20 h. Ověřeno na elpida.cz 28. 11. 2026. */
-object Linka {
-    const val NUMBER = "800200007"
-    fun call(a: Activity) {
-        try { a.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$NUMBER"))) } catch (_: Exception) { }
     }
 }

@@ -17,6 +17,7 @@ object FunUi {
         into.addView(weather(a, onChanged))
         into.addView(radio(a, onChanged))
         into.addView(benefits(a, onChanged))
+        into.addView(linka(a, onChanged))
     }
 
     private fun toggle(a: Activity, id: String, label: String, onChanged: () -> Unit) = Ui.onOff(a, label, Care.enabled(a, id)) { on ->
@@ -193,6 +194,23 @@ object FunUi {
         if (!Care.enabled(a, MainActivity.BENEFITS)) return card
         card.addView(Ui.button(a, "Vyzkoušet", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, BenefitsActivity::class.java))
+        })
+        return card
+    }
+
+    // ---------- Popovídat si (Linka seniorů) ----------
+
+    private fun linka(a: Activity, onChanged: () -> Unit): View {
+        val card = Ui.card(a)
+        card.addView(Ui.text(a, "☎️  Popovídat si", 22f, bold = true))
+        card.addView(toggle(a, Linka.ID, "Ukázat na úvodní obrazovce", onChanged))
+        card.addView(Ui.text(a,
+            "Dlaždice úplně dole. Po ťuknutí ukáže Linku seniorů 800 200 007: člověk na druhém konci, se kterým si senior " +
+                "popovídá, když je sám. Zdarma, anonymně, každý den od 8 do 20 hodin.",
+            17f, color = Ui.MUTED))
+        if (!Care.enabled(a, Linka.ID)) return card
+        card.addView(Ui.button(a, "Vyzkoušet", Ui.CARD, Ui.ACCENT, sp = 16f) {
+            a.startActivity(Intent(a, LinkaActivity::class.java))
         })
         return card
     }
