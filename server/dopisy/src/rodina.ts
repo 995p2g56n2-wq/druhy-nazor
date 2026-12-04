@@ -252,7 +252,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     return new Response(JSON.stringify({
       name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
-      background_color: "#EEF2F1", theme_color: "#E0703A",
+      background_color: "#EEF2F1", theme_color: "#0E8075",
       icons: [
         { src: "/ikona/jsme-tu-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
         { src: "/ikona/jsme-tu-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
@@ -313,13 +313,13 @@ li{margin:8px 0;list-style:none}ul{padding:0;margin:0}ol{padding-left:22px;margi
 summary{cursor:pointer;font-size:19px}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#E0703A">
+<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0E8075">
 <link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png">
 <title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
 <p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#E0703A">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0E8075">
 <link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
