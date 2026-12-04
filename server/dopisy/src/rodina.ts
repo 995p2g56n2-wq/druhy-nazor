@@ -252,11 +252,11 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     });
   }
   if (akce === "/manifest" && req.method === "GET") {
-    // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a stejný zelený domeček jako aplikace seniora.
+    // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a svoji ikonku.
     return new Response(JSON.stringify({
       name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
-      background_color: "#EEF2F1", theme_color: "#0F6B5C",
+      background_color: "#EEF2F1", theme_color: "#0E8075",
       icons: [
         { src: "/ikona/jsme-tu-192.png?v=2", sizes: "192x192", type: "image/png", purpose: "any maskable" },
         { src: "/ikona/jsme-tu-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "any maskable" },
@@ -328,14 +328,14 @@ summary{cursor:pointer;font-size:19px}
 @keyframes pulz{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--bad) 30%,transparent)}}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0F6B5C">
-<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=2"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=2">
+<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0E8075">
+<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=3"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=3">
 <title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
 <p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0F6B5C">
-<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=2"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=2">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0E8075">
+<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=3"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=3">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
 <p>Dobrý den. {{UVOD}}</p>
