@@ -258,8 +258,8 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
       background_color: "#EEF2F1", theme_color: "#0E8075",
       icons: [
-        { src: "/ikona/jsme-tu-192.png?v=2", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-        { src: "/ikona/jsme-tu-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-192.png?v=3", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-512.png?v=3", sizes: "512x512", type: "image/png", purpose: "any maskable" },
       ],
     }), { headers: { "content-type": "application/manifest+json", "cache-control": "no-store" } });
   }
