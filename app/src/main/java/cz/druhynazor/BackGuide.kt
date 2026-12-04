@@ -25,6 +25,18 @@ object BackGuide {
 
     private val main = Handler(Looper.getMainLooper())
     private var speaker: Speaker? = null
+    private var pending: Runnable? = null
+
+    /** Ukázala se některá naše obrazovka: hned přestat navádět na šipku (i uprostřed věty). */
+    fun uiShown() {
+        uiVisible = true
+        if (!active) return
+        active = false
+        pending?.let { main.removeCallbacks(it) }
+        pending = null
+        speaker?.shutdown()
+        speaker = null
+    }
 
     /** Průvodce otevřel nastavení přepínače, který se má po zapnutí vyvést ven. */
     fun expect(ctx: Context) {
@@ -46,18 +58,20 @@ object BackGuide {
         if (uiVisible) return
         active = true
         comeBack(app)
+        pending?.let { main.removeCallbacks(it) }
         speaker?.shutdown()
         val sp = if (Prefs(app).voiceOk) Speaker(app) else null
         speaker = sp
         var n = 0
         val say = object : Runnable {
             override fun run() {
-                if (uiVisible || n >= 6) { active = false; sp?.shutdown(); return }
+                if (uiVisible || n >= 6) { active = false; pending = null; sp?.shutdown(); if (speaker === sp) speaker = null; return }
                 sp?.say(if (n == 0) "Teď zmáčkněte šipku vlevo nahoře." else "Zmáčkněte ještě jednou šipku vlevo nahoře.")
                 n++
                 main.postDelayed(this, 8000)
             }
         }
+        pending = say
         main.postDelayed(say, 1500)
     }
 
