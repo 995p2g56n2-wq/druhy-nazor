@@ -19,7 +19,7 @@ import cz.druhynazor.Ui.dp
  * - Příspěvek na péči: pro lidi, kteří kvůli zdraví potřebují pomoc s 10 základními potřebami (mobilita, oblékání, hygiena,
  *   stravování, péče o domácnost…). Žádost na Úřadu práce. Bezplatná linka ÚP ČR 800 779 900 (mpsv.gov.cz, 6. 8. 2026).
  */
-class BenefitsActivity : Activity() {
+class BenefitsActivity : SeniorActivity() {
 
     private data class Step(val id: String, val question: String, val skipIf: String? = null)
 

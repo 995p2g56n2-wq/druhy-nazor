@@ -20,7 +20,7 @@ import java.time.LocalTime
  * - Léky: „Je čas na lék.“ a jedno velké tlačítko Vzala jsem.
  * - Jsem v pořádku: „Jak se máte?“ a dvě tlačítka Dobře / Není mi dobře.
  */
-class CareActivity : Activity() {
+class CareActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var mode = MODE_MEDS

@@ -6,7 +6,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 /** Počasí: dnes a zítra jednou větou, nahlas, a co dělat, když něco hrozí. */
-class WeatherActivity : Activity() {
+class WeatherActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var days: List<WeatherDay>? = null

@@ -16,7 +16,7 @@ import java.util.Date
  * - Zprávy (pro seniora): jen seznam zpráv.
  * - Pro rodinu: dokončit nastavení, komu psát, jak seniorovi říkají a schované nastavení pro zkoušení.
  */
-class DruhyNazorActivity : Activity() {
+class DruhyNazorActivity : SeniorActivity() {
 
     private val onlyMessages get() = intent?.getBooleanExtra(EXTRA_ONLY_MESSAGES, false) == true
     private var testShown = false
@@ -92,7 +92,7 @@ class DruhyNazorActivity : Activity() {
             hide.addView(Ui.text(this, "Schovat původní Zprávy", 22f, bold = true))
             hide.addView(Ui.text(this, "Nepovinné. Na ploše pak zůstane jen naše obálka ✉️ Zprávy, která hlídá podvody. Postup:", 17f, color = Ui.MUTED))
             hide.addView(Ui.text(this,
-                "1.  Ťukněte dole na tlačítko Domů.\n" +
+                "1.  Jděte na plochu telefonu: zmáčkněte prostřední tlačítko úplně dole na telefonu.\n" +
                 "2.  Podržte prst na původní ikoně Zprávy. To je ta s bublinou, ne naše obálka ✉️.\n" +
                 "3.  Stiskněte Odebrat. Pozor, ne Odinstalovat.\n" +
                 "4.  Vraťte se sem: ťukněte na ikonku „Nebojím se“ s rukama a dole na Pro rodinu.", 18f))

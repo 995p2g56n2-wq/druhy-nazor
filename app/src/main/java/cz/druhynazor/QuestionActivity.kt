@@ -15,7 +15,7 @@ import cz.druhynazor.Ui.dp
 import java.util.Locale
 
 /** Celá obrazovka po hovoru s neznámým číslem: „Chtěl po vás peníze nebo kód?“ */
-class QuestionActivity : Activity() {
+class QuestionActivity : SeniorActivity() {
 
     private var tts: TextToSpeech? = null
     private var number = ""
