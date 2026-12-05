@@ -461,7 +461,8 @@ class DnSetupActivity : Activity() {
                     else guide(listOf("Výborně, je to vypnuté. Teď najděte řádek „Nebojím se“ s rukama a zapněte jeho přepínač."),
                         repeatMs = 20_000, times = 4)
                     warned = now
-                } else if (paused && isDone(this@DnSetupActivity, id)) {
+                } else if (paused && !BackGuide.uiVisible && isDone(this@DnSetupActivity, id)) {
+                    // (Když je vidět jiná naše obrazovka, senior už z nastavení venku je: na šipku nenavádět.)
                     val t = System.currentTimeMillis()
                     // Hotovo: hned přestat opakovat původní pokyn („najděte Postaráno…“)
                     if (doneAt == 0L) { doneAt = t; sayer.removeCallbacksAndMessages(null); comeBack() }
