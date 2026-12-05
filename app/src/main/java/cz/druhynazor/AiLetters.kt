@@ -49,6 +49,12 @@ object AiLetters {
         return p.letterMode == MODE_BETTER && p.aiConsent && available(ctx) && usedThisMonth(ctx) < FREE_PER_MONTH
     }
 
+    /** Přesnější je zapnuté a odsouhlasené (bez ohledu na měsíční limit). */
+    fun shouldUseIgnoringLimit(ctx: Context): Boolean {
+        val p = Prefs(ctx)
+        return p.letterMode == MODE_BETTER && p.aiConsent && available(ctx)
+    }
+
     /** Rodina zapnula Přesnější, ale senior ještě neodsouhlasil upozornění. */
     fun needsConsent(ctx: Context): Boolean {
         val p = Prefs(ctx)
