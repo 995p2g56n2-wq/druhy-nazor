@@ -74,8 +74,8 @@ class DnSetupActivity : Activity() {
             "Budu hlídat vaše zprávy a hovory, abych vás včas varovala.",
             "Ukážou se okénka pro oznámení, hovory a SMS. V každém stiskněte Povolit."),
         if (needsAppIcon) Step("uklid", "✉️", "Ikony na plochu",
-            if (withHelp) "Na plochu dám modrý štít „Nebojím se“, obálku Zprávy a velké červené tlačítko Pomoc."
-            else "Na plochu dám modrý štít „Nebojím se“ a obálku Zprávy, která hlídá podvody.",
+            if (withHelp) "Na plochu dám ikonku „Nebojím se“ s rukama, obálku Zprávy a velké červené tlačítko Pomoc."
+            else "Na plochu dám ikonku „Nebojím se“ s rukama a obálku Zprávy, která hlídá podvody.",
             if (withHelp) "Ukážou se tři okénka a ve všech zmáčkněte Přidat." else "Ukážou se dvě okénka a v obou zmáčkněte Přidat.")
         else Step("uklid", "✉️", if (withHelp) "Ikony na plochu" else "Obálka na plochu",
             if (withHelp) "Na plochu dám obálku Zprávy a velké červené tlačítko Pomoc."
@@ -361,7 +361,7 @@ class DnSetupActivity : Activity() {
     private fun later(label: String = "Později", onClick: () -> Unit) =
         Ui.button(this, label, Ui.BG, Ui.MUTED, sp = 16f) { onClick() }
 
-    /** Co ještě dát na plochu: "app" = modrý štít „Nebojím se“, "zpravy" = obálka Zprávy, "pomoc" = červená Pomoc. */
+    /** Co ještě dát na plochu: "app" = ikonku „Nebojím se“ s rukama, "zpravy" = obálka Zprávy, "pomoc" = červená Pomoc. */
     private val pinQueue = ArrayDeque<String>()
     /** Číslo posledního okénka, aby starý odpočet neposunul průvodce u dalšího okénka. */
     private var pinToken = 0
@@ -457,8 +457,8 @@ class DnSetupActivity : Activity() {
                     val now = otherListeners() - before
                     if (now.isNotEmpty()) guide(listOf(
                         "Pozor, to nebylo „Nebojím se“. Ťukněte znovu na přepínač, který jste právě zapnuli, aby zhasl.",
-                        "Pak najděte řádek „Nebojím se“ s modrým štítem a zapněte jeho přepínač."), repeatMs = 15_000, times = 4)
-                    else guide(listOf("Výborně, je to vypnuté. Teď najděte řádek „Nebojím se“ s modrým štítem a zapněte jeho přepínač."),
+                        "Pak najděte řádek „Nebojím se“ s rukama a zapněte jeho přepínač."), repeatMs = 15_000, times = 4)
+                    else guide(listOf("Výborně, je to vypnuté. Teď najděte řádek „Nebojím se“ s rukama a zapněte jeho přepínač."),
                         repeatMs = 20_000, times = 4)
                     warned = now
                 } else if (paused && !BackGuide.uiVisible && isDone(this@DnSetupActivity, id)) {
@@ -538,7 +538,7 @@ class DnSetupActivity : Activity() {
     }
 
     companion object {
-        /** Dá na plochu modrý štít „Nebojím se“ nebo obálku Zprávy. */
+        /** Dá na plochu ikonku „Nebojím se“ s rukama nebo obálku Zprávy. */
         fun pinShortcut(ctx: Context, what: String): Boolean {
             // Pomoc: nejradši velké tlačítko (2 × 2 ikony), jinak aspoň obyčejná ikona
             if (what == "pomoc" && (PomocWidget.placed(ctx) || PomocWidget.pin(ctx))) return !PomocWidget.placed(ctx)
