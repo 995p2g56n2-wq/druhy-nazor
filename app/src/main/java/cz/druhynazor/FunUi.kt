@@ -171,13 +171,19 @@ object FunUi {
         card.addView(toggle(a, Radio.ID, "Ukázat Rádio na úvodní obrazovce", onChanged))
         card.addView(Ui.text(a,
             "Jedno ťuknutí na dlaždici Rádio a hraje, nic se neinstaluje. Poprvé Dvojka, pak naposledy poslouchaná stanice. " +
-                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava, Plus, D-dur a Jazz, a k tomu krajská stanice, kterou tady vyberete (vše Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
+                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava, Plus, D-dur a Jazz, a k tomu krajská stanice podle polohy telefonu, nebo jiný kraj, který tady vyberete (vše Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
                 "při telefonátu ztichne. Potřebuje internet, asi 60 MB za hodinu.",
             17f, color = Ui.MUTED))
         if (!Radio.enabled(a)) return card
         val kraj = Radio.region(a)
         card.addView(Ui.text(a, "Krajská stanice (dechovky, písničková přání, zprávy z kraje):", 18f, bold = true))
-        card.addView(Ui.button(a, "📍  " + (kraj?.let { "${it.name} (${it.about})" } ?: "Vybrat kraj") + "  ▾", Ui.CARD, Ui.ACCENT, sp = 17f) {
+        val label = when {
+            kraj != null && Radio.regionAuto(a) -> "${kraj.name} (${kraj.about}), podle polohy telefonu"
+            kraj != null -> "${kraj.name} (${kraj.about})"
+            Radio.regionAuto(a) -> "Poloha zatím není známá, vyberte kraj"
+            else -> "Žádná krajská stanice"
+        }
+        card.addView(Ui.button(a, "📍  $label  ▾", Ui.CARD, Ui.ACCENT, sp = 17f) {
             pickRegion(a, onChanged)
         })
         card.addView(Ui.button(a, "Vyzkoušet Rádio", Ui.CARD, Ui.ACCENT, sp = 16f) {
@@ -190,15 +196,17 @@ object FunUi {
         val box = Ui.column(a, 16, 10)
         box.addView(Ui.text(a, "Který kraj?", 22f, bold = true, center = true))
         val d = android.app.AlertDialog.Builder(a).setView(android.widget.ScrollView(a).apply { addView(box) }).create()
+        val auto = Radio.regionAuto(a)
         val now = Radio.region(a)
-        for (s in Radio.REGIONS + listOf<Radio.Station?>(null)) {
-            val on = s?.id == now?.id
-            val label = s?.let { "${it.about}\n${it.name}" } ?: "Žádná krajská stanice"
+        fun option(label: String, on: Boolean, pick: () -> Unit) =
             box.addView(Ui.button(a, (if (on) "✓  " else "") + label,
                 if (on) Ui.OK else Ui.CARD, if (on) android.graphics.Color.WHITE else Ui.ACCENT, sp = 17f) {
-                Radio.setRegion(a, s); d.dismiss(); onChanged()
+                pick(); d.dismiss(); onChanged()
             })
-        }
+        option("📍 Podle polohy telefonu (samo)", auto) { Radio.setRegion(a, null) }
+        box.addView(Ui.text(a, "Nebo kraj, ke kterému má vztah (třeba kde dřív žil):", 16f, color = Ui.MUTED))
+        for (s in Radio.REGIONS) option("${s.about}\n${s.name}", !auto && s.id == now?.id) { Radio.setRegion(a, s) }
+        option("Žádná krajská stanice", !auto && now == null) { Radio.setNoRegion(a) }
         d.show()
     }
 
