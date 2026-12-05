@@ -93,10 +93,12 @@ object Verdicts {
         prefs(ctx).edit().putLong("zkouska_ok", System.currentTimeMillis()).putString("zkouska_kdo", who).apply()
         val answer = if (ok) "ANO" else "NE"
         val tap = Intent(ctx, DruhyNazorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val link = FamilyMail.enabled(ctx)
         Notify.show(ctx, 7999, Notify.CH_MSG, "✅ Zkouška vyšla",
-            "$who odpověděl(a) $answer. Odpovědi rodiny fungují.", tap, Ui.OK)
+            "$who odpověděl(a) $answer. Odpovědi rodiny fungují." + (if (link) " Teď dostane odkaz na stránku Jsme tu." else ""), tap, Ui.OK)
         val text = "Zkouška vyšla, vaše odpověď $answer dorazila. Stejně odpovíte, až přijde opravdu podezřelá zpráva."
-        if (byNumber != null) Family.sendSms(ctx, byNumber, "Nebojím se: $text")
+        // Jedna SMS: místo pouhého poděkování rovnou odkaz na Jsme tu (když jde server), ať ví, co dál
+        if (byNumber != null) FamilyMail.sendAfterTest(ctx, byNumber, "Nebojím se: $text")
     }
 
     // ---------- Odpovědi rodiny přes SMS ----------
