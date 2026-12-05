@@ -27,11 +27,11 @@ object CareUi {
 
     private fun help(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "🆘  Pomoc", 22f, bold = true))
-        card.addView(toggle(a, Care.POMOC, "Ukázat tlačítko Pomoc", onChanged))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "🆘  Pomoc",
             "Velké červené tlačítko na úvodní obrazovce. Po 15 vteřinách pošle rodině SMS s polohou a zavolá prvnímu v seznamu. " +
-                "Do té doby jde zrušit obrovským tlačítkem Zrušit.", 17f, color = Ui.MUTED))
+                "Do té doby jde zrušit obrovským tlačítkem Zrušit.",
+            "Velké tlačítko Pomoc jde dát přímo na plochu telefonu, aby se nemuselo nic hledat."))
+        card.addView(toggle(a, Care.POMOC, "Ukázat tlačítko Pomoc", onChanged))
         if (!Care.enabled(a, Care.POMOC)) return card
         val loc = Help.locationAllowed(a)
         val call = Help.callAllowed(a)
@@ -51,9 +51,7 @@ object CareUi {
         if (PomocWidget.placed(a)) {
             card.addView(Ui.text(a, "✅ Velké tlačítko Pomoc je na ploše.", 18f, bold = true, color = Ui.OK))
         } else {
-            card.addView(Ui.text(a,
-                "Velké tlačítko Pomoc jde dát přímo na plochu telefonu, aby se nemuselo nic hledat. " +
-                    "Ťukněte sem a v okénku na Přidat.", 17f, color = Ui.MUTED))
+            card.addView(Ui.text(a, "Ťukněte sem a v okénku na Přidat.", 17f, color = Ui.MUTED))
             card.addView(Ui.button(a, "🆘  Dát Pomoc na plochu", Ui.BAD, sp = 19f) {
                 if (!DnSetupActivity.pinShortcut(a, "pomoc"))
                     Toast.makeText(a, "Tento telefon neumí přidat tlačítko na plochu.", Toast.LENGTH_LONG).show()
@@ -69,12 +67,10 @@ object CareUi {
 
     private fun check(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "❤️  Jsem v pořádku", 22f, bold = true))
+        card.addView(Ui.title(a, "❤️  Jsem v pořádku",
+            "${Care.everyLabel(Care.checkEvery(a)).replaceFirstChar { it.uppercase() }} v ${Care.checkTime(a)} se zeptá „Jak se máte?“. Když nikdo neodpoví, ptá se každých 15 minut, " +
+                "a když nikdo neodpoví do ${Care.deadlineTime(a)}, přijde rodině SMS. Při odpovědi Není mi dobře přijde rodině SMS hned."))
         card.addView(toggle(a, Care.OK, "Ptát se „Jak se máte?“", onChanged))
-        card.addView(Ui.text(a,
-            "${Care.everyLabel(Care.checkEvery(a)).replaceFirstChar { it.uppercase() }} v ${Care.checkTime(a)} se zeptá „Jak se máte?“. Když neodpoví, ptá se každých 15 minut, " +
-                "a když neodpoví do ${Care.deadlineTime(a)}, přijde vám SMS. Při odpovědi Není mi dobře vám přijde SMS hned.",
-            17f, color = Ui.MUTED))
         if (!Care.enabled(a, Care.OK)) return card
         card.addView(Ui.text(a, "Jak často se ptát:", 18f, bold = true))
         val now = Care.checkEvery(a)
@@ -102,11 +98,12 @@ object CareUi {
 
     private fun meds(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "💊  Léky", 22f, bold = true))
+        card.addView(Ui.title(a, "💊  Léky",
+            "V zadaný čas lék připomene nahlas přes celou obrazovku. Když nikdo neťukne na ${Care.takenLabel(Prefs(a))}, " +
+                "připomíná to každých 5 minut a po hodině přijde rodině SMS.",
+            "Přidat lék: napište, jak se mu říká (třeba Prášek na tlak), ťukněte na Vybrat čas a přidat.",
+            "Pozor: připomínka nenahrazuje lékaře. Dávkování vždy podle něj."))
         card.addView(toggle(a, Care.LEKY, "Připomínat léky", onChanged))
-        card.addView(Ui.text(a,
-            "V zadaný čas lék připomene nahlas přes celou obrazovku. Když neťukne na ${Care.takenLabel(Prefs(a))}, " +
-                "připomíná to každých 5 minut a po hodině vám přijde SMS.", 17f, color = Ui.MUTED))
         if (!Care.enabled(a, Care.LEKY)) return card
 
         if (!Care.healthConsent(a)) {
@@ -144,7 +141,6 @@ object CareUi {
             card.addView(row)
         }
 
-        card.addView(Ui.text(a, "Přidat lék: napište, jak mu říká (třeba Prášek na tlak), a vyberte čas.", 16f, color = Ui.MUTED))
         val name = Ui.input(a, draftName, "Třeba Prášek na tlak")
         card.addView(name)
         card.addView(Ui.button(a, "+  Vybrat čas a přidat", sp = 19f) {
@@ -166,7 +162,6 @@ object CareUi {
                     .putExtra(CareActivity.EXTRA_TEST_MED, list.first().name))
             })
         }
-        card.addView(Ui.text(a, "Pozor: připomínka nenahrazuje lékaře. Dávkování vždy podle něj.", 15f, color = Ui.MUTED))
         return card
     }
 }

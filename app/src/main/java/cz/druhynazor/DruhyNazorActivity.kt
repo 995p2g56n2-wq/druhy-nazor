@@ -111,8 +111,8 @@ class DruhyNazorActivity : SeniorActivity() {
 
         // ---- Jak seniorovi říkají ----
         val call = Ui.card(this)
-        call.addView(Ui.text(this, "Jak mu v rodině říkáte", 22f, bold = true))
-        call.addView(Ui.text(this, "Takhle bude psát v SMS, třeba „${prefs.seniorName}: podvodná SMS“.", 17f, color = Ui.MUTED))
+        call.addView(Ui.text(this, "Jméno v SMS pro rodinu", 22f, bold = true))
+        call.addView(Ui.text(this, "Rodině přijde třeba „${prefs.seniorName}: podvodná SMS“. Vyberte, jak se v rodině říká majiteli tohoto telefonu.", 17f, color = Ui.MUTED))
         (Prefs.CALLS.map { it.second } + Prefs.OTHER).chunked(3).forEach { names ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             names.forEachIndexed { i, name ->
@@ -134,11 +134,11 @@ class DruhyNazorActivity : SeniorActivity() {
         // ---- Čtení dopisů ----
         if (AiLetters.available(this)) {
             val letters = Ui.card(this)
-            letters.addView(Ui.text(this, "Čtení dopisů", 22f, bold = true))
-            letters.addView(Ui.text(this,
+            letters.addView(Ui.title(this, "Čtení dopisů",
                 "Umělá inteligence (Claude) přečte dopis lépe než samotný telefon. Pošle se jen text dopisu, ne fotka, " +
                     "a bez rodných čísel. Telefon pak každý údaj zkontroluje s dopisem. Může se splést, u peněz se poraďte s rodinou.",
-                17f, color = Ui.MUTED))
+                "Základní je zdarma. Přesnější je zatím zdarma na vyzkoušení. Jen v telefonu nic neposílá, ale čte hůř.",
+                "Každý měsíc se přečte zdarma ${AiLetters.FREE_PER_MONTH} dopisů. Potom se čte jen v telefonu."))
             val mode = prefs.letterMode
             listOf(
                 AiLetters.MODE_BASIC to "Základní (zdarma)",
@@ -159,10 +159,9 @@ class DruhyNazorActivity : SeniorActivity() {
 
         // ---- Společný seznam podvodníků ----
         val share = Ui.card(this)
-        share.addView(Ui.text(this, "Společný seznam podvodníků", 22f, bold = true))
-        share.addView(Ui.text(this,
+        share.addView(Ui.title(this, "Společný seznam podvodníků",
             "Když rodina označí zprávu jako podvod, pošleme číslo podvodníka a adresu podvodného webu do společného seznamu, " +
-                "aby varoval i ostatní. Neposílá se jméno, číslo seniora ani text zprávy.", 17f, color = Ui.MUTED))
+                "aby varoval i ostatní. Neposílá se jméno, číslo tohoto telefonu ani text zprávy."))
         share.addView(android.widget.CheckBox(this).apply {
             text = "Hlásit podvodníky do společného seznamu"
             textSize = 18f
