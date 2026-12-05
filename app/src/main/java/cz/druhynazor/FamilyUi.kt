@@ -56,10 +56,10 @@ object FamilyUi {
     fun card(a: Activity, onChanged: () -> Unit): View {
         val prefs = Prefs(a)
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "Komu z rodiny psát", 22f, bold = true))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "Komu z rodiny psát",
             "Když přijde podezřelá zpráva, tito lidé dostanou SMS a odpoví ANO, nebo NE. Nic nemusí instalovat.",
-            17f, color = Ui.MUTED))
+            "Zkouška: ťukněte na Vyzkoušet s rodinou a ať někdo z rodiny odpoví na SMS slovem ANO. Do minuty tady vyskočí ✅ Zkouška vyšla.",
+            "Každá SMS rodině stojí kredit na telefonu. Kolik jich tento měsíc odešlo, je vidět hned pod nadpisem."))
         // Každá SMS rodině stojí kredit na SIM seniora. Ať je vidět, kolik jich odešlo.
         val sent = Family.sentThisMonth(a)
         card.addView(Ui.text(a, "Tento měsíc ${sentWord(sent)} rodině $sent SMS. Každá stojí kredit.",
@@ -99,9 +99,6 @@ object FamilyUi {
         manual(a, card, onChanged)
 
         if (list.isNotEmpty()) {
-            card.addView(Ui.text(a,
-                "Zkouška: ťukněte na tlačítko a ať někdo z rodiny odpoví na SMS slovem ANO. Do minuty tady vyskočí ✅ Zkouška vyšla.",
-                16f, color = Ui.MUTED))
             card.addView(Ui.button(a, "Vyzkoušet s rodinou", Ui.CARD, Ui.ACCENT, sp = 17f) {
                 Toast.makeText(a, "Posílám zkušební SMS…", Toast.LENGTH_SHORT).show()
                 Verdicts.sendTest(a) { ok ->
