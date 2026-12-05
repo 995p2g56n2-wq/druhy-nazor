@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Červená ikona Pomoc (SOS) na plochu -->
+<!-- Pomoc (SOS): zůstává červená, aby byla poznat, ale ve stejném stylu jako hlavní ikonka (přechod a světlý kruh). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#B3261E" android:pathData="M0,0h108v108h-108z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="0"
+                android:endX="54" android:endY="108"
+                android:startColor="#F0584F" android:endColor="#A3150F" />
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#FFD9D6" android:strokeWidth="3.5" android:strokeAlpha="0.85"
+        android:pathData="M54,25 a29,29 0 1,0 0.01,0" />
+    <group android:translateX="54" android:translateY="54" android:scaleX="0.5" android:scaleY="0.5">
+    <group android:translateX="-54" android:translateY="-54">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
         android:pathData="M36,45 C36,38 18,38 18,46 C18,54 36,53 36,62 C36,71 18,71 18,63" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="6"
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7"
         android:pathData="M43,54 a11,14 0 1,0 22,0 a11,14 0 1,0 -22,0" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
         android:pathData="M90,45 C90,38 72,38 72,46 C72,54 90,53 90,62 C90,71 72,71 72,63" />
+    </group>
+    </group>
 </vector>

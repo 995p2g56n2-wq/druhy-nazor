@@ -252,7 +252,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     return new Response(JSON.stringify({
       name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
-      background_color: "#EEF2F1", theme_color: "#0136AE",
+      background_color: "#EEF2FA", theme_color: "#0136AE",
       icons: [
         { src: "/ikona/jsme-tu-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
         { src: "/ikona/jsme-tu-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
@@ -299,7 +299,7 @@ function esc(s: string): string {
 }
 
 const STYL = `
-:root{--bg:#EEF2F1;--card:#fff;--ink:#14302C;--muted:#56706B;--accent:#0F6B5C;--ok:#1D7A3A;--bad:#B3261E;--line:#CFDCD8}
+:root{--bg:#EEF2FA;--card:#fff;--ink:#12223D;--muted:#55637E;--accent:#0A4BC8;--ok:#1D7A3A;--bad:#B3261E;--line:#CBD6EA}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1716;--card:#1a2422;--ink:#e6efed;--muted:#9fb5b0;--accent:#3fb39e;--ok:#5cc77b;--bad:#f2867d;--line:#2c3b38}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:560px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0 4px}p{margin:6px 0}

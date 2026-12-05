@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Červené pozadí tlačítka Pomoc: přechod shora dolů jako u hlavní ikonky s rukama. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#B3261E" />
+    <gradient android:angle="270" android:startColor="#F0584F" android:endColor="#A3150F" />
     <corners android:radius="28dp" />
-    <stroke android:width="3dp" android:color="#FFFFFF" />
+    <stroke android:width="3dp" android:color="#FFD9D6" />
 </shape>
