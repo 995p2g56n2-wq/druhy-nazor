@@ -152,6 +152,7 @@ object Ui {
             old.removeAllViews()
             old.setBackgroundColor(bg)
             (old.parent as? SeniorActivity.NavWrap)?.setBackgroundColor(bg)
+            (a as? SeniorActivity)?.refreshNav()
             old.addView(root)
             old.requestFocus()
             old.scrollTo(0, y)

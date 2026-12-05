@@ -39,7 +39,9 @@ class HelpActivity : SeniorActivity() {
             if (isFinishing || sent) return
             left--
             if (left <= 0) { go(); return }
-            render()
+            // Jen přepsat číslo. Dřív se každou vteřinu překreslila celá obrazovka a skočila nahoru,
+            // takže senior nedosáhl na Zrušit, když posunul dolů.
+            countView?.text = "$left"
             // Odpočet nahlas: deset a pak posledních pět vteřin
             if (left == 10 || left <= 5) speaker.say(NUMBERS[left] ?: "$left")
             window.decorView.postDelayed(this, 1000)
@@ -65,23 +67,31 @@ class HelpActivity : SeniorActivity() {
         super.onDestroy()
     }
 
+    private var countView: android.widget.TextView? = null
+
+    // Během odpočtu žádná lišta Zpět / Domů: nahoře musí být hned velké ZRUŠIT
+    override val showNav: Boolean get() = sent
+
     private fun render() {
         val prefs = Prefs(this)
-        val root = Ui.column(this, 24, 20).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        root.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(24)))
+        val root = Ui.column(this, 20, 14).apply { gravity = Gravity.CENTER_HORIZONTAL }
         if (!sent) {
-            root.addView(Ui.text(this, "🆘", 80f, center = true))
-            root.addView(Ui.text(this, "Volám o pomoc", 36f, bold = true, center = true, color = Color.WHITE))
-            root.addView(Ui.text(this, "$left", 90f, bold = true, center = true, color = Color.WHITE))
-            root.addView(Ui.text(this, "Zavolám: ${prefs.familyFirstName} a pošlu, kde jste.", 24f, center = true, color = Color.WHITE))
+            // ZRUŠIT úplně nahoře, aby bylo vidět bez posouvání i na malém displeji a s velkým písmem
+            root.addView(Ui.text(this, "🆘 Volám o pomoc za", 26f, bold = true, center = true, color = Color.WHITE))
+            val count = Ui.text(this, "$left", 64f, bold = true, center = true, color = Color.WHITE)
+            countView = count
+            root.addView(count)
+            root.addView(Ui.button(this, "✋  ZRUŠIT", Color.WHITE, Ui.BAD, sp = 44f) { finish() }.apply { minHeight = dp(180) })
             root.addView(Ui.text(this, "Omyl? Ťukněte na Zrušit.", 22f, center = true, color = Color.WHITE))
-            root.addView(Ui.button(this, "✋  ZRUŠIT", Color.WHITE, Ui.BAD, sp = 44f) { finish() }.apply { minHeight = dp(220) })
+            root.addView(Ui.text(this, "Zavolám: ${prefs.familyFirstName} a pošlu, kde jste.", 22f, center = true, color = Color.WHITE))
             // Pro spěch: menší tlačítko daleko od Zrušit, aby se nedalo trefit omylem
             root.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(60)))
             root.addView(Ui.button(this, "Zavolat hned, nečekat", Ui.BAD, Color.WHITE, sp = 18f) { go() }.apply {
                 background = Ui.rounded(Ui.BAD, 18, this@HelpActivity, Color.WHITE)
             })
         } else {
+            countView = null
+            root.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(24)))
             root.addView(Ui.text(this, "📞", 70f, center = true))
             val line = if (prefs.familyContacts.isEmpty()) "Nikoho z rodiny nemám v seznamu."
                        else "${prefs.familyFirstName} už má zprávu i s tím, kde jste."
