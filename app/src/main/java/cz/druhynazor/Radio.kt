@@ -38,7 +38,7 @@ object Radio {
 
     data class Station(val id: String, val name: String, val about: String)
 
-    /** Adresy podle rozhlas.stream (128 kb/s MP3, záložně AAC). */
+    /** Celostátní stanice (adresy podle rozhlas.stream, 128 kb/s MP3, záložně AAC). */
     val STATIONS = listOf(
         Station("dvojka", "Dvojka", "písničky a povídání"),
         Station("radiozurnal", "Radiožurnál", "zprávy a sport"),
@@ -47,17 +47,114 @@ object Radio {
         Station("plus", "Plus", "rozhovory"),
     )
 
+    /** Hudební stanice na konci seznamu. */
+    val MUSIC = listOf(
+        Station("ddur", "D-dur", "vážná hudba bez povídání"),
+        Station("jazz", "Jazz", "jazz a swing"),
+    )
+
+    /**
+     * Krajské stanice ČRo (podmínky redistribuce platí pro všechny stanice ČRo). Seniorovi se ukáže jen
+     * jedna, kterou rodina vybere v Pro rodinu. Id = název streamu na rozhlas.stream (ověřeno 5. 12. 2026).
+     */
+    val REGIONS = listOf(
+        Station("radio_dab_praha", "Rozhlas Praha", "Praha"),
+        Station("region", "Rozhlas Region", "Střední Čechy"),
+        Station("ceske_budejovice", "Rozhlas České Budějovice", "Jižní Čechy"),
+        Station("plzen", "Rozhlas Plzeň", "Plzeňský kraj"),
+        Station("karlovy_vary", "Rozhlas Karlovy Vary", "Karlovarský kraj"),
+        Station("sever", "Rozhlas Sever", "Ústecký kraj"),
+        Station("liberec", "Rozhlas Liberec", "Liberecký kraj"),
+        Station("hradec_kralove", "Rozhlas Hradec Králové", "Královéhradecký kraj"),
+        Station("pardubice", "Rozhlas Pardubice", "Pardubický kraj"),
+        Station("vysocina", "Rozhlas Vysočina", "Vysočina"),
+        Station("brno", "Rozhlas Brno", "Jižní Morava"),
+        Station("olomouc", "Rozhlas Olomouc", "Olomoucký kraj"),
+        Station("zlin", "Rozhlas Zlín", "Zlínský kraj"),
+        Station("ostrava", "Rozhlas Ostrava", "Moravskoslezský kraj"),
+    )
+
+    private val ALL = STATIONS + MUSIC + REGIONS
+    fun byId(id: String?) = ALL.firstOrNull { it.id == id }
+
+    private const val AUTO = "auto"
+    private const val NONE = "zadny"
+    private fun regionPref(ctx: Context) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("kraj", AUTO) ?: AUTO
+
+    /** Rodina nechala kraj na poloze telefonu (výchozí). */
+    fun regionAuto(ctx: Context) = regionPref(ctx) == AUTO
+
+    /**
+     * Krajská stanice: ta, kterou rodina vybrala (senior může mít vztah ke kraji, kde dřív žil),
+     * jinak odhad podle místa z Počasí nebo poslední známé polohy telefonu. Počítá se jen v telefonu, nic se neposílá.
+     */
+    fun region(ctx: Context): Station? = when (val id = regionPref(ctx)) {
+        NONE -> null
+        AUTO -> Weather.place(ctx)?.let { (lat, lon) -> guessRegion(lat, lon) }
+        else -> REGIONS.firstOrNull { it.id == id }
+    }
+
+    /** null = podle polohy telefonu, jinak vybraná stanice. setNoRegion = žádná. */
+    fun setRegion(ctx: Context, s: Station?) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("kraj", s?.id ?: AUTO).apply()
+    fun setNoRegion(ctx: Context) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("kraj", NONE).apply()
+
+    /** Nejbližší z několika měst každého kraje. Přibližné, na hranicích krajů se může splést (proto jde kraj změnit). */
+    private val TOWNS = listOf(
+        Triple("radio_dab_praha", 50.08, 14.43),
+        Triple("region", 50.15, 14.10), Triple("region", 49.78, 14.69), Triple("region", 50.41, 14.90),
+        Triple("region", 50.03, 15.20), Triple("region", 49.69, 14.01), Triple("region", 50.10, 13.73),
+        Triple("region", 50.35, 14.47), Triple("region", 49.95, 15.27),
+        Triple("ceske_budejovice", 48.97, 14.47), Triple("ceske_budejovice", 49.41, 14.68), Triple("ceske_budejovice", 49.31, 14.15),
+        Triple("ceske_budejovice", 48.81, 14.32),
+        Triple("plzen", 49.75, 13.38), Triple("plzen", 49.40, 13.29), Triple("plzen", 49.44, 12.93),
+        Triple("karlovy_vary", 50.23, 12.87), Triple("karlovy_vary", 50.08, 12.37), Triple("karlovy_vary", 50.18, 12.64),
+        Triple("sever", 50.66, 14.03), Triple("sever", 50.46, 13.42), Triple("sever", 50.64, 13.82), Triple("sever", 50.78, 14.21),
+        Triple("sever", 50.36, 13.80),
+        Triple("liberec", 50.77, 15.06), Triple("liberec", 50.69, 14.54), Triple("liberec", 50.59, 15.16),
+        Triple("hradec_kralove", 50.21, 15.83), Triple("hradec_kralove", 50.56, 15.91), Triple("hradec_kralove", 50.41, 16.16),
+        Triple("hradec_kralove", 50.43, 15.35),
+        Triple("pardubice", 50.04, 15.78), Triple("pardubice", 49.95, 16.16), Triple("pardubice", 49.76, 16.47),
+        Triple("pardubice", 49.95, 15.79),
+        Triple("vysocina", 49.40, 15.59), Triple("vysocina", 49.61, 15.58), Triple("vysocina", 49.56, 16.08),
+        Triple("vysocina", 49.21, 15.88), Triple("vysocina", 49.42, 15.21),
+        Triple("brno", 49.20, 16.61), Triple("brno", 48.86, 16.05), Triple("brno", 48.76, 16.88), Triple("brno", 48.85, 17.13),
+        Triple("brno", 49.48, 16.66),
+        Triple("olomouc", 49.59, 17.25), Triple("olomouc", 49.47, 17.11), Triple("olomouc", 49.46, 17.45),
+        Triple("olomouc", 49.97, 16.97), Triple("olomouc", 50.23, 17.20),
+        Triple("zlin", 49.23, 17.67), Triple("zlin", 49.07, 17.46), Triple("zlin", 49.47, 17.97), Triple("zlin", 49.30, 17.39),
+        Triple("ostrava", 49.83, 18.28), Triple("ostrava", 49.94, 17.90), Triple("ostrava", 49.68, 18.35),
+        Triple("ostrava", 49.75, 18.62), Triple("ostrava", 49.59, 17.99), Triple("ostrava", 50.08, 17.70),
+    )
+
+    fun guessRegion(lat: Double, lon: Double): Station? {
+        // Mimo Česko nehádat
+        if (lat !in 48.5..51.1 || lon !in 12.0..18.9) return null
+        val k = Math.cos(Math.toRadians(lat))
+        // Praha je malá a obklopená Středočeským krajem: jen do ~12 km od centra
+        val dPraha = Math.hypot(lat - 50.08, (lon - 14.43) * k) * 111
+        if (dPraha < 12) return REGIONS.first { it.id == "radio_dab_praha" }
+        val best = TOWNS.filter { it.first != "radio_dab_praha" }
+            .minByOrNull { (_, la, lo) -> Math.hypot(lat - la, (lon - lo) * k) } ?: return null
+        return REGIONS.firstOrNull { it.id == best.first }
+    }
+
+    /** Co uvidí senior: celostátní, pak jeho kraj, pak hudební. */
+    fun shown(ctx: Context): List<Station> = STATIONS + listOfNotNull(region(ctx)) + MUSIC
+
     fun urls(s: Station) = listOf(
         "https://rozhlas.stream/${s.id}.mp3",
         "https://rozhlas.stream/${s.id}_high.aac",
         "https://rozhlas.stream/${s.id}_mp3_128.mp3",
-    )
+    ).distinct()
 
     fun enabled(ctx: Context) = Care.enabled(ctx, ID)
 
     fun last(ctx: Context): Station {
         val id = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("stanice", "dvojka")
-        return STATIONS.firstOrNull { it.id == id } ?: STATIONS.first()
+        return shown(ctx).firstOrNull { it.id == id } ?: STATIONS.first()
     }
 
     private fun setLast(ctx: Context, s: Station) =
@@ -115,7 +212,7 @@ class RadioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             PLAY -> {
-                val s = Radio.STATIONS.firstOrNull { it.id == intent.getStringExtra("id") } ?: Radio.STATIONS.first()
+                val s = Radio.byId(intent.getStringExtra("id")) ?: Radio.STATIONS.first()
                 foreground(s)
                 start(s)
             }
