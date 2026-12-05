@@ -58,6 +58,9 @@ class ChatWatcher : NotificationListenerService() {
         val text = latestText(extras)
         if (text.isBlank()) return
 
+        // Fotka nebo video od rodiny přes WhatsApp: na úvodní obrazovce zamává pruh, ať se babička podívá
+        if (app == "WhatsApp") try { familyMedia(sbn, extras, title, text) } catch (e: Exception) { Log.w("DruhyNazor", "WhatsApp novinka", e) }
+
         // Stejné oznámení chodí opakovaně (aktualizace) a stejná zpráva může přijít v Messengeru i ve Facebooku: kontrolujeme jen jednou
         val fingerprint = (title + text).hashCode()
         if (!seen.add(fingerprint)) return
@@ -94,7 +97,18 @@ class ChatWatcher : NotificationListenerService() {
         }
     }
 
+    private fun familyMedia(sbn: StatusBarNotification, extras: Bundle, title: String, text: String) {
+        val video = WhatsAppNews.mediaKind(text) ?: return
+        // Ve skupině je odesílatel u poslední zprávy, jinak je to název chatu
+        @Suppress("DEPRECATION")
+        val sender = (extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? Bundle)
+            ?.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() }
+        val who = WhatsAppNews.familyBy(this, sender ?: title) ?: WhatsAppNews.familyBy(this, title) ?: return
+        WhatsAppNews.remember(this, who, video, sbn.key, sbn.notification.contentIntent)
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (APPS[sbn.packageName] == "WhatsApp") WhatsAppNews.removed(this, sbn.key)
         if (sbn.key != callKey) return
         handler.removeCallbacks(longCall)
         ScamCallActivity.close()

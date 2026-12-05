@@ -370,7 +370,7 @@ class MainActivity : Activity() {
 
     /** Co je vidět na úvodní obrazovce: když se nic nezměnilo, není co překreslovat. */
     private var shownKey = ""
-    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${Quiz.doneToday(this)}|${Radio.playing}"
+    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${WhatsAppNews.current(this)?.time}|${Quiz.doneToday(this)}|${Radio.playing}"
 
     private fun home(root: LinearLayout) {
         shownKey = homeKey()
@@ -397,6 +397,28 @@ class MainActivity : Activity() {
             status.addView(Ui.button(this, "Dokončit zapnutí", Ui.WARN, sp = 24f) { startSetup() })
         }
         root.addView(status)
+
+        // Rodina poslala fotku nebo video přes WhatsApp: velký mávající pruh, ťuknutí otevře ten chat
+        WhatsAppNews.current(this)?.let { news ->
+            val bar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(16), dp(14), dp(16))
+                background = Ui.rounded(Ui.ACCENT_SOFT, 22, this@MainActivity, Ui.ACCENT)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { WhatsAppNews.open(this@MainActivity); render() }
+            }
+            val hand = Ui.text(this, "👋", 44f, center = true)
+            bar.addView(hand, LinearLayout.LayoutParams(dp(70), LinearLayout.LayoutParams.WRAP_CONTENT))
+            val texts = Ui.column(this, 0, 0)
+            texts.addView(Ui.text(this, if (news.video) "Na WhatsAppu máte video" else "Na WhatsAppu máte fotku", 24f, bold = true, color = Ui.ACCENT))
+            texts.addView(Ui.text(this, "Od: ${news.who}", 21f, bold = true))
+            texts.addView(Ui.text(this, "Ťukněte sem a podívejte se.", 19f))
+            bar.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            root.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+            wave(bar, hand)
+        }
 
         // Dlaždice jen pro to, na co senior opravdu klepne. Všechny stejně velké, Pomoc je červená.
         data class Tile(val label: String, val red: Boolean = false, val wave: Boolean = false, val open: () -> Unit)
