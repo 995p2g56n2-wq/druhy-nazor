@@ -68,8 +68,8 @@ object CareUi {
     private fun check(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "❤️  Jsem v pořádku",
-            "${Care.everyLabel(Care.checkEvery(a)).replaceFirstChar { it.uppercase() }} v ${Care.checkTime(a)} se zeptá „Jak se máte?“. Když neodpoví, ptá se každých 15 minut, " +
-                "a když neodpoví do ${Care.deadlineTime(a)}, přijde vám SMS. Při odpovědi Není mi dobře vám přijde SMS hned."))
+            "${Care.everyLabel(Care.checkEvery(a)).replaceFirstChar { it.uppercase() }} v ${Care.checkTime(a)} se zeptá „Jak se máte?“. Když nikdo neodpoví, ptá se každých 15 minut, " +
+                "a když nikdo neodpoví do ${Care.deadlineTime(a)}, přijde rodině SMS. Při odpovědi Není mi dobře přijde rodině SMS hned."))
         card.addView(toggle(a, Care.OK, "Ptát se „Jak se máte?“", onChanged))
         if (!Care.enabled(a, Care.OK)) return card
         card.addView(Ui.text(a, "Jak často se ptát:", 18f, bold = true))
@@ -99,9 +99,9 @@ object CareUi {
     private fun meds(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "💊  Léky",
-            "V zadaný čas lék připomene nahlas přes celou obrazovku. Když neťukne na ${Care.takenLabel(Prefs(a))}, " +
-                "připomíná to každých 5 minut a po hodině vám přijde SMS.",
-            "Přidat lék: napište, jak mu říká (třeba Prášek na tlak), ťukněte na Vybrat čas a přidat.",
+            "V zadaný čas lék připomene nahlas přes celou obrazovku. Když nikdo neťukne na ${Care.takenLabel(Prefs(a))}, " +
+                "připomíná to každých 5 minut a po hodině přijde rodině SMS.",
+            "Přidat lék: napište, jak se mu říká (třeba Prášek na tlak), ťukněte na Vybrat čas a přidat.",
             "Pozor: připomínka nenahrazuje lékaře. Dávkování vždy podle něj."))
         card.addView(toggle(a, Care.LEKY, "Připomínat léky", onChanged))
         if (!Care.enabled(a, Care.LEKY)) return card

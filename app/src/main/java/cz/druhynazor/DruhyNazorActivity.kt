@@ -111,7 +111,8 @@ class DruhyNazorActivity : SeniorActivity() {
 
         // ---- Jak seniorovi říkají ----
         val call = Ui.card(this)
-        call.addView(Ui.title(this, "Jak mu v rodině říkáte", "Takhle bude psát v SMS, třeba „${prefs.seniorName}: podvodná SMS“."))
+        call.addView(Ui.text(this, "Jméno v SMS pro rodinu", 22f, bold = true))
+        call.addView(Ui.text(this, "Rodině přijde třeba „${prefs.seniorName}: podvodná SMS“. Vyberte, jak se v rodině říká majiteli tohoto telefonu.", 17f, color = Ui.MUTED))
         (Prefs.CALLS.map { it.second } + Prefs.OTHER).chunked(3).forEach { names ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             names.forEachIndexed { i, name ->
@@ -160,7 +161,7 @@ class DruhyNazorActivity : SeniorActivity() {
         val share = Ui.card(this)
         share.addView(Ui.title(this, "Společný seznam podvodníků",
             "Když rodina označí zprávu jako podvod, pošleme číslo podvodníka a adresu podvodného webu do společného seznamu, " +
-                "aby varoval i ostatní. Neposílá se jméno, číslo seniora ani text zprávy."))
+                "aby varoval i ostatní. Neposílá se jméno, číslo tohoto telefonu ani text zprávy."))
         share.addView(android.widget.CheckBox(this).apply {
             text = "Hlásit podvodníky do společného seznamu"
             textSize = 18f

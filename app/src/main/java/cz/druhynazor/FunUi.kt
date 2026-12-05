@@ -90,8 +90,8 @@ object FunUi {
         val last = Quiz.lastPlayed(a)
         card.addView(Ui.text(a, when {
             Quiz.doneToday(a) -> "✅ Dnes hotovo, správně ${Quiz.rightToday(a)} ze ${Quiz.PER_DAY}."
-            last > 0 -> "Naposledy hrál(a): " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(last))
-            else -> "Zatím nehrál(a)."
+            last > 0 -> "Naposledy hráno: " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(last))
+            else -> "Zatím se nehrálo."
         }, 17f, bold = true))
         card.addView(Ui.button(a, "Vyzkoušet Hádanku", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, QuizActivity::class.java))
@@ -118,7 +118,7 @@ object FunUi {
         card.addView(Ui.text(a, when {
             name.isNotEmpty() -> "📍 Místo: $name"
             Weather.place(a) != null -> "📍 Místo: podle polohy telefonu"
-            else -> "⚠️ Napište obec, kde bydlí, ať víme, pro které místo hlásit počasí."
+            else -> "⚠️ Napište obec, pro kterou hlásit počasí."
         }, 18f, bold = true, color = if (name.isEmpty() && Weather.place(a) == null) Ui.WARN else Ui.INK))
         val input = Ui.input(a, placeDraft, "Třeba Kladno")
         card.addView(input)
@@ -196,8 +196,8 @@ object FunUi {
     private fun linka(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "☎️  Popovídat si",
-            "Dlaždice úplně dole. Po ťuknutí ukáže Linku seniorů 800 200 007: člověk na druhém konci, se kterým si senior " +
-                "popovídá, když je sám. Zdarma, anonymně, každý den od 8 do 20 hodin."))
+            "Dlaždice úplně dole. Po ťuknutí ukáže Linku seniorů 800 200 007: člověk na druhém konci, se kterým si " +
+                "člověk popovídá, když je sám. Zdarma, anonymně, každý den od 8 do 20 hodin."))
         card.addView(toggle(a, Linka.ID, "Ukázat na úvodní obrazovce", onChanged))
         if (!Care.enabled(a, Linka.ID)) return card
         card.addView(Ui.button(a, "Vyzkoušet", Ui.CARD, Ui.ACCENT, sp = 16f) {
