@@ -19,7 +19,23 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(EdgeToEdge)
+        registerActivityLifecycleCallbacks(UiVisible)
     }
+}
+
+/**
+ * Je teď vidět kterákoli naše obrazovka? Dřív si to hlídaly jen tři obrazovky (úvod, průvodce,
+ * dopisy). Když se senior z nastavení vrátil třeba do „Pro rodinu“ nebo do Zpráv, BackGuide
+ * si myslel, že je pořád venku, a dál opakoval „Zmáčkněte ještě jednou šipku vlevo nahoře“.
+ */
+private object UiVisible : Application.ActivityLifecycleCallbacks {
+    override fun onActivityResumed(activity: Activity) { BackGuide.uiShown() }
+    override fun onActivityPaused(activity: Activity) { BackGuide.uiVisible = false }
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+    override fun onActivityStarted(activity: Activity) {}
+    override fun onActivityStopped(activity: Activity) {}
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+    override fun onActivityDestroyed(activity: Activity) {}
 }
 
 private object EdgeToEdge : Application.ActivityLifecycleCallbacks {
