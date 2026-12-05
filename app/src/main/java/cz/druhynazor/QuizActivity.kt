@@ -225,8 +225,8 @@ class QuizActivity : SeniorActivity() {
 
     private fun updatePexeso() {
         val done = found.size == cards.size
-        // Po dohrání uvolní nadpis místo pro „Hrát znovu“, ať kartičky nezmenší
-        pxTitle?.visibility = if (done) View.GONE else View.VISIBLE
+        // U většího pexesa a po dohrání (kvůli „Hrát znovu“) nadpis uvolní místo, ať kartičky zůstanou velké
+        pxTitle?.visibility = if (done || cards.size > 12) View.GONE else View.VISIBLE
         pxStatus?.apply {
             text = if (done) "🎉 Výborně! Všechno nalezeno.\nPokusů: $tries" else "Najděte dvě stejné kartičky."
             setTextColor(if (done) Ui.OK else Ui.MUTED)
@@ -279,7 +279,7 @@ class QuizActivity : SeniorActivity() {
         }
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(w, h) * 0.55f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(w, h) * 0.6f)
         }
     }
 }
