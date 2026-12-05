@@ -1,0 +1,161 @@
+package cz.druhynazor
+
+import android.graphics.Color
+import android.os.Bundle
+import android.widget.LinearLayout
+import android.widget.TextView
+import cz.druhynazor.Ui.dp
+
+/**
+ * Osmisměrka dne: mřížka 8 × 8 velkých písmen a 6 českých slov.
+ * Senior ťukne na první a pak na poslední písmeno slova. Slova vedou jen doprava, dolů a šikmo dolů,
+ * nikdy pozpátku. Každý den nové zadání, vyrobené v telefonu bez internetu.
+ */
+class OsmismerkaActivity : SeniorActivity() {
+
+    private lateinit var speaker: Speaker
+    private lateinit var ws: Puzzles.WordSearch
+    private val found = mutableSetOf<String>()
+    private var first: Pair<Int, Int>? = null
+    private var hint: Pair<Int, Int>? = null
+
+    private val cells = mutableMapOf<Pair<Int, Int>, FitButton>()
+    private val wordViews = mutableMapOf<String, TextView>()
+    private var status: TextView? = null
+    private var hintBtn: android.view.View? = null
+    private var nextBtn: android.view.View? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        speaker = Speaker(this)
+        load()
+        build()
+        speaker.say(if (done()) "Dnešní osmisměrka je hotová." else "Osmisměrka. Najděte ${ws.words.size} slov. Ťukněte na první a pak na poslední písmeno slova.")
+    }
+
+    override fun onPause() { super.onPause(); speaker.stop() }
+    override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
+
+    private fun load() {
+        ws = Puzzles.wordSearch(Puzzles.seed(Quiz.today(), GameProgress.extra(this, GameProgress.OSM)))
+        found.clear()
+        found += GameProgress.state(this, GameProgress.OSM).split(',').filter { it in ws.words }
+        first = null; hint = null
+    }
+
+    private fun done() = found.size == ws.words.size
+
+    /** Obrazovka se postaví jednou, pak se mění jen jednotlivá písmena a texty (nic neposkočí). */
+    private fun build() {
+        cells.clear(); wordViews.clear()
+        val root = Ui.column(this, 14, 8).apply { setBackgroundColor(Ui.BG) }
+        root.addView(Ui.text(this, "🔤 Osmisměrka dne", 26f, bold = true, center = true))
+        ws.words.chunked(2).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { w ->
+                val t = Ui.text(this, w, 22f, bold = true).apply { gravity = android.view.Gravity.CENTER }
+                wordViews[w] = t
+                row.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            repeat(2 - chunk.size) { row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+            root.addView(row)
+        }
+
+        status = Ui.text(this, "", 20f, center = true, color = Ui.MUTED).also { root.addView(it) }
+
+        // Políčka jsou čtvercová a vyplní celou šířku displeje
+        val side = (resources.displayMetrics.widthPixels - dp(28)) / Puzzles.WS_SIZE
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (r in 0 until Puzzles.WS_SIZE) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (c in 0 until Puzzles.WS_SIZE) {
+                val b = FitButton(this, 0.6f).apply { setOnClickListener { tap(r, c) } }
+                cells[r to c] = b
+                row.addView(b, LinearLayout.LayoutParams(0, side, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            grid.addView(row)
+        }
+        root.addView(grid)
+
+        hintBtn = Ui.button(this, "💡 Napovědět", Ui.CARD, Ui.ACCENT, sp = 22f) { giveHint() }.also { root.addView(it) }
+        nextBtn = Ui.button(this, "Ještě jedna osmisměrka", sp = 24f) {
+            GameProgress.nextExtra(this, GameProgress.OSM)
+            load(); build()
+            speaker.say("Nová osmisměrka. Najděte ${ws.words.size} slov.")
+        }.apply { minHeight = dp(90) }.also { root.addView(it) }
+
+        Ui.show(this, root, keep = false)
+        update()
+    }
+
+    private fun update() {
+        val foundCells = found.flatMap { Puzzles.locate(ws, it).orEmpty() }.toSet()
+        for ((p, b) in cells) {
+            val ch = ws.grid[p.first][p.second].toString()
+            when {
+                p == first -> b.show(ch, Ui.ACCENT, Color.WHITE)
+                p in foundCells -> b.show(ch, Ui.OK_SOFT, Ui.OK, stroke = Ui.OK)
+                p == hint -> b.show(ch, Ui.WARN_SOFT, Ui.INK, stroke = Ui.WARN)
+                else -> b.show(ch, Ui.CARD, Ui.INK)
+            }
+            b.contentDescription = ch
+        }
+        for ((w, t) in wordViews) {
+            val ok = w in found
+            t.text = if (ok) "✓ $w" else w
+            t.setTextColor(if (ok) Ui.OK else Ui.INK)
+            t.paintFlags = if (ok) t.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                else t.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
+        }
+        status?.apply {
+            text = when {
+                done() -> "🎉 Výborně! Všechna slova nalezena."
+                first != null -> "Teď ťukněte na poslední písmeno slova."
+                found.isEmpty() -> "Najděte ${ws.words.size} slov. Ťukněte na první a pak na poslední písmeno."
+                else -> "Nalezeno ${found.size} ze ${ws.words.size}"
+            }
+            setTextColor(if (done()) Ui.OK else Ui.MUTED)
+        }
+        hintBtn?.visibility = if (done()) android.view.View.GONE else android.view.View.VISIBLE
+        nextBtn?.visibility = if (done()) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
+    private fun tap(r: Int, c: Int) {
+        if (done()) return
+        val p = r to c
+        val f = first
+        if (f == null) { first = p; update(); return }
+        if (f == p) { first = null; update(); return }
+        val line = Puzzles.line(f.first, f.second, r, c)
+        if (line == null) {
+            // Neleží v jedné řadě: bereme to jako nový začátek
+            first = p; update(); return
+        }
+        val w = Puzzles.wordAt(ws, line, found)
+        first = null
+        if (w != null) {
+            found += w
+            hint = null
+            GameProgress.save(this, GameProgress.OSM, found.joinToString(","))
+            if (done()) {
+                if (GameProgress.extra(this, GameProgress.OSM) == 0) GameProgress.setDone(this, GameProgress.OSM)
+                speaker.say("Výborně! Všechna slova nalezena. Zítra bude nová osmisměrka.")
+            } else speaker.say("Výborně! ${w.lowercase()}.")
+            update()
+        } else {
+            update()
+            status?.text = "Tohle není žádné z hledaných slov. Zkuste to znovu."
+            speaker.say("Zkuste to znovu.")
+        }
+    }
+
+    /** Ukáže první písmeno jednoho slova, které ještě chybí. */
+    private fun giveHint() {
+        val w = ws.words.firstOrNull { it !in found } ?: return
+        hint = Puzzles.locate(ws, w)?.firstOrNull()
+        first = null
+        update()
+        status?.text = "Slovo $w začíná na žlutém písmenu."
+        speaker.say("Slovo ${w.lowercase()} začíná na žlutém písmenu.")
+    }
+}

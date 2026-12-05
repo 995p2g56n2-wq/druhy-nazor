@@ -13,8 +13,8 @@ import cz.druhynazor.Ui.dp
 
 /**
  * Zábava: rozcestník her pro radost (přání Staňi 5. 12. 2026: jedna dlaždice Zábava, po ťuknutí výběr).
- * Teď v ní je Hádanka dne (3 otázky denně, nikdy „špatně“, jen „Skoro! Správně je…“) a Pexeso.
- * Další jednoduché hry (křížovka, osmisměrka…) přibydou jako další velké tlačítko v nabídce.
+ * Hádanka dne (3 otázky denně, nikdy „špatně“, jen „Skoro! Správně je…“), Křížovka dne s tajenkou,
+ * Osmisměrka dne a Pexeso. Další jednoduché hry přibydou jako další velké tlačítko v nabídce.
  */
 class QuizActivity : SeniorActivity() {
 
@@ -32,7 +32,7 @@ class QuizActivity : SeniorActivity() {
     private val found = mutableSetOf<Int>()
     private var tries = 0
     private var busy = false
-    private var cardViews: List<PexesoCard> = emptyList()
+    private var cardViews: List<FitButton> = emptyList()
     private var pxTitle: TextView? = null
     private var pxStatus: TextView? = null
     private var pxAgain: View? = null
@@ -103,9 +103,22 @@ class QuizActivity : SeniorActivity() {
     private fun menuScreen(root: LinearLayout) {
         root.addView(Ui.text(this, "🎲 Zábava", 30f, bold = true, center = true))
         root.addView(Ui.text(this, "Co si zahrajete?", 22f, center = true, color = Ui.MUTED))
-        val quizLabel = "🧩  Hádanka dne\n" + if (Quiz.doneToday(this)) "✅ dnes hotovo" else "● ${Quiz.PER_DAY} nové otázky"
-        root.addView(Ui.button(this, quizLabel, Ui.CARD, Ui.ACCENT, sp = 26f) { startQuiz() }.apply { minHeight = dp(120) })
-        root.addView(Ui.button(this, "🃏  Pexeso\nnajít dvě stejné", Ui.CARD, Ui.ACCENT, sp = 26f) { askPexeso() }.apply { minHeight = dp(120) })
+        fun game(label: String, open: () -> Unit) =
+            root.addView(Ui.button(this, label, Ui.CARD, Ui.ACCENT, sp = 25f) { open() }.apply { minHeight = dp(104) })
+        game("🧩  Hádanka dne\n" + if (Quiz.doneToday(this)) "✅ dnes hotovo" else "● ${Quiz.PER_DAY} nové otázky") { startQuiz() }
+        game("✏️  Křížovka dne\n" + if (GameProgress.doneToday(this, GameProgress.KRIZ)) "✅ dnes hotovo" else "● nová s tajenkou") {
+            startActivity(android.content.Intent(this, KrizovkaActivity::class.java))
+        }
+        game("🔤  Osmisměrka dne\n" + if (GameProgress.doneToday(this, GameProgress.OSM)) "✅ dnes hotovo" else "● nová") {
+            startActivity(android.content.Intent(this, OsmismerkaActivity::class.java))
+        }
+        game("🃏  Pexeso\nnajít dvě stejné") { askPexeso() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Po návratu z křížovky nebo osmisměrky ukázat „✅ dnes hotovo“ (obrazovka zůstane na místě)
+        if (mode == Mode.MENU && shownMode != null) render()
     }
 
     // ---------- Hádanka dne ----------
@@ -205,11 +218,11 @@ class QuizActivity : SeniorActivity() {
         val status = Ui.text(this, "", 20f, center = true, color = Ui.MUTED)
         root.addView(title); root.addView(status)
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
-        val views = mutableListOf<PexesoCard>()
+        val views = mutableListOf<FitButton>()
         cards.indices.chunked(cols).forEach { rowIdx ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rowIdx.forEach { i ->
-                val c = PexesoCard(this).apply { setOnClickListener { flip(i) } }
+                val c = FitButton(this, 0.6f).apply { setOnClickListener { flip(i) } }
                 views += c
                 row.addView(c, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
@@ -233,7 +246,11 @@ class QuizActivity : SeniorActivity() {
             setTypeface(null, if (done) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
         pxAgain?.visibility = if (done) View.VISIBLE else View.GONE
-        cardViews.forEachIndexed { i, v -> v.show(if (i in open || i in found) cards[i] else "❓", i in found) }
+        cardViews.forEachIndexed { i, v ->
+            val face = if (i in open || i in found) cards[i] else "❓"
+            v.show(face, if (i in found) Ui.OK_SOFT else Ui.CARD)
+            v.contentDescription = if (face == "❓") "Zakrytá kartička" else face
+        }
     }
 
     private fun flip(i: Int) {
@@ -255,32 +272,6 @@ class QuizActivity : SeniorActivity() {
                 window.decorView.postDelayed({ open.clear(); busy = false; if (!isFinishing && mode == Mode.PEXESO) updatePexeso() }, 1300)
             }
         } else updatePexeso()
-    }
-
-    /** Kartička pexesa: obrázek se zvětší podle místa, které kartička dostala. */
-    private class PexesoCard(ctx: Context) : Button(ctx) {
-        private var shownFound: Boolean? = null
-        init {
-            isAllCaps = false
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 0)
-            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            includeFontPadding = false
-            stateListAnimator = null
-            setTextColor(Ui.INK)
-        }
-        fun show(face: String, isFound: Boolean) {
-            if (text.toString() != face) text = face
-            contentDescription = if (face == "❓") "Zakrytá kartička" else face
-            if (shownFound != isFound) {
-                shownFound = isFound
-                background = Ui.rounded(if (isFound) Ui.OK_SOFT else Ui.CARD, 14, context, Ui.ACCENT)
-            }
-        }
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            super.onSizeChanged(w, h, oldw, oldh)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(w, h) * 0.6f)
-        }
     }
 }
 
