@@ -461,8 +461,8 @@ class DnSetupActivity : Activity() {
                     else guide(listOf("Výborně, je to vypnuté. Teď najděte řádek „Nebojím se“ s rukama a zapněte jeho přepínač."),
                         repeatMs = 20_000, times = 4)
                     warned = now
-                } else if (paused && !BackGuide.uiVisible && isDone(this@DnSetupActivity, id)) {
-                    // (Když je vidět jiná naše obrazovka, senior už z nastavení venku je: na šipku nenavádět.)
+                } else if (paused && !BackGuide.isBack(this@DnSetupActivity) && isDone(this@DnSetupActivity, id)) {
+                    // (Když je opravdu vidět jiná naše obrazovka, senior už z nastavení venku je: na šipku nenavádět.)
                     val t = System.currentTimeMillis()
                     // Hotovo: hned přestat opakovat původní pokyn („najděte Postaráno…“)
                     if (doneAt == 0L) { doneAt = t; sayer.removeCallbacksAndMessages(null); comeBack() }
@@ -472,9 +472,11 @@ class DnSetupActivity : Activity() {
                     else if (t - doneAt > 1500 && backSaid == 0) {
                         backSaid = 1
                         guide(listOf("Teď zmáčkněte šipku vlevo nahoře."), repeatMs = 8000, times = 1)
+                        BackGuide.hint(this@DnSetupActivity, "Teď zmáčkněte šipku vlevo nahoře.")
                     } else if (t - doneAt > 1500 + backSaid * 8000L && backSaid < 5) {
                         backSaid++
                         guide(listOf("Zmáčkněte ještě jednou šipku vlevo nahoře."), repeatMs = 8000, times = 1)
+                        BackGuide.hint(this@DnSetupActivity, "Zmáčkněte ještě jednou šipku vlevo nahoře.")
                     }
                 }
                 watcher.postDelayed(this, 400)

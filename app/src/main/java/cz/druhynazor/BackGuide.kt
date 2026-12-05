@@ -28,14 +28,40 @@ object BackGuide {
     private var pending: Runnable? = null
 
     /** Ukázala se některá naše obrazovka: hned přestat navádět na šipku (i uprostřed věty). */
-    fun uiShown() {
+    fun uiShown(ctx: Context) {
         uiVisible = true
         if (!active) return
+        // Nejdřív ověřit, že je naše obrazovka opravdu navrchu (ne jen probuzená v pozadí)
+        val app = ctx.applicationContext
+        main.postDelayed({ if (active && isBack(app)) stop() }, 300)
+    }
+
+    private fun stop() {
         active = false
         pending?.let { main.removeCallbacks(it) }
         pending = null
         speaker?.shutdown()
         speaker = null
+    }
+
+    /**
+     * Je senior opravdu zpátky v naší aplikaci? Nestačí, že některá naše obrazovka hlásí „jsem
+     * vidět“: při pokusu vrátit se z nastavení ji telefon může na chvilku probudit v pozadí,
+     * i když senior pořád kouká na nastavení (0.54–0.64: hlas pak o šipce vůbec nepromluvil).
+     * Proto se navíc ptáme telefonu, jestli jsme opravdu obrazovka navrchu.
+     */
+    fun isBack(ctx: Context): Boolean {
+        if (!uiVisible) return false
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java) ?: return true
+        val me = android.os.Process.myPid()
+        val info = (try { am.runningAppProcesses?.firstOrNull { it.pid == me } } catch (_: Exception) { null }) ?: return true
+        return info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    /** Krátký nápis dole na obrazovce (ukáže se i přes nastavení telefonu, kam naše okna nesmí). */
+    fun hint(ctx: Context, text: String) {
+        try { android.widget.Toast.makeText(ctx.applicationContext, "👆 $text", android.widget.Toast.LENGTH_LONG).show() }
+        catch (_: Exception) { }
     }
 
     /** Průvodce otevřel nastavení přepínače, který se má po zapnutí vyvést ven. */
@@ -55,7 +81,7 @@ object BackGuide {
     }
 
     private fun run(app: Context) {
-        if (uiVisible) return
+        if (isBack(app)) return
         active = true
         comeBack(app)
         pending?.let { main.removeCallbacks(it) }
@@ -65,8 +91,10 @@ object BackGuide {
         var n = 0
         val say = object : Runnable {
             override fun run() {
-                if (uiVisible || n >= 6) { active = false; pending = null; sp?.shutdown(); if (speaker === sp) speaker = null; return }
-                sp?.say(if (n == 0) "Teď zmáčkněte šipku vlevo nahoře." else "Zmáčkněte ještě jednou šipku vlevo nahoře.")
+                if (isBack(app) || n >= 6) { active = false; pending = null; sp?.shutdown(); if (speaker === sp) speaker = null; return }
+                val text = if (n == 0) "Teď zmáčkněte šipku vlevo nahoře." else "Zmáčkněte ještě jednou šipku vlevo nahoře."
+                sp?.say(text)
+                hint(app, text)
                 n++
                 main.postDelayed(this, 8000)
             }
