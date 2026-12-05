@@ -13,7 +13,7 @@ import java.util.Locale
 private data class Banner(val color: Int, val head: String, val advice: String, val extra: String)
 
 /** Jedna zpráva: barevný verdikt nahoře, text bez klikacích odkazů, tlačítko na rodinu, odpověď. */
-class MessageActivity : Activity() {
+class MessageActivity : SeniorActivity() {
 
     private var tts: TextToSpeech? = null
     private var address = ""

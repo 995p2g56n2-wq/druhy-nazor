@@ -20,7 +20,7 @@ import java.util.Locale
 /** Červená obrazovka přes celý telefon, když volá podvodné číslo. */
 private data class Texts(val big: String, val sub: String, val info: String, val speech: String)
 
-class ScamCallActivity : Activity() {
+class ScamCallActivity : SeniorActivity() {
 
     private var tts: TextToSpeech? = null
     private var savedAlarmVolume = -1

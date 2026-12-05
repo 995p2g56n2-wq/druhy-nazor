@@ -142,7 +142,7 @@ object Ui {
     }
 
     private fun current(a: Activity): KeepScroll? =
-        a.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? KeepScroll
+        SeniorActivity.screenOf(a) as? KeepScroll
 
     /** Ukázat obsah. keep = stejná obrazovka, jen obnovená: zůstat na stejném místě. */
     fun show(a: Activity, root: View, bg: Int = BG, keep: Boolean = true) {
@@ -151,6 +151,7 @@ object Ui {
             val y = old.scrollY
             old.removeAllViews()
             old.setBackgroundColor(bg)
+            (old.parent as? SeniorActivity.NavWrap)?.setBackgroundColor(bg)
             old.addView(root)
             old.requestFocus()
             old.scrollTo(0, y)

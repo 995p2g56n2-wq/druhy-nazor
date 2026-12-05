@@ -37,7 +37,7 @@ import kotlin.concurrent.thread
  *
  * Nikdy neplatí a nikdy neukazuje QR kód k platbě.
  */
-class LetterActivity : Activity() {
+class LetterActivity : SeniorActivity() {
 
     private enum class Screen { SCAN, CHOOSE, READING, RESULT, UNREADABLE, MORE, REMIND, NOTICE }
 

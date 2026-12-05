@@ -11,7 +11,7 @@ import cz.druhynazor.Ui.dp
  * Popovídat si: vlastní dlaždice úplně dole na úvodní obrazovce (dřív byla schovaná v Od rodiny).
  * Jedno velké tlačítko Zavolat otevře vytáčení Linky seniorů.
  */
-class LinkaActivity : Activity() {
+class LinkaActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
 
