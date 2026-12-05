@@ -118,7 +118,7 @@ object Puzzles {
         fun rec(i: Int): Boolean {
             if (i == t.length) return true
             val cands = GameWords.CLUES.flatMap { (w, c) ->
-                if (w == t || w in used || w.length !in 3..7) emptyList()
+                if (w == t || w in used || w.length !in 3..7) emptyList<Row>()
                 else w.indices.filter { p -> w[p] == t[i] && p <= CW_COL && w.length - 1 - p <= CW_WIDTH - 1 - CW_COL }
                     .map { p -> Row(w, c, p) }
             }.shuffled(rnd)
