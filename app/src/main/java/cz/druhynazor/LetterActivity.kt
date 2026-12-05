@@ -524,6 +524,14 @@ class LetterActivity : SeniorActivity() {
         }
     }
 
+    override val innerStep: Boolean get() = screen == Screen.MORE
+
+    // Z „Více o dopisu“ vede Zpět na výsledek, odjinud dopisy zavře (domů)
+    @Deprecated("Activity API")
+    override fun onBackPressed() {
+        if (screen == Screen.MORE) go(Screen.RESULT) else { @Suppress("DEPRECATION") super.onBackPressed() }
+    }
+
     private fun go(s: Screen) { if (s != screen) speaker.stop(); screen = s; spoken = null; render() }
 
     // ---------- Tlačítka ----------

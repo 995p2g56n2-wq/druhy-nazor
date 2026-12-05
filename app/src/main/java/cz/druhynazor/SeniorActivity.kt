@@ -9,17 +9,51 @@ import android.widget.LinearLayout
 import cz.druhynazor.Ui.dp
 
 /**
- * Obrazovka pro seniora: nahoře má vždy dvě velká tlačítka, „Zpět“ a „Domů“.
+ * Obrazovka pro seniora: nahoře má vždy velkou šipku „Zpět“ (pořád na stejném místě, vlevo).
  *
  * Senioři často neznají malou systémovou šipku dole na Androidu a zmatkují.
- * Proto je na každé obrazovce (kromě úvodní) na stejném místě a ve stejném
- * vzhledu velká šipka zpět a domeček, který vrátí na úvodní obrazovku.
+ * Domeček „Domů“ (vpravo vedle Zpět) je jen tam, kde vede jinam než Zpět: když se senior
+ * dostal o obrazovku hlouběji (třeba ze Zpráv do jedné zprávy). Na obrazovkách
+ * otevřených rovnou z úvodní obrazovky by Zpět i Domů vedly na stejné místo,
+ * tak je tam jen jedno velké Zpět, které senior pochopí líp (přání Staňi po zkoušce 0.55).
  *
  * Obrazovky si obsah kreslí přes setContentView jako dřív, lišta se přidá sama.
  */
 open class SeniorActivity : Activity() {
 
     private var wrap: NavWrap? = null
+    private var homeBtn: View? = null
+    private var born = 0L
+
+    /** Obrazovka je teď uvnitř o krok hlouběji (třeba pexeso v Hádance), Zpět ji vrátí o krok. */
+    protected open val innerStep: Boolean get() = false
+
+    /** Má mít obrazovka lištu vůbec? (Odpočet u Pomoc ji nemá, tam vládne ZRUŠIT.) */
+    protected open val showNav: Boolean get() = true
+    private var navBarView: View? = null
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        born = ++counter
+        alive.add(java.lang.ref.WeakReference(this))
+    }
+
+    override fun onDestroy() {
+        alive.removeAll { it.get().let { a -> a == null || a === this } }
+        super.onDestroy()
+    }
+
+    /** Je pod touto obrazovkou ještě jiná naše obrazovka (ne úvodní)? Pak Zpět vede tam. */
+    private fun screenBelow(): Boolean = alive.any { r ->
+        val a = r.get()
+        a != null && a !== this && !a.isFinishing && a.taskId == taskId && a.born < born
+    }
+
+    /** Ukázat domeček jen tam, kde vede jinam než Zpět. Zpět zůstává vždy. */
+    fun refreshNav() {
+        navBarView?.visibility = if (showNav) View.VISIBLE else View.GONE
+        homeBtn?.visibility = if (innerStep || screenBelow()) View.VISIBLE else View.GONE
+    }
 
     override fun setContentView(view: View) {
         val bg = (view.background as? ColorDrawable)?.color ?: Ui.BG
@@ -31,15 +65,17 @@ open class SeniorActivity : Activity() {
             old.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             old.setBackgroundColor(bg)
             content.setBackgroundColor(bg)
+            refreshNav()
             return
         }
         val w = NavWrap(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            addView(navBar())
+            addView(navBar().also { navBarView = it })
             addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         wrap = w
+        refreshNav()
         super.setContentView(w)
     }
 
@@ -47,10 +83,13 @@ open class SeniorActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         setPadding(dp(12), dp(10), dp(12), dp(6))
         val lp = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(4), 0, dp(4), 0) } }
+        // Zpět vždy vlevo. Když domeček chybí, Zpět se roztáhne přes celou šířku.
         addView(Ui.button(this@SeniorActivity, "⬅  Zpět", Ui.CARD, Ui.ACCENT, sp = 24f) { goBack() }
             .apply { minHeight = dp(72); contentDescription = "Zpět" }, lp())
-        addView(Ui.button(this@SeniorActivity, "🏠  Domů", Ui.CARD, Ui.ACCENT, sp = 24f) { goHome() }
-            .apply { minHeight = dp(72); contentDescription = "Domů, na úvodní obrazovku" }, lp())
+        val home = Ui.button(this@SeniorActivity, "🏠  Domů", Ui.CARD, Ui.ACCENT, sp = 24f) { goHome() }
+            .apply { minHeight = dp(72); contentDescription = "Domů, na úvodní obrazovku" }
+        homeBtn = home
+        addView(home, lp())
     }
 
     /** Stejně jako systémová šipka: obrazovka sama ví, kam o krok zpátky. */
@@ -70,6 +109,9 @@ open class SeniorActivity : Activity() {
     class NavWrap(a: Activity) : LinearLayout(a)
 
     companion object {
+        private var counter = 0L
+        private val alive = mutableListOf<java.lang.ref.WeakReference<SeniorActivity>>()
+
         /** Vlastní obsah obrazovky (bez lišty), ať už lištu má, nebo ne. */
         fun screenOf(a: Activity): View? {
             val first = a.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)
