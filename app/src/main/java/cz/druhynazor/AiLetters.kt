@@ -15,7 +15,7 @@ import java.time.YearMonth
  */
 object AiLetters {
     const val MODE_PHONE = 0
-    const val MODE_BASIC = 1
+    /** Přesnější: dopis čte Claude (placená volba, zatím zdarma na zkoušku). */
     const val MODE_BETTER = 2
 
     /** Dopisů zdarma za měsíc na jeden telefon. */
@@ -45,8 +45,14 @@ object AiLetters {
 
     /** Použít umělou inteligenci na tento dopis? */
     fun shouldUse(ctx: Context): Boolean {
-        val mode = Prefs(ctx).letterMode
-        return mode != MODE_PHONE && available(ctx) && usedThisMonth(ctx) < FREE_PER_MONTH
+        val p = Prefs(ctx)
+        return p.letterMode == MODE_BETTER && p.aiConsent && available(ctx) && usedThisMonth(ctx) < FREE_PER_MONTH
+    }
+
+    /** Rodina zapnula Přesnější, ale senior ještě neodsouhlasil upozornění. */
+    fun needsConsent(ctx: Context): Boolean {
+        val p = Prefs(ctx)
+        return p.letterMode == MODE_BETTER && !p.aiConsent && available(ctx)
     }
 
     /** Poslední problém (do Více), nebo null. */
@@ -60,7 +66,7 @@ object AiLetters {
         lastProblem = null
         val base = server(ctx)
         if (!base.startsWith("https://")) return null
-        val mode = if (Prefs(ctx).letterMode == MODE_BETTER) "presnejsi" else "zakladni"
+        val mode = "presnejsi"
         return try {
             val c = (URL("$base/dopis").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -115,7 +121,6 @@ object AiLetters {
     )
 
     fun modeName(mode: Int) = when (mode) {
-        MODE_BASIC -> "Základní"
         MODE_BETTER -> "Přesnější"
         else -> "Jen v telefonu"
     }

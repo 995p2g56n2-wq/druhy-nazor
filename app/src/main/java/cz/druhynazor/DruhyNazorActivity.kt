@@ -135,24 +135,27 @@ class DruhyNazorActivity : SeniorActivity() {
         if (AiLetters.available(this)) {
             val letters = Ui.card(this)
             letters.addView(Ui.title(this, "Čtení dopisů",
-                "Umělá inteligence (Claude) přečte dopis lépe než samotný telefon. Pošle se jen text dopisu, ne fotka, " +
-                    "a bez rodných čísel. Telefon pak každý údaj zkontroluje s dopisem. Může se splést, u peněz se poraďte s rodinou.",
-                "Základní je zdarma. Přesnější je zatím zdarma na vyzkoušení. Jen v telefonu nic neposílá, ale čte hůř.",
-                "Každý měsíc se přečte zdarma ${AiLetters.FREE_PER_MONTH} dopisů. Potom se čte jen v telefonu."))
-            val mode = prefs.letterMode
+                "Jen v telefonu je zdarma. Dopis přečte telefon sám a nic se neposílá. Sám poradí hlavně u plateb.",
+                "Přesnější bude placené, teď je na zkoušku zdarma. Dopis přečte umělá inteligence Claude a poradí u každého dopisu. " +
+                    "Pošle se jen text dopisu, ne fotka, a bez rodných čísel. Telefon každý údaj zkontroluje s dopisem.",
+                "Po zapnutí se při dalším otevření Dopisu ukáže upozornění a souhlas. " +
+                    "Měsíčně se takhle přečte nejvýš ${AiLetters.FREE_PER_MONTH} dopisů, potom zase jen v telefonu."))
+            val mode = if (prefs.letterMode == AiLetters.MODE_BETTER) AiLetters.MODE_BETTER else AiLetters.MODE_PHONE
             listOf(
-                AiLetters.MODE_BASIC to "Základní (zdarma)",
-                AiLetters.MODE_BETTER to "Přesnější (zatím zdarma na vyzkoušení)",
-                AiLetters.MODE_PHONE to "Jen v telefonu (nic se neposílá)",
+                AiLetters.MODE_PHONE to "Jen v telefonu (zdarma)",
+                AiLetters.MODE_BETTER to "Přesnější (placené)",
             ).forEach { (m, label) ->
-                val on = mode == m || (mode < 0 && m == AiLetters.MODE_BASIC)
+                val on = mode == m
                 letters.addView(Ui.button(this, (if (on) "✓  " else "") + label, if (on) Ui.ACCENT else Ui.CARD,
                     if (on) android.graphics.Color.WHITE else Ui.ACCENT, sp = 17f) {
-                    prefs.letterMode = m; render()
+                    prefs.letterMode = m
+                    if (m == AiLetters.MODE_PHONE) prefs.aiConsent = false
+                    render()
                 })
             }
-            letters.addView(Ui.text(this,
-                "Tento měsíc přečteno: ${AiLetters.usedThisMonth(this)} z ${AiLetters.FREE_PER_MONTH} dopisů. Potom se čte jen v telefonu.",
+            if (mode == AiLetters.MODE_BETTER) letters.addView(Ui.text(this,
+                if (prefs.aiConsent) "Tento měsíc přečteno: ${AiLetters.usedThisMonth(this)} z ${AiLetters.FREE_PER_MONTH} dopisů."
+                else "Čeká na souhlas při dalším otevření Dopisu.",
                 16f, color = Ui.MUTED))
             root.addView(letters)
         }

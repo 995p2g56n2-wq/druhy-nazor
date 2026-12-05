@@ -66,8 +66,8 @@ class LetterActivity : SeniorActivity() {
         if (savedInstanceState != null) { render(); return }
         // Dopis poslaný z jiné aplikace (Fotky, Soubory, e-mail): rovnou přečíst
         val shared = sharedUris(intent)
-        // Poprvé: upozornění, že dopis čte umělá inteligence, a volba
-        if (AiLetters.available(this) && Prefs(this).letterMode < 0) {
+        // Rodina zapnula Přesnější: poprvé upozornění, že dopis čte umělá inteligence, a souhlas
+        if (AiLetters.needsConsent(this)) {
             pendingShared = shared; screen = Screen.NOTICE; render(); return
         }
         start(shared)
@@ -86,8 +86,8 @@ class LetterActivity : SeniorActivity() {
         root.addView(Ui.text(this, "Pošle se jen text dopisu, ne fotka, a bez rodných čísel. Přečte ho Claude od firmy Anthropic. Změnit to jde v Pro rodinu.", 19f, center = true, color = Ui.MUTED))
         say("$head Teď ťukněte dole na Rozumím a souhlasím.")
         spacer(root, 12)
-        root.addView(Ui.button(this, "Rozumím a souhlasím") { pickMode(AiLetters.MODE_BASIC) })
-        root.addView(Ui.button(this, "Nechci, číst jen v telefonu", Ui.CARD, Ui.INK, sp = 18f) { pickMode(AiLetters.MODE_PHONE) })
+        root.addView(Ui.button(this, "Rozumím a souhlasím") { Prefs(this).aiConsent = true; pickMode(AiLetters.MODE_BETTER) })
+        root.addView(Ui.button(this, "Nechci, číst jen v telefonu", Ui.CARD, Ui.INK, sp = 18f) { Prefs(this).aiConsent = false; pickMode(AiLetters.MODE_PHONE) })
     }
 
     private fun pickMode(mode: Int) {
