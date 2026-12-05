@@ -96,50 +96,66 @@ object FunUi {
     // ---------- Počasí ----------
 
     private var placeDraft = ""
+    private var otherPlaceOpen = false
 
     private fun weather(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "☀️  Počasí a výstrahy",
             "Ráno v 8:00 se podívá na předpověď. Když hrozí vedro (od 31 °C), náledí, mráz, silný vítr nebo bouřky, " +
                 "řekne nahlas jednou větou, co dělat. Dlaždice Počasí řekne předpověď na dnes a zítra kdykoli.",
-            "Místo: napište obec a ťukněte na Najít obec. Jinak se počasí hlásí podle polohy telefonu.",
+            "Místo: počasí se hlásí tam, kde je telefon. Jen když chcete jiné místo, ťukněte na Jiné místo a napište obec.",
             "Předpověď: Open-Meteo.com (CC BY 4.0). Pošle se jen přibližné místo (asi na 1 km). " +
                 "Varování jsou pomůcka, ne oficiální výstrahy ČHMÚ."))
         card.addView(toggle(a, Weather.ID, "Hlásit počasí", onChanged))
         if (!Weather.enabled(a)) return card
 
         val name = Weather.placeName(a)
+        val manual = Weather.hasManualPlace(a)
+        val allowed = Help.locationAllowed(a)
         card.addView(Ui.text(a, when {
-            name.isNotEmpty() -> "📍 Místo: $name"
-            Weather.place(a) != null -> "📍 Místo: podle polohy telefonu"
-            else -> "⚠️ Napište obec, pro kterou hlásit počasí."
-        }, 18f, bold = true, color = if (name.isEmpty() && Weather.place(a) == null) Ui.WARN else Ui.INK))
-        val input = Ui.input(a, placeDraft, "Třeba Kladno")
-        card.addView(input)
-        val results = Ui.column(a, 0, 8)
-        card.addView(Ui.button(a, "Najít obec", sp = 18f) {
-            val q = input.text.toString().trim()
-            placeDraft = q
-            if (q.length < 2) { Toast.makeText(a, "Napište aspoň 2 písmena.", Toast.LENGTH_LONG).show(); return@button }
-            Thread {
-                val found = try { Weather.search(q) } catch (e: Exception) { emptyList() }
-                a.runOnUiThread {
-                    results.removeAllViews()
-                    if (found.isEmpty()) results.addView(Ui.text(a, "Nic jsem nenašel. Je telefon na internetu? Zkuste jiný název.", 16f, color = Ui.WARN))
-                    for (f in found) {
-                        results.addView(Ui.button(a, f.name + if (f.detail.isNotEmpty()) " (${f.detail})" else "", Ui.CARD, Ui.ACCENT, sp = 16f) {
-                            Weather.setPlace(a, f.name, f.lat, f.lon)
-                            placeDraft = ""
-                            Toast.makeText(a, "Uloženo: ${f.name}", Toast.LENGTH_LONG).show()
-                            onChanged()
-                        })
-                    }
-                }
-            }.start()
+            manual -> "📍 Místo: $name"
+            allowed -> "📍 Místo: tam, kde je telefon" + if (name.isNotEmpty()) " (teď $name)" else ""
+            else -> "📍 Místo: tam, kde je telefon. Telefon to ale ještě nesmí zjistit."
+        }, 18f, bold = true, color = if (!manual && !allowed) Ui.WARN else Ui.INK))
+        if (!manual && !allowed) {
+            card.addView(Ui.button(a, "📍  Povolit polohu", Ui.OK, sp = 20f) {
+                a.requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION), CareUi.REQ_HELP_PERMS)
+            })
+        }
+        if (manual) {
+            card.addView(Ui.button(a, "Raději tam, kde je telefon", Ui.CARD, Ui.ACCENT, sp = 16f) { Weather.clearPlace(a); onChanged() })
+        }
+        // Ruční obec jen jako záloha, schovaná
+        card.addView(Ui.button(a, (if (otherPlaceOpen) "▾" else "▸") + "  Jiné místo (nepovinné)", Ui.BG, Ui.MUTED, sp = 15f) {
+            otherPlaceOpen = !otherPlaceOpen; onChanged()
         })
-        card.addView(results)
-        if (name.isNotEmpty() && Help.locationAllowed(a)) {
-            card.addView(Ui.button(a, "Raději podle polohy telefonu", Ui.CARD, Ui.ACCENT, sp = 16f) { Weather.clearPlace(a); onChanged() })
+        if (otherPlaceOpen) {
+            val input = Ui.input(a, placeDraft, "Třeba Kladno")
+            card.addView(input)
+            val results = Ui.column(a, 0, 8)
+            card.addView(Ui.button(a, "Najít obec", sp = 18f) {
+                val q = input.text.toString().trim()
+                placeDraft = q
+                if (q.length < 2) { Toast.makeText(a, "Napište aspoň 2 písmena.", Toast.LENGTH_LONG).show(); return@button }
+                Thread {
+                    val found = try { Weather.search(q) } catch (e: Exception) { emptyList() }
+                    a.runOnUiThread {
+                        results.removeAllViews()
+                        if (found.isEmpty()) results.addView(Ui.text(a, "Nic jsem nenašel. Je telefon na internetu? Zkuste jiný název.", 16f, color = Ui.WARN))
+                        for (f in found) {
+                            results.addView(Ui.button(a, f.name + if (f.detail.isNotEmpty()) " (${f.detail})" else "", Ui.CARD, Ui.ACCENT, sp = 16f) {
+                                Weather.setPlace(a, f.name, f.lat, f.lon)
+                                placeDraft = ""
+                                otherPlaceOpen = false
+                                Toast.makeText(a, "Uloženo: ${f.name}", Toast.LENGTH_LONG).show()
+                                onChanged()
+                            })
+                        }
+                    }
+                }.start()
+            })
+            card.addView(results)
         }
         card.addView(CheckBox(a).apply {
             text = "Při velkém vedru (od 34 °C) nebo mrznoucím dešti poslat rodině SMS (nejvýš jednu za den)"
