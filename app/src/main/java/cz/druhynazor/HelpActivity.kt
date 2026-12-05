@@ -28,7 +28,7 @@ import java.util.Locale
  * Odpočítá 15 vteřin nahlas (kdyby senior zavadil omylem, stačí obrovské Zrušit), pak pošle rodině SMS
  * s polohou a zavolá prvnímu z rodiny. Po hovoru může zavolat dalším nebo záchrance.
  */
-class HelpActivity : Activity() {
+class HelpActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var left = COUNTDOWN

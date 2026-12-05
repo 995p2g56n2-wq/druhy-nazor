@@ -20,7 +20,7 @@ import java.util.Locale
  * Od rodiny: fotka, hlasový nebo psaný vzkaz přes celou obrazovku, nahlas.
  * Senior odpoví srdíčkem nebo zavolá. Dole je album všeho, co přišlo za posledních 30 dní.
  */
-class FamilyMailActivity : Activity() {
+class FamilyMailActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var player: MediaPlayer? = null

@@ -9,7 +9,7 @@ import android.widget.ScrollView
  * Otevírá se z obrazovky „Než začneme“ (před souhlasem) a z Pro rodinu.
  * Text je stejný jako návrh Zásad v dokumentu projektu. Místa [doplníme] čekají na údaje správce.
  */
-class PolicyActivity : Activity() {
+class PolicyActivity : SeniorActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +63,8 @@ class PolicyActivity : Activity() {
                 "Jsem v pořádku a Pomoci v části Pro rodinu.",
 
             "4. Čtení dopisů umělou inteligencí" to
-                "Zapíná se jen s vaším souhlasem při prvním otevření Dopisu. Bez souhlasu se dopis čte jen v telefonu.\n" +
+                "Běžně se dopis čte jen v telefonu a nic se neposílá. Volbu Přesnější zapíná rodina v Pro rodinu " +
+                "a platí až po vašem souhlasu při dalším otevření Dopisu.\n" +
                 "Co: text vyfoceného dopisu, jak ho přečetl telefon. Fotka se neposílá. Rodná čísla telefon před odesláním " +
                 "nahradí slovy [rodné číslo]. Dopis může obsahovat i údaje o zdraví (třeba od pojišťovny).\n" +
                 "Komu: přes náš server u Cloudflare (Cloudflare Inc., USA), který nic neukládá, ke společnosti Anthropic " +

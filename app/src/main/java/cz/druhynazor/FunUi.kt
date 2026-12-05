@@ -33,13 +33,12 @@ object FunUi {
     private fun familyMail(a: Activity, onChanged: () -> Unit): View {
         val prefs = Prefs(a)
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "📷  Od rodiny", 22f, bold = true))
-        card.addView(toggle(a, FamilyMail.ID, "Zapnout Od rodiny", onChanged))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "📷  Od rodiny",
             "Pošlete ${prefs.seniorGenitive.let { if (it == "vašeho blízkého") "svému blízkému" else "na telefon $it" }} fotku, krátké video, " +
                 "hlasový nebo psaný vzkaz. Ukáže se přes celou obrazovku a přečte se nahlas. Odpovědět může srdíčkem nebo vám zavolá. " +
                 "Každý z rodiny má vlastní odkaz, přijde mu jednou v SMS. Telefon se dívá na novinky každých 15 minut, potřebuje internet.",
-            17f, color = Ui.MUTED))
+            "Fotky a vzkazy se samy smažou po 30 dnech. Odkaz nikomu cizímu neposílejte."))
+        card.addView(toggle(a, FamilyMail.ID, "Zapnout Od rodiny", onChanged))
         if (!FamilyMail.enabled(a)) return card
         if (prefs.familyContacts.isEmpty()) {
             card.addView(Ui.text(a, "Nejdřív přidejte někoho z rodiny (výše).", 17f, color = Ui.WARN))
@@ -76,7 +75,6 @@ object FunUi {
                 onChanged()
             }
         })
-        card.addView(Ui.text(a, "Fotky a vzkazy se samy smažou po 30 dnech. Odkaz nikomu cizímu neposílejte.", 15f, color = Ui.MUTED))
         return card
     }
 
@@ -84,17 +82,16 @@ object FunUi {
 
     private fun quiz(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "🧩  Hádanka dne", 22f, bold = true))
-        card.addView(toggle(a, Quiz.ID, "Ukázat Hádanku na úvodní obrazovce", onChanged))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "🧩  Hádanka dne",
             "Každý den 3 otázky pro radost: přísloví, hádanky, Česko, počítání. Nikdy neřekne „špatně“, jen „Skoro, správně je…“. " +
-                "Na konci si může zahrát pexeso. Funguje i bez internetu.", 17f, color = Ui.MUTED))
+                "Na konci si může zahrát pexeso. Funguje i bez internetu."))
+        card.addView(toggle(a, Quiz.ID, "Ukázat Hádanku na úvodní obrazovce", onChanged))
         if (!Quiz.enabled(a)) return card
         val last = Quiz.lastPlayed(a)
         card.addView(Ui.text(a, when {
             Quiz.doneToday(a) -> "✅ Dnes hotovo, správně ${Quiz.rightToday(a)} ze ${Quiz.PER_DAY}."
-            last > 0 -> "Naposledy hrál(a): " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(last))
-            else -> "Zatím nehrál(a)."
+            last > 0 -> "Naposledy hráno: " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(last))
+            else -> "Zatím se nehrálo."
         }, 17f, bold = true))
         card.addView(Ui.button(a, "Vyzkoušet Hádanku", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, QuizActivity::class.java))
@@ -108,18 +105,20 @@ object FunUi {
 
     private fun weather(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "☀️  Počasí a výstrahy", 22f, bold = true))
-        card.addView(toggle(a, Weather.ID, "Hlásit počasí", onChanged))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "☀️  Počasí a výstrahy",
             "Ráno v 8:00 se podívá na předpověď. Když hrozí vedro (od 31 °C), náledí, mráz, silný vítr nebo bouřky, " +
-                "řekne nahlas jednou větou, co dělat. Dlaždice Počasí řekne předpověď na dnes a zítra kdykoli.", 17f, color = Ui.MUTED))
+                "řekne nahlas jednou větou, co dělat. Dlaždice Počasí řekne předpověď na dnes a zítra kdykoli.",
+            "Místo: napište obec a ťukněte na Najít obec. Jinak se počasí hlásí podle polohy telefonu.",
+            "Předpověď: Open-Meteo.com (CC BY 4.0). Pošle se jen přibližné místo (asi na 1 km). " +
+                "Varování jsou pomůcka, ne oficiální výstrahy ČHMÚ."))
+        card.addView(toggle(a, Weather.ID, "Hlásit počasí", onChanged))
         if (!Weather.enabled(a)) return card
 
         val name = Weather.placeName(a)
         card.addView(Ui.text(a, when {
             name.isNotEmpty() -> "📍 Místo: $name"
             Weather.place(a) != null -> "📍 Místo: podle polohy telefonu"
-            else -> "⚠️ Napište obec, kde bydlí, ať víme, pro které místo hlásit počasí."
+            else -> "⚠️ Napište obec, pro kterou hlásit počasí."
         }, 18f, bold = true, color = if (name.isEmpty() && Weather.place(a) == null) Ui.WARN else Ui.INK))
         val input = Ui.input(a, placeDraft, "Třeba Kladno")
         card.addView(input)
@@ -158,8 +157,6 @@ object FunUi {
         card.addView(Ui.button(a, "Vyzkoušet Počasí", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, WeatherActivity::class.java))
         })
-        card.addView(Ui.text(a, "Předpověď: Open-Meteo.com (CC BY 4.0). Pošle se jen přibližné místo (asi na 1 km). " +
-            "Varování jsou pomůcka, ne oficiální výstrahy ČHMÚ.", 15f, color = Ui.MUTED))
         return card
     }
 
@@ -167,30 +164,56 @@ object FunUi {
 
     private fun radio(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "📻  Rádio", 22f, bold = true))
-        card.addView(toggle(a, Radio.ID, "Ukázat Rádio na úvodní obrazovce", onChanged))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "📻  Rádio",
             "Jedno ťuknutí na dlaždici Rádio a hraje, nic se neinstaluje. Poprvé Dvojka, pak naposledy poslouchaná stanice. " +
-                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava a Plus (Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
-                "při telefonátu ztichne. Potřebuje internet, asi 60 MB za hodinu.",
-            17f, color = Ui.MUTED))
+                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava, Plus, D-dur a Jazz, a k tomu krajská stanice podle polohy telefonu, " +
+                "nebo jiný kraj, který tady vyberete (vše Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
+                "při telefonátu ztichne. Potřebuje internet, asi 60 MB za hodinu."))
+        card.addView(toggle(a, Radio.ID, "Ukázat Rádio na úvodní obrazovce", onChanged))
         if (!Radio.enabled(a)) return card
+        val kraj = Radio.region(a)
+        card.addView(Ui.text(a, "Krajská stanice (dechovky, písničková přání, zprávy z kraje):", 18f, bold = true))
+        val label = when {
+            kraj != null && Radio.regionAuto(a) -> "${kraj.name} (${kraj.about}), podle polohy telefonu"
+            kraj != null -> "${kraj.name} (${kraj.about})"
+            Radio.regionAuto(a) -> "Poloha zatím není známá, vyberte kraj"
+            else -> "Žádná krajská stanice"
+        }
+        card.addView(Ui.button(a, "📍  $label  ▾", Ui.CARD, Ui.ACCENT, sp = 17f) {
+            pickRegion(a, onChanged)
+        })
         card.addView(Ui.button(a, "Vyzkoušet Rádio", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(android.content.Intent(a, RadioActivity::class.java))
         })
         return card
     }
 
+    private fun pickRegion(a: Activity, onChanged: () -> Unit) {
+        val box = Ui.column(a, 16, 10)
+        box.addView(Ui.text(a, "Který kraj?", 22f, bold = true, center = true))
+        val d = android.app.AlertDialog.Builder(a).setView(android.widget.ScrollView(a).apply { addView(box) }).create()
+        val auto = Radio.regionAuto(a)
+        val now = Radio.region(a)
+        fun option(label: String, on: Boolean, pick: () -> Unit) =
+            box.addView(Ui.button(a, (if (on) "✓  " else "") + label,
+                if (on) Ui.OK else Ui.CARD, if (on) android.graphics.Color.WHITE else Ui.ACCENT, sp = 17f) {
+                pick(); d.dismiss(); onChanged()
+            })
+        option("📍 Podle polohy telefonu (samo)", auto) { Radio.setRegion(a, null) }
+        box.addView(Ui.text(a, "Nebo kraj, ke kterému má vztah (třeba kde dřív žil):", 16f, color = Ui.MUTED))
+        for (s in Radio.REGIONS) option("${s.about}\n${s.name}", !auto && s.id == now?.id) { Radio.setRegion(a, s) }
+        option("Žádná krajská stanice", !auto && now == null) { Radio.setNoRegion(a) }
+        d.show()
+    }
+
     // ---------- Na co mám nárok ----------
 
     private fun benefits(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "💰  Na co mám nárok", 22f, bold = true))
-        card.addView(toggle(a, MainActivity.BENEFITS, "Ukázat na úvodní obrazovce", onChanged))
-        card.addView(Ui.text(a,
+        card.addView(Ui.title(a, "💰  Na co mám nárok",
             "Pár otázek ano / ne o bydlení a o pomoci druhého člověka. Pak řekne „možná máte nárok“ na superdávku " +
-                "nebo příspěvek na péči a pošle vám SMS s odkazem na kalkulačku MPSV. Je to jen nápověda, rozhoduje Úřad práce.",
-            17f, color = Ui.MUTED))
+                "nebo příspěvek na péči a pošle vám SMS s odkazem na kalkulačku MPSV. Je to jen nápověda, rozhoduje Úřad práce."))
+        card.addView(toggle(a, MainActivity.BENEFITS, "Ukázat na úvodní obrazovce", onChanged))
         if (!Care.enabled(a, MainActivity.BENEFITS)) return card
         card.addView(Ui.button(a, "Vyzkoušet", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, BenefitsActivity::class.java))
@@ -202,12 +225,10 @@ object FunUi {
 
     private fun linka(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.text(a, "☎️  Popovídat si", 22f, bold = true))
+        card.addView(Ui.title(a, "☎️  Popovídat si",
+            "Dlaždice úplně dole. Po ťuknutí ukáže Linku seniorů 800 200 007: člověk na druhém konci, se kterým si " +
+                "člověk popovídá, když je sám. Zdarma, anonymně, každý den od 8 do 20 hodin."))
         card.addView(toggle(a, Linka.ID, "Ukázat na úvodní obrazovce", onChanged))
-        card.addView(Ui.text(a,
-            "Dlaždice úplně dole. Po ťuknutí ukáže Linku seniorů 800 200 007: člověk na druhém konci, se kterým si senior " +
-                "popovídá, když je sám. Zdarma, anonymně, každý den od 8 do 20 hodin.",
-            17f, color = Ui.MUTED))
         if (!Care.enabled(a, Linka.ID)) return card
         card.addView(Ui.button(a, "Vyzkoušet", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, LinkaActivity::class.java))

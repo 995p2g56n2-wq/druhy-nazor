@@ -37,7 +37,7 @@ import kotlin.concurrent.thread
  *
  * Nikdy neplatí a nikdy neukazuje QR kód k platbě.
  */
-class LetterActivity : Activity() {
+class LetterActivity : SeniorActivity() {
 
     private enum class Screen { SCAN, CHOOSE, READING, RESULT, UNREADABLE, MORE, REMIND, NOTICE }
 
@@ -66,8 +66,8 @@ class LetterActivity : Activity() {
         if (savedInstanceState != null) { render(); return }
         // Dopis poslaný z jiné aplikace (Fotky, Soubory, e-mail): rovnou přečíst
         val shared = sharedUris(intent)
-        // Poprvé: upozornění, že dopis čte umělá inteligence, a volba
-        if (AiLetters.available(this) && Prefs(this).letterMode < 0) {
+        // Rodina zapnula Přesnější: poprvé upozornění, že dopis čte umělá inteligence, a souhlas
+        if (AiLetters.needsConsent(this)) {
             pendingShared = shared; screen = Screen.NOTICE; render(); return
         }
         start(shared)
@@ -86,8 +86,8 @@ class LetterActivity : Activity() {
         root.addView(Ui.text(this, "Pošle se jen text dopisu, ne fotka, a bez rodných čísel. Přečte ho Claude od firmy Anthropic. Změnit to jde v Pro rodinu.", 19f, center = true, color = Ui.MUTED))
         say("$head Teď ťukněte dole na Rozumím a souhlasím.")
         spacer(root, 12)
-        root.addView(Ui.button(this, "Rozumím a souhlasím") { pickMode(AiLetters.MODE_BASIC) })
-        root.addView(Ui.button(this, "Nechci, číst jen v telefonu", Ui.CARD, Ui.INK, sp = 18f) { pickMode(AiLetters.MODE_PHONE) })
+        root.addView(Ui.button(this, "Rozumím a souhlasím") { Prefs(this).aiConsent = true; pickMode(AiLetters.MODE_BETTER) })
+        root.addView(Ui.button(this, "Nechci, číst jen v telefonu", Ui.CARD, Ui.INK, sp = 18f) { Prefs(this).aiConsent = false; pickMode(AiLetters.MODE_PHONE) })
     }
 
     private fun pickMode(mode: Int) {
@@ -248,6 +248,7 @@ class LetterActivity : Activity() {
     private fun onRead(text: String) {
         if (isFinishing) return
         if (text.trim().length < 40) { screen = Screen.UNREADABLE; spoken = null; render(); return }
+        lastText = text
         if (AiLetters.shouldUse(this)) {
             thread(name = "dopis-ai") {
                 val hints = AiLetters.ask(this, text)
@@ -256,17 +257,35 @@ class LetterActivity : Activity() {
         } else showLetter(text, null)
     }
 
-    private fun showLetter(text: String, hints: LetterReader.AiHints?) {
+    /** Přečtený text posledního dopisu (na porovnání obou způsobů čtení, neukládá se). */
+    private var lastText: String? = null
+
+    /**
+     * Porovnání pro rodinu: stejný dopis přečíst druhým způsobem (Přesnější / jen v telefonu).
+     * Jen ukáže výsledek, nic znovu neukládá ani neposílá.
+     */
+    private fun readOtherWay() {
+        val text = lastText ?: return
+        val l = letter ?: return
+        if (l.aiModel != null) { showLetter(text, null, compare = true); return }
+        screen = Screen.READING; spoken = null; render()
+        thread(name = "dopis-ai-porovnani") {
+            val hints = AiLetters.ask(this, text)
+            runOnUiThread { showLetter(text, hints, compare = true) }
+        }
+    }
+
+    private fun showLetter(text: String, hints: LetterReader.AiHints?, compare: Boolean = false) {
         if (isFinishing) return
         var l = LetterReader.read(text, LocalDate.now(), hints)
         l = withSharedList(l)
         letter = l
-        saved = LetterStore.save(this, l, pages.firstOrNull())
+        if (!compare) saved = LetterStore.save(this, l, pages.firstOrNull())
         screen = Screen.RESULT
         spoken = null
         render()
         // Podvod: rodina se to dozví sama, senior nemusí nic dělat
-        if (l.level == ScamCheck.Level.SCAM) sendToFamily(auto = true)
+        if (!compare && l.level == ScamCheck.Level.SCAM) sendToFamily(auto = true)
     }
 
     /** Odkazy a telefony z dopisu ve společném seznamu podvodů (Druhý názor). */
@@ -432,6 +451,11 @@ class LetterActivity : Activity() {
         say(lines.joinToString(" ") + " Teď ťukněte dole na Zpět.")
         root.addView(Ui.text(this, "Teď ťukněte dole na Zpět.", 20f, center = true))
         root.addView(Ui.button(this, "Zpět") { go(Screen.RESULT) })
+        // Jen když rodina zapnula Přesnější: přečíst tentýž dopis i druhým způsobem a porovnat
+        if (lastText != null && AiLetters.shouldUseIgnoringLimit(this)) {
+            val other = if (l.aiModel != null) "jen v telefonu" else "přes Přesnější"
+            root.addView(Ui.button(this, "🔁 Pro porovnání: přečíst $other", Ui.CARD, Ui.MUTED, sp = 16f) { speaker.stop(); readOtherWay() })
+        }
     }
 
     /** Připomínka termínu: ukáže uložený dopis a řekne, co udělat. */

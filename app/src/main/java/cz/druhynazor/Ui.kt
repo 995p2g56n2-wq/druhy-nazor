@@ -20,21 +20,22 @@ import android.widget.TextView
 
 /** Jednoduché stavební kostky obrazovek: velké písmo, velká tlačítka. */
 object Ui {
-    val BG = Color.rgb(0xEE, 0xF2, 0xF1)
+    val BG = Color.rgb(0xEE, 0xF2, 0xFA)
     val CARD = Color.WHITE
-    val INK = Color.rgb(0x14, 0x30, 0x2C)
-    val MUTED = Color.rgb(0x56, 0x70, 0x6B)
-    val ACCENT = Color.rgb(0x0F, 0x6B, 0x5C)
-    val ACCENT_SOFT = Color.rgb(0xDC, 0xEF, 0xE9)
+    val INK = Color.rgb(0x12, 0x22, 0x3D)
+    val MUTED = Color.rgb(0x55, 0x63, 0x7E)
+    /** Modrá podle ikonky s podáním rukou. */
+    val ACCENT = Color.rgb(0x0A, 0x4B, 0xC8)
+    val ACCENT_SOFT = Color.rgb(0xDC, 0xE8, 0xFC)
     val OK_SOFT = Color.rgb(0xE1, 0xF3, 0xE6)
     val WARN_SOFT = Color.rgb(0xFB, 0xEE, 0xD9)
     val BAD_SOFT = Color.rgb(0xFB, 0xE3, 0xE0)
-    val LINE = Color.rgb(0xCF, 0xDC, 0xD8)
+    val LINE = Color.rgb(0xCB, 0xD6, 0xEA)
     val OK = Color.rgb(0x1D, 0x7A, 0x3A)
     val WARN = Color.rgb(0xA8, 0x5D, 0x00)
     val BAD = Color.rgb(0xB3, 0x26, 0x1E)
-    /** Jen pro tlačítko WhatsApp, aby se nepletlo s ostatními zelenými. */
-    val BLUE = Color.rgb(0x1E, 0x5A, 0xC8)
+    /** Jen pro tlačítko WhatsApp: zelená jako WhatsApp, ať se neplete s modrými tlačítky. */
+    val BLUE = Color.rgb(0x1E, 0x8E, 0x4E)
 
     fun color(level: ScamCheck.Level) = when (level) {
         ScamCheck.Level.SCAM -> BAD
@@ -141,7 +142,7 @@ object Ui {
     }
 
     private fun current(a: Activity): KeepScroll? =
-        a.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? KeepScroll
+        SeniorActivity.screenOf(a) as? KeepScroll
 
     /** Ukázat obsah. keep = stejná obrazovka, jen obnovená: zůstat na stejném místě. */
     fun show(a: Activity, root: View, bg: Int = BG, keep: Boolean = true) {
@@ -150,6 +151,7 @@ object Ui {
             val y = old.scrollY
             old.removeAllViews()
             old.setBackgroundColor(bg)
+            (old.parent as? SeniorActivity.NavWrap)?.setBackgroundColor(bg)
             old.addView(root)
             old.requestFocus()
             old.scrollTo(0, y)
@@ -180,6 +182,45 @@ object Ui {
         row.addView(sw, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dp(12) })
         row.setOnClickListener { sw.toggle() }
         return row
+    }
+
+    /**
+     * Nadpis karty s malým nenápadným tlačítkem „Nápověda“ vpravo.
+     * Dlouhá vysvětlení na kartě trvale nevisí (Staňa 5. 12.: jen název a tlačítka), ukážou se až po ťuknutí.
+     */
+    fun title(a: Activity, title: String, vararg help: String): View {
+        if (help.isEmpty()) return text(a, title, 22f, bold = true)
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(text(a, title, 22f, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(helpLink(a, title, *help), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dp(8) })
+        return row
+    }
+
+    /** Malé nenápadné tlačítko „ⓘ Nápověda“, po ťuknutí ukáže vysvětlení v okénku. */
+    fun helpLink(a: Activity, title: String, vararg help: String): TextView =
+        TextView(a).apply {
+            text = "ⓘ Nápověda"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ACCENT)
+            setTypeface(typeface, Typeface.BOLD)
+            background = rounded(ACCENT_SOFT, 14, a)
+            setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6))
+            contentDescription = "Nápověda: $title"
+            setOnClickListener { helpDialog(a, title, *help) }
+        }
+
+    /** Okénko s vysvětlením a jedním tlačítkem Rozumím. */
+    fun helpDialog(a: Activity, title: String, vararg help: String) {
+        val box = column(a, 20, 12)
+        box.addView(text(a, title, 22f, bold = true))
+        for (p in help) box.addView(text(a, p, 18f))
+        val scroll = ScrollView(a).apply { addView(box) }
+        val d = android.app.AlertDialog.Builder(a).setView(scroll).create()
+        box.addView(button(a, "Rozumím", sp = 19f) { d.dismiss() })
+        d.show()
     }
 
     /** Zeptat se „Opravdu…?“ s velkými tlačítkami Ano / Ne, ať omylem ťuknutí nic nesmaže. */

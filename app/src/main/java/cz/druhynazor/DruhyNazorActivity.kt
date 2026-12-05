@@ -16,7 +16,7 @@ import java.util.Date
  * - Zprávy (pro seniora): jen seznam zpráv.
  * - Pro rodinu: dokončit nastavení, komu psát, jak seniorovi říkají a schované nastavení pro zkoušení.
  */
-class DruhyNazorActivity : Activity() {
+class DruhyNazorActivity : SeniorActivity() {
 
     private val onlyMessages get() = intent?.getBooleanExtra(EXTRA_ONLY_MESSAGES, false) == true
     private var testShown = false
@@ -92,7 +92,7 @@ class DruhyNazorActivity : Activity() {
             hide.addView(Ui.text(this, "Schovat původní Zprávy", 22f, bold = true))
             hide.addView(Ui.text(this, "Nepovinné. Na ploše pak zůstane jen naše obálka ✉️ Zprávy, která hlídá podvody. Postup:", 17f, color = Ui.MUTED))
             hide.addView(Ui.text(this,
-                "1.  Ťukněte dole na tlačítko Domů.\n" +
+                "1.  Jděte na plochu telefonu: zmáčkněte prostřední tlačítko úplně dole na telefonu.\n" +
                 "2.  Podržte prst na původní ikoně Zprávy. To je ta s bublinou, ne naše obálka ✉️.\n" +
                 "3.  Stiskněte Odebrat. Pozor, ne Odinstalovat.\n" +
                 "4.  Vraťte se sem: ťukněte na ikonku „Nebojím se“ s rukama a dole na Pro rodinu.", 18f))
@@ -111,8 +111,8 @@ class DruhyNazorActivity : Activity() {
 
         // ---- Jak seniorovi říkají ----
         val call = Ui.card(this)
-        call.addView(Ui.text(this, "Jak mu v rodině říkáte", 22f, bold = true))
-        call.addView(Ui.text(this, "Takhle bude psát v SMS, třeba „${prefs.seniorName}: podvodná SMS“.", 17f, color = Ui.MUTED))
+        call.addView(Ui.text(this, "Jméno v SMS pro rodinu", 22f, bold = true))
+        call.addView(Ui.text(this, "Rodině přijde třeba „${prefs.seniorName}: podvodná SMS“. Vyberte, jak se v rodině říká majiteli tohoto telefonu.", 17f, color = Ui.MUTED))
         (Prefs.CALLS.map { it.second } + Prefs.OTHER).chunked(3).forEach { names ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             names.forEachIndexed { i, name ->
@@ -134,35 +134,37 @@ class DruhyNazorActivity : Activity() {
         // ---- Čtení dopisů ----
         if (AiLetters.available(this)) {
             val letters = Ui.card(this)
-            letters.addView(Ui.text(this, "Čtení dopisů", 22f, bold = true))
-            letters.addView(Ui.text(this,
-                "Umělá inteligence (Claude) přečte dopis lépe než samotný telefon. Pošle se jen text dopisu, ne fotka, " +
-                    "a bez rodných čísel. Telefon pak každý údaj zkontroluje s dopisem. Může se splést, u peněz se poraďte s rodinou.",
-                17f, color = Ui.MUTED))
-            val mode = prefs.letterMode
+            letters.addView(Ui.title(this, "Čtení dopisů",
+                "Jen v telefonu je zdarma. Dopis přečte telefon sám a nic se neposílá. Sám poradí hlavně u plateb.",
+                "Přesnější bude placené, teď je na zkoušku zdarma. Dopis přečte umělá inteligence Claude a poradí u každého dopisu. " +
+                    "Pošle se jen text dopisu, ne fotka, a bez rodných čísel. Telefon každý údaj zkontroluje s dopisem.",
+                "Po zapnutí se při dalším otevření Dopisu ukáže upozornění a souhlas. " +
+                    "Měsíčně se takhle přečte nejvýš ${AiLetters.FREE_PER_MONTH} dopisů, potom zase jen v telefonu."))
+            val mode = if (prefs.letterMode == AiLetters.MODE_BETTER) AiLetters.MODE_BETTER else AiLetters.MODE_PHONE
             listOf(
-                AiLetters.MODE_BASIC to "Základní (zdarma)",
-                AiLetters.MODE_BETTER to "Přesnější (zatím zdarma na vyzkoušení)",
-                AiLetters.MODE_PHONE to "Jen v telefonu (nic se neposílá)",
+                AiLetters.MODE_PHONE to "Jen v telefonu (zdarma)",
+                AiLetters.MODE_BETTER to "Přesnější (placené)",
             ).forEach { (m, label) ->
-                val on = mode == m || (mode < 0 && m == AiLetters.MODE_BASIC)
+                val on = mode == m
                 letters.addView(Ui.button(this, (if (on) "✓  " else "") + label, if (on) Ui.ACCENT else Ui.CARD,
                     if (on) android.graphics.Color.WHITE else Ui.ACCENT, sp = 17f) {
-                    prefs.letterMode = m; render()
+                    prefs.letterMode = m
+                    if (m == AiLetters.MODE_PHONE) prefs.aiConsent = false
+                    render()
                 })
             }
-            letters.addView(Ui.text(this,
-                "Tento měsíc přečteno: ${AiLetters.usedThisMonth(this)} z ${AiLetters.FREE_PER_MONTH} dopisů. Potom se čte jen v telefonu.",
+            if (mode == AiLetters.MODE_BETTER) letters.addView(Ui.text(this,
+                if (prefs.aiConsent) "Tento měsíc přečteno: ${AiLetters.usedThisMonth(this)} z ${AiLetters.FREE_PER_MONTH} dopisů."
+                else "Čeká na souhlas při dalším otevření Dopisu.",
                 16f, color = Ui.MUTED))
             root.addView(letters)
         }
 
         // ---- Společný seznam podvodníků ----
         val share = Ui.card(this)
-        share.addView(Ui.text(this, "Společný seznam podvodníků", 22f, bold = true))
-        share.addView(Ui.text(this,
+        share.addView(Ui.title(this, "Společný seznam podvodníků",
             "Když rodina označí zprávu jako podvod, pošleme číslo podvodníka a adresu podvodného webu do společného seznamu, " +
-                "aby varoval i ostatní. Neposílá se jméno, číslo seniora ani text zprávy.", 17f, color = Ui.MUTED))
+                "aby varoval i ostatní. Neposílá se jméno, číslo tohoto telefonu ani text zprávy."))
         share.addView(android.widget.CheckBox(this).apply {
             text = "Hlásit podvodníky do společného seznamu"
             textSize = 18f

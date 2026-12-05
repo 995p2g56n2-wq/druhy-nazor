@@ -9,7 +9,7 @@ import cz.druhynazor.Ui.dp
  * Rádio: velká tlačítka stanic, jedno ťuknutí a hraje. Z úvodní dlaždice se rovnou pustí naposledy
  * poslouchaná stanice (poprvé Dvojka). Velké tlačítko Vypnout, hlasitost Tišeji / Hlasitěji.
  */
-class RadioActivity : Activity() {
+class RadioActivity : SeniorActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,16 +73,20 @@ class RadioActivity : Activity() {
 
         root.addView(Ui.text(this, "Stanice Českého rozhlasu:", 20f, color = Ui.MUTED))
         stationButtons.clear()
-        for (s in Radio.STATIONS) {
+        for (s in Radio.shown(this)) {
             val b = Ui.button(this, s.name, Ui.ACCENT, sp = 24f) {
                 if (!(Radio.current?.id == s.id && Radio.playing)) Radio.play(this, s)
             }.apply { minHeight = dp(100) }
             stationButtons += s to b
             root.addView(b)
         }
-        root.addView(Ui.text(this, "Když odejdete z této obrazovky, rádio se vypne. Se zhasnutým displejem hraje dál. " +
-            "Spotřebuje asi 60 MB dat za hodinu, na Wi-Fi je zdarma.", 16f, center = true, color = Ui.MUTED))
-        root.addView(Ui.text(this, "Vysílání: Český rozhlas", 15f, center = true, color = Ui.MUTED))
+        root.addView(android.widget.LinearLayout(this).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            addView(Ui.helpLink(this@RadioActivity, "📻 Rádio",
+                "Když odejdete z této obrazovky, rádio se vypne. Se zhasnutým displejem hraje dál.",
+                "Spotřebuje asi 60 MB dat za hodinu, na Wi-Fi je zdarma.",
+                "Vysílání: Český rozhlas"))
+        })
         root.addView(Ui.button(this, "Zpět", Ui.BG, Ui.MUTED, sp = 20f) { finish() })
         Ui.show(this, root, keep = false)
         shown = ""

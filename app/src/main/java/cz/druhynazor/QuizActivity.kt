@@ -12,7 +12,7 @@ import cz.druhynazor.Ui.dp
  * Hádanka dne: 3 otázky denně, velká tlačítka, vše nahlas. Na konci Pexeso.
  * Nikdy „špatně“, jen „Skoro! Správně je…“.
  */
-class QuizActivity : Activity() {
+class QuizActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var question: QuizQuestion? = null
