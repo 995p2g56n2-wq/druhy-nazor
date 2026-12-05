@@ -274,6 +274,8 @@ class MainActivity : Activity() {
         val lines = if (ok) {
             listOfNotNull("Hotovo, jste chránění.",
                 if (prefs.testSent && family.isNotEmpty()) "${prefs.familyFirstName} už má zkušební zprávu." else null,
+                // Rodina si nic neinstaluje, dostane SMS s odkazem na stránku Jsme tu (Staňa: ať je hned jasné, že i rodina má svou část).
+                if (family.isNotEmpty() && FamilyMail.enabled(this)) "${prefs.familyFirstName} dostane ještě SMS s odkazem na stránku Jsme tu. Přes ni vám bude posílat fotky a vzkazy." else null,
                 "Teď zmáčkněte dole Hotovo.")
         } else {
             listOf("Skoro hotovo.", "Ochrana ještě není celá zapnutá.", "Teď stiskněte dole Dokončit.")
