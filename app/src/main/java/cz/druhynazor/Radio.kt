@@ -38,7 +38,7 @@ object Radio {
 
     data class Station(val id: String, val name: String, val about: String)
 
-    /** Adresy podle rozhlas.stream (128 kb/s MP3, záložně AAC). */
+    /** Celostátní stanice (adresy podle rozhlas.stream, 128 kb/s MP3, záložně AAC). */
     val STATIONS = listOf(
         Station("dvojka", "Dvojka", "písničky a povídání"),
         Station("radiozurnal", "Radiožurnál", "zprávy a sport"),
@@ -47,17 +47,57 @@ object Radio {
         Station("plus", "Plus", "rozhovory"),
     )
 
+    /** Hudební stanice na konci seznamu. */
+    val MUSIC = listOf(
+        Station("ddur", "D-dur", "vážná hudba bez povídání"),
+        Station("jazz", "Jazz", "jazz a swing"),
+    )
+
+    /**
+     * Krajské stanice ČRo (podmínky redistribuce platí pro všechny stanice ČRo). Seniorovi se ukáže jen
+     * jedna, kterou rodina vybere v Pro rodinu. Id = název streamu na rozhlas.stream (ověřeno 5. 12. 2026).
+     */
+    val REGIONS = listOf(
+        Station("radio_dab_praha", "Rozhlas Praha", "Praha"),
+        Station("region", "Rozhlas Region", "Střední Čechy"),
+        Station("ceske_budejovice", "Rozhlas České Budějovice", "Jižní Čechy"),
+        Station("plzen", "Rozhlas Plzeň", "Plzeňský kraj"),
+        Station("karlovy_vary", "Rozhlas Karlovy Vary", "Karlovarský kraj"),
+        Station("sever", "Rozhlas Sever", "Ústecký kraj"),
+        Station("liberec", "Rozhlas Liberec", "Liberecký kraj"),
+        Station("hradec_kralove", "Rozhlas Hradec Králové", "Královéhradecký kraj"),
+        Station("pardubice", "Rozhlas Pardubice", "Pardubický kraj"),
+        Station("vysocina", "Rozhlas Vysočina", "Vysočina"),
+        Station("brno", "Rozhlas Brno", "Jižní Morava"),
+        Station("olomouc", "Rozhlas Olomouc", "Olomoucký kraj"),
+        Station("zlin", "Rozhlas Zlín", "Zlínský kraj"),
+        Station("ostrava", "Rozhlas Ostrava", "Moravskoslezský kraj"),
+    )
+
+    private val ALL = STATIONS + MUSIC + REGIONS
+    fun byId(id: String?) = ALL.firstOrNull { it.id == id }
+
+    /** Krajská stanice vybraná rodinou, nebo null. */
+    fun region(ctx: Context): Station? =
+        REGIONS.firstOrNull { it.id == ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("kraj", null) }
+
+    fun setRegion(ctx: Context, s: Station?) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("kraj", s?.id).apply()
+
+    /** Co uvidí senior: celostátní, pak jeho kraj, pak hudební. */
+    fun shown(ctx: Context): List<Station> = STATIONS + listOfNotNull(region(ctx)) + MUSIC
+
     fun urls(s: Station) = listOf(
         "https://rozhlas.stream/${s.id}.mp3",
         "https://rozhlas.stream/${s.id}_high.aac",
         "https://rozhlas.stream/${s.id}_mp3_128.mp3",
-    )
+    ).distinct()
 
     fun enabled(ctx: Context) = Care.enabled(ctx, ID)
 
     fun last(ctx: Context): Station {
         val id = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("stanice", "dvojka")
-        return STATIONS.firstOrNull { it.id == id } ?: STATIONS.first()
+        return shown(ctx).firstOrNull { it.id == id } ?: STATIONS.first()
     }
 
     private fun setLast(ctx: Context, s: Station) =
@@ -115,7 +155,7 @@ class RadioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             PLAY -> {
-                val s = Radio.STATIONS.firstOrNull { it.id == intent.getStringExtra("id") } ?: Radio.STATIONS.first()
+                val s = Radio.byId(intent.getStringExtra("id")) ?: Radio.STATIONS.first()
                 foreground(s)
                 start(s)
             }

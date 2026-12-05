@@ -73,7 +73,7 @@ class RadioActivity : SeniorActivity() {
 
         root.addView(Ui.text(this, "Stanice Českého rozhlasu:", 20f, color = Ui.MUTED))
         stationButtons.clear()
-        for (s in Radio.STATIONS) {
+        for (s in Radio.shown(this)) {
             val b = Ui.button(this, s.name, Ui.ACCENT, sp = 24f) {
                 if (!(Radio.current?.id == s.id && Radio.playing)) Radio.play(this, s)
             }.apply { minHeight = dp(100) }

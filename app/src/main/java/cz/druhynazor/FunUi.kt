@@ -171,14 +171,35 @@ object FunUi {
         card.addView(toggle(a, Radio.ID, "Ukázat Rádio na úvodní obrazovce", onChanged))
         card.addView(Ui.text(a,
             "Jedno ťuknutí na dlaždici Rádio a hraje, nic se neinstaluje. Poprvé Dvojka, pak naposledy poslouchaná stanice. " +
-                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava a Plus (Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
+                "Na výběr je Dvojka, Radiožurnál, Pohoda, Vltava, Plus, D-dur a Jazz, a k tomu krajská stanice, kterou tady vyberete (vše Český rozhlas). Hraje i se zhasnutou obrazovkou, při odchodu z rádia se vypne, " +
                 "při telefonátu ztichne. Potřebuje internet, asi 60 MB za hodinu.",
             17f, color = Ui.MUTED))
         if (!Radio.enabled(a)) return card
+        val kraj = Radio.region(a)
+        card.addView(Ui.text(a, "Krajská stanice (dechovky, písničková přání, zprávy z kraje):", 18f, bold = true))
+        card.addView(Ui.button(a, "📍  " + (kraj?.let { "${it.name} (${it.about})" } ?: "Vybrat kraj") + "  ▾", Ui.CARD, Ui.ACCENT, sp = 17f) {
+            pickRegion(a, onChanged)
+        })
         card.addView(Ui.button(a, "Vyzkoušet Rádio", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(android.content.Intent(a, RadioActivity::class.java))
         })
         return card
+    }
+
+    private fun pickRegion(a: Activity, onChanged: () -> Unit) {
+        val box = Ui.column(a, 16, 10)
+        box.addView(Ui.text(a, "Který kraj?", 22f, bold = true, center = true))
+        val d = android.app.AlertDialog.Builder(a).setView(android.widget.ScrollView(a).apply { addView(box) }).create()
+        val now = Radio.region(a)
+        for (s in Radio.REGIONS + listOf<Radio.Station?>(null)) {
+            val on = s?.id == now?.id
+            val label = s?.let { "${it.about}\n${it.name}" } ?: "Žádná krajská stanice"
+            box.addView(Ui.button(a, (if (on) "✓  " else "") + label,
+                if (on) Ui.OK else Ui.CARD, if (on) android.graphics.Color.WHITE else Ui.ACCENT, sp = 17f) {
+                Radio.setRegion(a, s); d.dismiss(); onChanged()
+            })
+        }
+        d.show()
     }
 
     // ---------- Na co mám nárok ----------
