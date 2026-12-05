@@ -76,7 +76,7 @@ class KrizovkaActivity : SeniorActivity() {
                 val k = c - row.start
                 val lp = LinearLayout.LayoutParams(0, side, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 if (k in row.word.indices) {
-                    val b = FitButton(this, 0.6f).apply { setOnClickListener { select(i) } }
+                    val b = FitButton(this, 0.66f).apply { setOnClickListener { select(i) } }
                     cellViews[i to k] = b
                     line.addView(b, lp)
                 } else line.addView(View(this), lp)
@@ -90,9 +90,9 @@ class KrizovkaActivity : SeniorActivity() {
 
         val kr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         repeat(8) { n ->
-            val b = FitButton(this, 0.5f).apply { setOnClickListener { press(n) } }
+            val b = FitButton(this, 0.72f).apply { setOnClickListener { press(n) } }
             keyViews += b
-            kr.addView(b, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+            kr.addView(b, LinearLayout.LayoutParams(0, dp(68), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         keyRow = kr
         root.addView(kr)

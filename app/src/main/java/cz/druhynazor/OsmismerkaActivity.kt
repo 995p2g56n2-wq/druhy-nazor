@@ -49,15 +49,20 @@ class OsmismerkaActivity : SeniorActivity() {
     private fun build() {
         cells.clear(); wordViews.clear()
         val root = Ui.column(this, 14, 8).apply { setBackgroundColor(Ui.BG) }
-        root.addView(Ui.text(this, "🔤 Osmisměrka dne", 26f, bold = true, center = true))
-        ws.words.chunked(2).forEach { chunk ->
+        // Bez nadpisu (je na tlačítku v Zábavě), ať se celá mřížka vejde i na menší telefon
+        ws.words.chunked(3).forEach { chunk ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEach { w ->
-                val t = Ui.text(this, w, 22f, bold = true).apply { gravity = android.view.Gravity.CENTER }
+                val t = Ui.text(this, w, 22f, bold = true).apply {
+                    gravity = android.view.Gravity.CENTER
+                    // Slovo vždy na jeden řádek: při velkém písmu se jen trochu zmenší
+                    maxLines = 1
+                    setAutoSizeTextTypeUniformWithConfiguration(12, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                }
                 wordViews[w] = t
-                row.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(t, LinearLayout.LayoutParams(0, dp(34), 1f))
             }
-            repeat(2 - chunk.size) { row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+            repeat(3 - chunk.size) { row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
             root.addView(row)
         }
 
@@ -69,7 +74,7 @@ class OsmismerkaActivity : SeniorActivity() {
         for (r in 0 until Puzzles.WS_SIZE) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (c in 0 until Puzzles.WS_SIZE) {
-                val b = FitButton(this, 0.6f).apply { setOnClickListener { tap(r, c) } }
+                val b = FitButton(this, 0.66f).apply { setOnClickListener { tap(r, c) } }
                 cells[r to c] = b
                 row.addView(b, LinearLayout.LayoutParams(0, side, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
