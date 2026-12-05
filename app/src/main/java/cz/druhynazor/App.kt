@@ -29,7 +29,7 @@ class App : Application() {
  * si myslel, že je pořád venku, a dál opakoval „Zmáčkněte ještě jednou šipku vlevo nahoře“.
  */
 private object UiVisible : Application.ActivityLifecycleCallbacks {
-    override fun onActivityResumed(activity: Activity) { BackGuide.uiShown() }
+    override fun onActivityResumed(activity: Activity) { BackGuide.uiShown(activity) }
     override fun onActivityPaused(activity: Activity) { BackGuide.uiVisible = false }
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
     override fun onActivityStarted(activity: Activity) {}

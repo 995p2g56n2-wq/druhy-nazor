@@ -210,6 +210,10 @@ object FamilyMail {
     /** Každý z rodiny dostane svůj odkaz jednou v SMS. Až potom, co je zapsaný na serveru. */
     private fun sendLinks(ctx: Context) {
         if (ctx.checkSelfPermission(android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        // Běží zkouška s rodinou: odkaz přijde hned po odpovědi ANO (sendAfterTest), ať nejdou dvě SMS.
+        // Kdyby nikdo neodpověděl, pošle se normálně za den.
+        val asked = Verdicts.testAskedAt(ctx)
+        if (asked > System.currentTimeMillis() - 24L * 3600 * 1000 && Verdicts.testPassedAt(ctx) < asked) return
         val prefs = Prefs(ctx)
         for (c in prefs.familyContacts) {
             if (linkSent(ctx, c)) continue
@@ -225,6 +229,31 @@ object FamilyMail {
         val t = SmsText.clean("Jsme tu: fotky na telefon ${Prefs(ctx).seniorGenitive} posilejte sem. Ulozte si to na plochu: $l")
         // Dlouhé jméno by odkaz na konci uřízlo, pak raději bez jména
         return if (t.length <= SmsText.limit(1)) t else SmsText.clean("Jsme tu: fotky posilejte sem. Ulozte si to na plochu: $l")
+    }
+
+    /**
+     * Po zkoušce s rodinou (odpověď ANO) jedna SMS: zkouška vyšla + odkaz na stránku Jsme tu s výzvou,
+     * ať si ji hned otevře a uloží (Staňa 5. 12.: syn odpověděl ANO 1 a nevěděl, co dál).
+     * Bez sítě nebo s vypnutým Od rodiny přijde jen poděkování (fallback). Vrací přes done, jestli šel odkaz.
+     */
+    fun sendAfterTest(ctx: Context, phone: String, fallback: String, done: ((Boolean) -> Unit)? = null) {
+        val app = ctx.applicationContext
+        Thread {
+            val c = Prefs(app).familyByNumber(phone)
+            val ok = c != null && enabled(app) && try { register(app) } catch (e: Exception) { false }
+            val text = if (ok && c != null) afterTestText(app, c) else fallback
+            if (ok && c != null) prefs(app).edit().putBoolean("poslano_" + Prefs.normalize(c.phone), true).apply()
+            Handler(Looper.getMainLooper()).post {
+                Family.sendSms(app, phone, text)
+                done?.invoke(ok)
+            }
+        }.start()
+    }
+
+    fun afterTestText(ctx: Context, c: FamilyContact): String {
+        val l = link(ctx, c)
+        val t = SmsText.clean("Jsme tu: Zkouska vysla. Ted si otevrete a ulozte na plochu tuto stranku: $l")
+        return if (t.length <= SmsText.limit(1)) t else SmsText.clean("Jsme tu: Zkouska vysla. Ulozte si: $l")
     }
 
     /** Poslat odkaz tomuto člověku znovu (Pro rodinu). */
