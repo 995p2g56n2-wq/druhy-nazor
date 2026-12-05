@@ -303,13 +303,14 @@ class MainActivity : Activity() {
         val explain = mutableListOf(
             "Ochrana vám nejvíc pomůže, když je v tom s vámi i rodina.",
             "$who teď dostane SMS, co to je a jak odpovídat. Stačí, když odpoví ANO.")
-        if (FamilyMail.enabled(this)) explain += "Potom ještě přijde odkaz na stránku Jsme tu. Uloží si ji a bude vám posílat fotky a vzkazy. Nic neinstaluje."
+        if (FamilyMail.enabled(this)) explain += "Hned po odpovědi dostane odkaz na stránku Jsme tu. Uloží si ji a bude vám posílat fotky a vzkazy. Nic neinstaluje."
         card.addView(Ui.text(this, explain.joinToString("\n\n"), 20f))
         val spoken: String
         when {
             passed -> {
                 val by = Verdicts.testPassedBy(this) ?: who
                 card.addView(Ui.text(this, "✅ Zkouška vyšla. $by odpověděl(a).", 24f, bold = true, color = Ui.OK))
+                if (FamilyMail.enabled(this)) card.addView(Ui.text(this, "$by teď dostal(a) SMS s odkazem na stránku Jsme tu. Tam si ji uloží a uvidí, co dál.", 20f))
                 spoken = "Zkouška vyšla. Teď zmáčkněte dole Hotovo."
                 root.addView(card)
                 spacer(root, 16)

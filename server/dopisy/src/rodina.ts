@@ -347,7 +347,6 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
 <div class="card">{{CO_SE_DEJE}}</div>
-<p>{{UVOD}}</p>
 
 <details class="card" id="ulozit" open>
   <summary><b>📌 Nejdřív si tuhle stránku uložte na plochu</b></summary>
@@ -387,6 +386,8 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <button class="sec" id="jineNavody" hidden>Mám jiný telefon nebo prohlížeč</button>
   <p class="muted">Když to nejde, uložte si SMS s odkazem nebo si stránku dejte do záložek. Odkaz je jen váš, neposílejte ho dál.</p>
 </details>
+
+<p>{{UVOD}}</p>
 
 <div class="card">
   <h2>📷 Fotka</h2>
