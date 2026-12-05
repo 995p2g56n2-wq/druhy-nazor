@@ -80,9 +80,13 @@ class RadioActivity : SeniorActivity() {
             stationButtons += s to b
             root.addView(b)
         }
-        root.addView(Ui.text(this, "Když odejdete z této obrazovky, rádio se vypne. Se zhasnutým displejem hraje dál. " +
-            "Spotřebuje asi 60 MB dat za hodinu, na Wi-Fi je zdarma.", 16f, center = true, color = Ui.MUTED))
-        root.addView(Ui.text(this, "Vysílání: Český rozhlas", 15f, center = true, color = Ui.MUTED))
+        root.addView(android.widget.LinearLayout(this).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            addView(Ui.helpLink(this@RadioActivity, "📻 Rádio",
+                "Když odejdete z této obrazovky, rádio se vypne. Se zhasnutým displejem hraje dál.",
+                "Spotřebuje asi 60 MB dat za hodinu, na Wi-Fi je zdarma.",
+                "Vysílání: Český rozhlas"))
+        })
         root.addView(Ui.button(this, "Zpět", Ui.BG, Ui.MUTED, sp = 20f) { finish() })
         Ui.show(this, root, keep = false)
         shown = ""

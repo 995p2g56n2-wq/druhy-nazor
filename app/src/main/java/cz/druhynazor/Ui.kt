@@ -184,6 +184,45 @@ object Ui {
         return row
     }
 
+    /**
+     * Nadpis karty s malým nenápadným tlačítkem „Nápověda“ vpravo.
+     * Dlouhá vysvětlení na kartě trvale nevisí (Staňa 5. 12.: jen název a tlačítka), ukážou se až po ťuknutí.
+     */
+    fun title(a: Activity, title: String, vararg help: String): View {
+        if (help.isEmpty()) return text(a, title, 22f, bold = true)
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(text(a, title, 22f, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(helpLink(a, title, *help), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dp(8) })
+        return row
+    }
+
+    /** Malé nenápadné tlačítko „ⓘ Nápověda“, po ťuknutí ukáže vysvětlení v okénku. */
+    fun helpLink(a: Activity, title: String, vararg help: String): TextView =
+        TextView(a).apply {
+            text = "ⓘ Nápověda"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ACCENT)
+            setTypeface(typeface, Typeface.BOLD)
+            background = rounded(ACCENT_SOFT, 14, a)
+            setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6))
+            contentDescription = "Nápověda: $title"
+            setOnClickListener { helpDialog(a, title, *help) }
+        }
+
+    /** Okénko s vysvětlením a jedním tlačítkem Rozumím. */
+    fun helpDialog(a: Activity, title: String, vararg help: String) {
+        val box = column(a, 20, 12)
+        box.addView(text(a, title, 22f, bold = true))
+        for (p in help) box.addView(text(a, p, 18f))
+        val scroll = ScrollView(a).apply { addView(box) }
+        val d = android.app.AlertDialog.Builder(a).setView(scroll).create()
+        box.addView(button(a, "Rozumím", sp = 19f) { d.dismiss() })
+        d.show()
+    }
+
     /** Zeptat se „Opravdu…?“ s velkými tlačítkami Ano / Ne, ať omylem ťuknutí nic nesmaže. */
     fun confirm(a: Activity, question: String, yes: String = "Ano, odebrat", onYes: () -> Unit) {
         val box = column(a, 20, 14)
