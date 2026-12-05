@@ -17,11 +17,27 @@ object Verdicts {
     /** Zkouška s rodinou: SMS s otázkou ANO / NE. Rodina odpoví a senior uvidí, že to funguje. */
     fun sendTest(ctx: Context, done: ((Boolean) -> Unit)? = null) {
         val p = prefs(ctx)
-        p.edit().remove("v_$TEST_KEY").remove("by_$TEST_KEY").apply()
-        val senior = Prefs(ctx).seniorName
-        Family.notify(ctx, "Zkouška, nic se neděje.",
-            "Takhle vám napíšu, když $senior dostane něco podezřelého.", urgent = false, reviewKey = TEST_KEY, done = done)
+        p.edit().remove("v_$TEST_KEY").remove("by_$TEST_KEY").putLong("zkouska_cas", System.currentTimeMillis()).apply()
+        Family.sms(ctx, testText(ctx), maxParts = 2, quick = true, done = done)
     }
+
+    /**
+     * Zkušební SMS je zároveň vysvětlení pro rodinu (Staňa 5. 12.: ať ten, komu to přijde, ví, co se děje
+     * a že to má smysl, jen když to mají obě strany). Vejde se do 2 SMS, a nahrazuje uvítací SMS.
+     */
+    fun testText(ctx: Context): String {
+        val pm = Prefs(ctx)
+        val who = pm.seniorName.replaceFirstChar { it.lowercase() }
+        val q = registerQuestion(ctx, TEST_KEY)
+        return "Nebojím se: Dobrý den, $who si do telefonu ${Care.g(pm, "dala", "dal")} ochranu před podvody. Nejvíc pomůže, když jste v tom oba. " +
+            "Když ${Care.g(pm, "jí", "mu")} přijde něco podezřelého, napíšu vám a vy odpovíte ANO (v pořádku), nebo NE (podvod). " +
+            "Teď je to zkouška: odpovězte prosím ANO $q."
+    }
+
+    /** Kdy naposledy odešla zkouška (0 = nikdy) a jestli na ni někdo z rodiny odpověděl. */
+    fun testAskedAt(ctx: Context) = prefs(ctx).getLong("zkouska_cas", 0L)
+    fun testPassedAt(ctx: Context) = prefs(ctx).getLong("zkouska_ok", 0L)
+    fun testPassedBy(ctx: Context): String? = prefs(ctx).getString("zkouska_kdo", null)
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("verdikty", Context.MODE_PRIVATE)
 
@@ -74,6 +90,7 @@ object Verdicts {
     /** Odpověď na zkoušku: senior uvidí, kdo odpověděl, rodina dostane potvrzení. Nic se nikam nehlásí. */
     private fun testDone(ctx: Context, ok: Boolean, who: String, byNumber: String?) {
         val prefsMain = Prefs(ctx)
+        prefs(ctx).edit().putLong("zkouska_ok", System.currentTimeMillis()).putString("zkouska_kdo", who).apply()
         val answer = if (ok) "ANO" else "NE"
         val tap = Intent(ctx, DruhyNazorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         Notify.show(ctx, 7999, Notify.CH_MSG, "✅ Zkouška vyšla",
@@ -86,10 +103,16 @@ object Verdicts {
 
     /** Věta na konec SMS pro rodinu. Každá čekající zpráva má krátké číslo 1–9. */
     fun smsQuestion(ctx: Context, key: String): String {
+        val n = registerQuestion(ctx, key)
+        return "Odpovězte ANO $n = v pořádku, NE $n = podvod."
+    }
+
+    /** Zapíše čekající otázku a vrátí její krátké číslo 1–9. */
+    private fun registerQuestion(ctx: Context, key: String): Int {
         val p = prefs(ctx)
         val n = (p.getInt("next_n", 0) % 9) + 1
         p.edit().putInt("next_n", n).putString("p_$n", key).putLong("pt_$n", System.currentTimeMillis()).apply()
-        return "Odpovězte ANO $n = v pořádku, NE $n = podvod."
+        return n
     }
 
     private val replyRegex = Regex("^\\s*(ano|ne)\\s*([1-9])?\\s*[.!]*\\s*$", RegexOption.IGNORE_CASE)

@@ -246,7 +246,15 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const [komu, zajmeno] = DATIV[kdo.senior] ?? ["vašemu blízkému", "mu"];
     const uvod = `Co pošlete ${komu}, ukáže se ${zajmeno} na telefonu přes celou obrazovku a přečte se nahlas. ` +
       `Odpovědět vám může srdíčkem, nebo vám zavolá.`;
-    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
+    // Co se děje a co má příjemce odkazu udělat (Staňa 5. 12.: ať to pochopí i ten, komu odkaz jen přišel).
+    const kdoJe = Object.hasOwn(DATIV, kdo.senior) ? kdo.senior : "Váš blízký";
+    const muz = zajmeno === "mu";
+    const coSeDeje = `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
+      `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
+      `<li>Uložte si tuhle stránku na plochu. Návod je hned níž.</li>` +
+      `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
+      `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li></ol>`;
+    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -338,7 +346,8 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
-<p>Dobrý den. {{UVOD}}</p>
+<div class="card">{{CO_SE_DEJE}}</div>
+<p>{{UVOD}}</p>
 
 <details class="card" id="ulozit" open>
   <summary><b>📌 Nejdřív si tuhle stránku uložte na plochu</b></summary>

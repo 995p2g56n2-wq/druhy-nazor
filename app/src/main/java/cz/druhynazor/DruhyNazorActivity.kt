@@ -74,6 +74,9 @@ class DruhyNazorActivity : SeniorActivity() {
             root.addView(setup)
         }
 
+        // ---- Komu z rodiny psát + zkouška: nahoře, je to nejdůležitější ----
+        root.addView(FamilyUi.card(this) { render() })
+
         // ---- Ikony na plochu (jedním ťuknutím, kdyby je někdo omylem odebral) ----
         val icons = Ui.card(this)
         icons.addView(Ui.text(this, "Ikony na plochu", 22f, bold = true))
@@ -102,7 +105,6 @@ class DruhyNazorActivity : SeniorActivity() {
             root.addView(hide)
         }
 
-        root.addView(FamilyUi.card(this) { render() })
 
         // ---- Léky, Jsem v pořádku, Pomoc ----
         CareUi.cards(this, root) { render() }
