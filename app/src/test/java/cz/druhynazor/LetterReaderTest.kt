@@ -233,6 +233,16 @@ Datum splatnosti
         assertTrue(LetterReader.more(l).any { it.startsWith("Rada:") })
     }
 
+    @Test fun obycejnaInformaceNeposilaRodine() {
+        val l = show("Vážení zákazníci, od pondělí bude naše prodejna otevřena od 8 do 18 hodin. Těšíme se na vaši návštěvu.")
+        assertEquals(false, LetterReader.needsFamily(l))
+    }
+
+    @Test fun podvodPosilaRodine() {
+        val l = show("Gratulujeme! Vyhrál jste 500 000 Kč. Pro výplatu výhry zaplaťte poplatek 990 Kč a zadejte číslo karty na www.vyhra-cz.top")
+        assertEquals(true, LetterReader.needsFamily(l))
+    }
+
     @Test fun kratkaRada() {
         assertEquals("Jedna. Dvě.", LetterReader.shortAdvice("Jedna. Dvě. Tři."))
         assertEquals("Bez tečky.", LetterReader.shortAdvice("Bez tečky"))

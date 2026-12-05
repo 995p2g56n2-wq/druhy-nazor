@@ -356,7 +356,6 @@ class LetterActivity : SeniorActivity() {
         spacer(root, 50)
         root.addView(Ui.text(this, "📄", 72f, center = true))
         root.addView(Ui.text(this, "Dopis se mi nepodařilo přečíst.", 28f, bold = true, center = true))
-        val hasPhoto = pages.isNotEmpty()
         val tail = "Teď ťukněte dole na Vyfotit znovu."
         root.addView(Ui.text(this, "Dejte ho na stůl, kde je víc světla. $tail", 22f, center = true))
         say("Dopis se mi nepodařilo přečíst. Dejte ho na stůl, kde je víc světla. $tail")
@@ -364,9 +363,6 @@ class LetterActivity : SeniorActivity() {
         root.addView(Ui.text(this, "👇", 40f, center = true))
         root.addView(Ui.button(this, "Vyfotit znovu") { pages = emptyList(); scan() })
         root.addView(Ui.button(this, "Vybrat z Fotek nebo Souborů", Ui.CARD, Ui.INK, sp = 18f) { pick() })
-        if (hasPhoto && Prefs(this).familyContacts.isNotEmpty()) {
-            waButtons(root, pages.first(), "Posílám fotku dopisu, „Nebojím se“ ho nepřečetlo. Podívejte se na něj prosím.")
-        }
         root.addView(Ui.button(this, "Zpět", Ui.BG, Ui.MUTED, sp = 16f) { finish() })
     }
 
@@ -384,7 +380,8 @@ class LetterActivity : SeniorActivity() {
         val verdict = LetterReader.verdict(l)
         val todo = LetterReader.todo(l, today)
         val canRemind = LetterReader.canRemind(l, today) && !reminded
-        val family = prefs.familyContacts.isNotEmpty()
+        // Poslat rodině jen u dopisů, kde to má smysl (Staňovo pravidlo: v pořádku = jen Hotovo)
+        val family = prefs.familyContacts.isNotEmpty() && (LetterReader.needsFamily(l) || sentToFamily || sending || sendFailed)
         val (strong, soft) = levelColors(l.level)
         val waReady = family && saved?.photo != null && WhatsAppPhoto.app(this) != null
 
@@ -395,7 +392,7 @@ class LetterActivity : SeniorActivity() {
             waOpened -> "Teď ťukněte dole na Hotovo."
             sentToFamily && waReady -> "${prefs.familyFirstName} už má zprávu. Pokud chcete poslat i fotku dopisu, ťukněte dole na modré tlačítko WhatsApp. Jinak ťukněte na Hotovo."
             l.level == ScamCheck.Level.SCAM && sentToFamily -> "${prefs.familyFirstName} už o tom ví. Teď ťukněte dole na Hotovo."
-            (l.level != ScamCheck.Level.OK || l.big) && family && !sentToFamily -> "Teď ťukněte dole na Poslat rodině."
+            family && !sentToFamily -> "Teď ťukněte dole na Poslat rodině."
             canRemind -> "Teď ťukněte dole na Připomenout."
             reminded -> "Připomenu vám to. Teď ťukněte dole na Hotovo."
             sentToFamily -> "${prefs.familyFirstName} už to má. Teď ťukněte dole na Hotovo."
@@ -422,7 +419,7 @@ class LetterActivity : SeniorActivity() {
             Family.lastProblem?.let { root.addView(Ui.text(this, "Důvod: $it", 16f, center = true, color = Ui.MUTED)) }
             root.addView(Ui.button(this, "🔁  Zkusit znovu", Ui.WARN) { sendToFamily(auto = false) })
         } else if (family && !sentToFamily && !sending) {
-            val bg = if ((l.level != ScamCheck.Level.OK || l.big) && !canRemind) Ui.ACCENT else Ui.CARD
+            val bg = if (!canRemind) Ui.ACCENT else Ui.CARD
             root.addView(Ui.button(this, "👨‍👩‍👧  Poslat rodině", bg, if (bg == Ui.CARD) Ui.INK else android.graphics.Color.WHITE) {
                 sendToFamily(auto = false)
             })
