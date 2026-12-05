@@ -363,7 +363,8 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <p><b>iPhone (Chrome):</b></p>
   <ol>
     <li>Nahoře v řádku s adresou, <b>úplně vpravo</b>, ťukněte na tlačítko <b>Sdílet</b> (čtvereček se šipkou nahoru).</li>
-    <li>Sjeďte níž a ťukněte na <b>Přidat na plochu</b>. Když tam není, ťukněte nejdřív na <b>Další</b> nebo <b>Upravit akce</b>.</li>
+    <li>Dole se otevře nabídka. Vpravo dole ťukněte na ikonku <b>Zobrazit další</b>.</li>
+    <li>Najděte <b>Přidat na plochu</b> a ťukněte na to.</li>
     <li>Vpravo nahoře ťukněte na <b>Přidat</b>.</li>
   </ol>
   </div>
