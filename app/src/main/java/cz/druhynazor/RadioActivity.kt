@@ -9,7 +9,7 @@ import cz.druhynazor.Ui.dp
  * Rádio: velká tlačítka stanic, jedno ťuknutí a hraje. Z úvodní dlaždice se rovnou pustí naposledy
  * poslouchaná stanice (poprvé Dvojka). Velké tlačítko Vypnout, hlasitost Tišeji / Hlasitěji.
  */
-class RadioActivity : Activity() {
+class RadioActivity : SeniorActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

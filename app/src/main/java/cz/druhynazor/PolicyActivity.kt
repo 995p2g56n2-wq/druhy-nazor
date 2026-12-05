@@ -9,7 +9,7 @@ import android.widget.ScrollView
  * Otevírá se z obrazovky „Než začneme“ (před souhlasem) a z Pro rodinu.
  * Text je stejný jako návrh Zásad v dokumentu projektu. Místa [doplníme] čekají na údaje správce.
  */
-class PolicyActivity : Activity() {
+class PolicyActivity : SeniorActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
