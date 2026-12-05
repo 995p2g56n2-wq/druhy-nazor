@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.Toast
 import android.widget.ScrollView
 import cz.druhynazor.Ui.dp
 
@@ -97,7 +98,7 @@ class MainActivity : Activity() {
             Screen.CONSENT -> if (Modules.onboarded(this)) { @Suppress("DEPRECATION") super.onBackPressed() } else go(Screen.START)
             Screen.FAMILY -> go(Screen.START)
             Screen.CALL -> go(Screen.FAMILY)
-            Screen.DONE -> go(Screen.HOME)
+            Screen.DONE -> leaveDone()
             Screen.START, Screen.HOME -> {
                 @Suppress("DEPRECATION")
                 super.onBackPressed()
@@ -254,45 +255,104 @@ class MainActivity : Activity() {
     // ---------- 5. Kontrola na konec ----------
 
     /**
-     * Zelená = všechno zapnuté, rodina dostala první SMS s vysvětlením.
+     * Zelená = všechno zapnuté. Hned další krok je zkouška s rodinou (Staňa 5. 12.: má být vidět hned,
+     * ne schovaná dole v Pro rodinu). Zkušební SMS zároveň rodině vysvětlí, o co jde.
      * Oranžová = něco chybí, jedním ťuknutím se dokončí.
      */
     private fun done(root: LinearLayout) {
         val ok = DnSetupActivity.allDone(this)
         val prefs = Prefs(this)
         val family = prefs.familyContacts
-
-        // První SMS rodině: vysvětlení a zkouška. Jen jednou.
-        if (family.isNotEmpty() && !prefs.testSent && canSms()) {
-            prefs.testSent = true
-            Family.sms(this, FamilyUi.welcomeText(prefs) + " Teď nemusíte odpovídat.", maxParts = 2)
-        }
+        // Nastavení je u konce: nově přidaný člověk z rodiny pak hned dostane vysvětlení (FamilyUi.add)
+        if (family.isNotEmpty() && canSms()) prefs.testSent = true
 
         root.setBackgroundColor(if (ok) Ui.OK_SOFT else Ui.WARN_SOFT)
-        spacer(root, 40)
-        root.addView(Ui.text(this, if (ok) "✅" else "⚠️", 80f, center = true))
-        val lines = if (ok) {
-            listOfNotNull("Hotovo, jste chránění.",
-                if (prefs.testSent && family.isNotEmpty()) "${prefs.familyFirstName} už má zkušební zprávu." else null,
-                // Rodina si nic neinstaluje, dostane SMS s odkazem na stránku Jsme tu (Staňa: ať je hned jasné, že i rodina má svou část).
-                if (family.isNotEmpty() && FamilyMail.enabled(this)) "${prefs.familyFirstName} dostane ještě SMS s odkazem na stránku Jsme tu. Přes ni vám bude posílat fotky a vzkazy." else null,
-                "Teď zmáčkněte dole Hotovo.")
-        } else {
-            listOf("Skoro hotovo.", "Ochrana ještě není celá zapnutá.", "Teď stiskněte dole Dokončit.")
-        }
-        root.addView(Ui.text(this, lines[0], 36f, bold = true, center = true, color = if (ok) Ui.OK else Ui.WARN))
-        lines.drop(1).forEach { root.addView(Ui.text(this, it, 24f, center = true)) }
-        speakDone(lines.joinToString(" "))
-        spacer(root, 40)
-        if (ok) {
-            root.addView(Ui.button(this, "Hotovo", Ui.OK) { go(Screen.HOME) })
-        } else {
+        spacer(root, 24)
+        root.addView(Ui.text(this, if (ok) "✅" else "⚠️", 64f, center = true))
+        if (!ok) {
+            val lines = listOf("Skoro hotovo.", "Ochrana ještě není celá zapnutá.", "Teď stiskněte dole Dokončit.")
+            root.addView(Ui.text(this, lines[0], 36f, bold = true, center = true, color = Ui.WARN))
+            lines.drop(1).forEach { root.addView(Ui.text(this, it, 24f, center = true)) }
+            speakDone(lines.joinToString(" "))
+            spacer(root, 32)
             root.addView(Ui.button(this, "Dokončit", Ui.WARN) {
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(this, DnSetupActivity::class.java), REQ_DN_SETUP)
             })
-            root.addView(Ui.button(this, "Později", Ui.BG, Ui.MUTED, sp = 16f) { go(Screen.HOME) })
+            root.addView(Ui.button(this, "Později", Ui.BG, Ui.MUTED, sp = 16f) { leaveDone() })
+            return
         }
+        root.addView(Ui.text(this, "Hotovo, jste chránění.", 34f, bold = true, center = true, color = Ui.OK))
+        if (family.isEmpty() || !canSms()) {
+            speakDone("Hotovo, jste chránění. Teď zmáčkněte dole Hotovo.")
+            spacer(root, 32)
+            root.addView(Ui.button(this, "Hotovo", Ui.OK) { leaveDone() })
+            return
+        }
+
+        // ---- Zkouška s rodinou ----
+        val who = if (family.size == 1) prefs.familyFirstName else "Rodina"
+        val asked = Verdicts.testAskedAt(this)
+        val passed = Verdicts.testPassedAt(this).takeIf { it >= asked && asked > 0 } != null
+        val card = Ui.card(this)
+        card.addView(Ui.text(this, "Teď ještě zkouška s rodinou", 26f, bold = true))
+        val explain = mutableListOf(
+            "Ochrana vám nejvíc pomůže, když je v tom s vámi i rodina.",
+            "$who teď dostane SMS, co to je a jak odpovídat. Stačí, když odpoví ANO.")
+        if (FamilyMail.enabled(this)) explain += "Potom ještě přijde odkaz na stránku Jsme tu. Uloží si ji a bude vám posílat fotky a vzkazy. Nic neinstaluje."
+        card.addView(Ui.text(this, explain.joinToString("\n\n"), 20f))
+        val spoken: String
+        when {
+            passed -> {
+                val by = Verdicts.testPassedBy(this) ?: who
+                card.addView(Ui.text(this, "✅ Zkouška vyšla. $by odpověděl(a).", 24f, bold = true, color = Ui.OK))
+                spoken = "Zkouška vyšla. Teď zmáčkněte dole Hotovo."
+                root.addView(card)
+                spacer(root, 16)
+                root.addView(Ui.button(this, "Hotovo", Ui.OK) { leaveDone() })
+            }
+            asked > 0 -> {
+                card.addView(Ui.text(this, "⏳ SMS odešla. Čekám, až $who odpoví ANO…", 22f, bold = true, color = Ui.ACCENT))
+                card.addView(Ui.button(this, "Poslat znovu", Ui.CARD, Ui.ACCENT, sp = 17f) { sendTest() })
+                spoken = "SMS odešla. Čekám na odpověď."
+                root.addView(card)
+                spacer(root, 16)
+                root.addView(Ui.button(this, "Dokončit zkoušku později", Ui.BG, Ui.MUTED, sp = 16f) { leaveDone() })
+                // Odpověď přijde SMS: obrazovku každé 3 vteřiny obnovit, ať ✅ vyskočí samo
+                if (!donePoll) { donePoll = true; root.postDelayed({ donePoll = false; if (screen == Screen.DONE && !isFinishing) render() }, 3000) }
+            }
+            else -> {
+                card.addView(Ui.button(this, "Poslat zkoušku", Ui.OK) { sendTest() })
+                spoken = "Hotovo, jste chránění. Teď ještě zkouška s rodinou. Ťukněte na Poslat zkoušku."
+                root.addView(card)
+                spacer(root, 16)
+                root.addView(Ui.button(this, "Přeskočit", Ui.BG, Ui.MUTED, sp = 16f) { leaveDone() })
+            }
+        }
+        speakDone(spoken)
+    }
+
+    private var donePoll = false
+
+    private fun sendTest() {
+        Toast.makeText(this, "Posílám zkušební SMS…", Toast.LENGTH_SHORT).show()
+        Verdicts.sendTest(this) { ok ->
+            if (!ok) android.app.AlertDialog.Builder(this)
+                .setMessage("❌ SMS neodešla: ${Family.lastProblem ?: "neznámý důvod"}").setPositiveButton("OK", null).show()
+            render()
+        }
+        render()
+    }
+
+    /** Odchod z kontroly na konec. Když zkouška neodešla, rodina aspoň dostane vysvětlení (jednou). */
+    private fun leaveDone() {
+        val prefs = Prefs(this)
+        val p = getSharedPreferences("pruvodce", MODE_PRIVATE)
+        if (prefs.familyContacts.isNotEmpty() && canSms() && Verdicts.testAskedAt(this) == 0L && !p.getBoolean("uvitani", false)) {
+            p.edit().putBoolean("uvitani", true).apply()
+            Family.sms(this, FamilyUi.welcomeText(prefs), maxParts = 2)
+        }
+        go(Screen.HOME)
     }
 
     private var spokenDone: String? = null

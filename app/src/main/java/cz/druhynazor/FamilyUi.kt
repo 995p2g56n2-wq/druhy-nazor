@@ -20,8 +20,8 @@ object FamilyUi {
 
     /** První SMS novému člověku z rodiny: co od aplikace čekat. */
     fun welcomeText(prefs: Prefs) =
-        "Nebojím se: Dobrý den, od teď vám napíšu, když na telefon ${prefs.seniorGenitive} přijde podvod " +
-        "nebo něco podezřelého. U nejasné zprávy stačí odpovědět ANO, nebo NE. Nic nemusíte instalovat."
+        "Nebojím se: Dobrý den, ${prefs.seniorName.replaceFirstChar { it.lowercase() }} si do telefonu ${Care.g(prefs, "dala", "dal")} ochranu před podvody. " +
+        "Nejvíc pomůže, když jste v tom oba. Když ${Care.g(prefs, "jí", "mu")} přijde něco podezřelého, napíšu vám a vy odpovíte ANO (v pořádku), nebo NE (podvod). Nic nemusíte instalovat."
 
     private fun sentWord(n: Int) = when (n) { 1 -> "odešla"; 2, 3, 4 -> "odešly"; else -> "odešlo" }
 
@@ -58,7 +58,7 @@ object FamilyUi {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "Komu z rodiny psát",
             "Když přijde podezřelá zpráva, tito lidé dostanou SMS a odpoví ANO, nebo NE. Nic nemusí instalovat.",
-            "Zkouška: ťukněte na Vyzkoušet s rodinou a ať někdo z rodiny odpoví na SMS slovem ANO. Do minuty tady vyskočí ✅ Zkouška vyšla.",
+            "Zkouška: ťukněte na Vyzkoušet s rodinou a ať někdo z rodiny odpoví na SMS slovem ANO. Do minuty tady bude ✅ Zkouška vyšla.",
             "Každá SMS rodině stojí kredit na telefonu. Kolik jich tento měsíc odešlo, je vidět hned pod nadpisem."))
         // Každá SMS rodině stojí kredit na SIM seniora. Ať je vidět, kolik jich odešlo.
         val sent = Family.sentThisMonth(a)
@@ -67,6 +67,7 @@ object FamilyUi {
 
         val list = prefs.familyContacts
         if (list.isEmpty()) card.addView(Ui.text(a, "Zatím nikdo.", 18f, color = Ui.WARN, bold = true))
+        else testBlock(a, card, onChanged)
         for (c in list) {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(Ui.text(a, "👤  ${c.name}\n${c.phone}", 18f),
@@ -98,17 +99,32 @@ object FamilyUi {
         card.addView(Ui.text(a, "Nebo napsat ručně:", 16f, color = Ui.MUTED))
         manual(a, card, onChanged)
 
-        if (list.isNotEmpty()) {
-            card.addView(Ui.button(a, "Vyzkoušet s rodinou", Ui.CARD, Ui.ACCENT, sp = 17f) {
-                Toast.makeText(a, "Posílám zkušební SMS…", Toast.LENGTH_SHORT).show()
-                Verdicts.sendTest(a) { ok ->
-                    val msg = if (ok) "✅ SMS odešla. Teď ať někdo z rodiny odpoví ANO."
-                              else "❌ SMS neodešla: ${Family.lastProblem ?: "neznámý důvod"}"
-                    android.app.AlertDialog.Builder(a).setMessage(msg).setPositiveButton("OK", null).show()
-                }
-            })
-        }
         return card
+    }
+
+    /**
+     * Zkouška s rodinou nahoře v kartě (Staňa 5. 12.: je to důležité, nesmí být schované dole).
+     * Ukazuje, jestli už zkouška vyšla.
+     */
+    private fun testBlock(a: Activity, card: LinearLayout, onChanged: () -> Unit) {
+        val asked = Verdicts.testAskedAt(a)
+        val passed = Verdicts.testPassedAt(a)
+        val status = when {
+            passed > 0 && passed >= asked -> "✅ Zkouška vyšla ${java.text.SimpleDateFormat("d. M.", java.util.Locale("cs")).format(java.util.Date(passed))}" +
+                (Verdicts.testPassedBy(a)?.let { ", odpověděl(a) $it." } ?: ".")
+            asked > 0 -> "⏳ Zkouška odešla, rodina ještě neodpověděla ANO."
+            else -> "⚠️ Ještě nevyzkoušeno. Ochrana nejvíc pomůže, když je v tom s vámi i rodina."
+        }
+        card.addView(Ui.text(a, status, 18f, bold = true, color = if (passed > 0 && passed >= asked) Ui.OK else Ui.WARN))
+        card.addView(Ui.button(a, "Vyzkoušet s rodinou", if (passed > 0) Ui.CARD else Ui.ACCENT, if (passed > 0) Ui.ACCENT else android.graphics.Color.WHITE, sp = 19f) {
+            Toast.makeText(a, "Posílám zkušební SMS…", Toast.LENGTH_SHORT).show()
+            Verdicts.sendTest(a) { ok ->
+                val msg = if (ok) "✅ SMS odešla. Teď ať někdo z rodiny odpoví ANO."
+                          else "❌ SMS neodešla: ${Family.lastProblem ?: "neznámý důvod"}"
+                android.app.AlertDialog.Builder(a).setMessage(msg).setPositiveButton("OK", null).show()
+                onChanged()
+            }
+        })
     }
 
     private fun add(a: Activity, name: String, phone: String) {
