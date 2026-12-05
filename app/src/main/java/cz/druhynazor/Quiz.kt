@@ -50,13 +50,13 @@ object Quiz {
         q("Doplňte přísloví: Mýlit se je…", "lidské", "hloupé", "zakázané"),
 
         // Hádanky
-        q("Hádanka: Má zuby, a nekouše. Co je to?", "hřeben", "lžíce", "kniha"),
-        q("Hádanka: Čím víc z ní berete, tím je větší. Co je to?", "jáma", "hrnec", "kapsa"),
-        q("Hádanka: Má ručičky, a nemá ruce. Co je to?", "hodiny", "rukavice", "strom"),
-        q("Hádanka: Má krk, a nemá hlavu. Co je to?", "láhev", "šála", "židle"),
-        q("Hádanka: Běží, a nemá nohy. Co je to?", "řeka", "kámen", "dům"),
-        q("Hádanka: Patří vám, ale ostatní to používají víc než vy. Co je to?", "vaše jméno", "vaše boty", "vaše lžíce"),
-        q("Hádanka: Má očka, a nevidí. Co je to?", "brambora", "mrkev", "jablko"),
+        q("Má zuby, a nekouše. Co je to?", "hřeben", "lžíce", "kniha"),
+        q("Čím víc z ní berete, tím je větší. Co je to?", "jáma", "hrnec", "kapsa"),
+        q("Má ručičky, a nemá ruce. Co je to?", "hodiny", "rukavice", "strom"),
+        q("Má krk, a nemá hlavu. Co je to?", "láhev", "šála", "židle"),
+        q("Běží, a nemá nohy. Co je to?", "řeka", "kámen", "dům"),
+        q("Patří vám, ale ostatní to používají víc než vy. Co je to?", "vaše jméno", "vaše boty", "vaše lžíce"),
+        q("Má očka, a nevidí. Co je to?", "brambora", "mrkev", "jablko"),
 
         // Co nepatří mezi ostatní
         q("Co nepatří mezi ovoce?", "mrkev", "jablko", "hruška"),
