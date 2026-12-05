@@ -420,7 +420,7 @@ class MainActivity : Activity() {
                 startActivity(Intent(this, FamilyMailActivity::class.java))
             }
         }
-        if (Quiz.enabled(this)) tiles += Tile("🧩\nHádanka" + if (!Quiz.doneToday(this)) "\n● dnešní" else "") {
+        if (Quiz.enabled(this)) tiles += Tile("🎲\nZábava" + if (!Quiz.doneToday(this)) "\n● nová hádanka" else "") {
             startActivity(Intent(this, QuizActivity::class.java))
         }
         if (Weather.enabled(this)) tiles += Tile("☀️\nPočasí") {

@@ -71,22 +71,22 @@ object FunUi {
         return card
     }
 
-    // ---------- Hádanka dne ----------
+    // ---------- Zábava (Hádanka dne, Pexeso) ----------
 
     private fun quiz(a: Activity, onChanged: () -> Unit): View {
         val card = Ui.card(a)
-        card.addView(Ui.title(a, "🧩  Hádanka dne",
-            "Každý den 3 otázky pro radost: přísloví, hádanky, Česko, počítání. Nikdy neřekne „špatně“, jen „Skoro, správně je…“. " +
-                "Na konci si může zahrát pexeso. Funguje i bez internetu."))
-        card.addView(toggle(a, Quiz.ID, "Ukázat Hádanku na úvodní obrazovce", onChanged))
+        card.addView(Ui.title(a, "🎲  Zábava",
+            "Dlaždice Zábava na úvodní obrazovce. Po ťuknutí si vybere hru: Hádanka dne (každý den 3 otázky pro radost: přísloví, hádanky, Česko, počítání; " +
+                "nikdy neřekne „špatně“, jen „Skoro, správně je…“) nebo Pexeso (12, 16 nebo 20 kartiček). Funguje i bez internetu."))
+        card.addView(toggle(a, Quiz.ID, "Ukázat Zábavu na úvodní obrazovce", onChanged))
         if (!Quiz.enabled(a)) return card
         val last = Quiz.lastPlayed(a)
         card.addView(Ui.text(a, when {
-            Quiz.doneToday(a) -> "✅ Dnes hotovo, správně ${Quiz.rightToday(a)} ze ${Quiz.PER_DAY}."
-            last > 0 -> "Naposledy hráno: " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(last))
+            Quiz.doneToday(a) -> "✅ Hádanka dnes hotová, správně ${Quiz.rightToday(a)} ze ${Quiz.PER_DAY}."
+            last > 0 -> "Hádanka naposledy: " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(last))
             else -> "Zatím se nehrálo."
         }, 17f, bold = true))
-        card.addView(Ui.button(a, "Vyzkoušet Hádanku", Ui.CARD, Ui.ACCENT, sp = 16f) {
+        card.addView(Ui.button(a, "Vyzkoušet Zábavu", Ui.CARD, Ui.ACCENT, sp = 16f) {
             a.startActivity(Intent(a, QuizActivity::class.java))
         })
         return card

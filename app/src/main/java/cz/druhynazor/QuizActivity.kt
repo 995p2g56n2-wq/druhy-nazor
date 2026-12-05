@@ -1,49 +1,74 @@
 package cz.druhynazor
 
-import android.app.Activity
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 import cz.druhynazor.Ui.dp
 
 /**
- * Hádanka dne: 3 otázky denně, velká tlačítka, vše nahlas. Na konci Pexeso.
- * Nikdy „špatně“, jen „Skoro! Správně je…“.
+ * Zábava: rozcestník her pro radost (přání Staňi 5. 12. 2026: jedna dlaždice Zábava, po ťuknutí výběr).
+ * Teď v ní je Hádanka dne (3 otázky denně, nikdy „špatně“, jen „Skoro! Správně je…“) a Pexeso.
+ * Další jednoduché hry (křížovka, osmisměrka…) přibydou jako další velké tlačítko v nabídce.
  */
 class QuizActivity : SeniorActivity() {
 
+    private enum class Mode { MENU, QUIZ, SIZE, PEXESO }
+
     private lateinit var speaker: Speaker
+    private var mode = Mode.MENU
     private var question: QuizQuestion? = null
     private var shuffled: List<String> = emptyList()
     private var picked: String? = null
-    private var pexeso = false
 
     // Pexeso
-    private val symbols = listOf("🍎", "🌻", "🐱", "🚂", "☕", "🎈")
     private var cards: List<String> = emptyList()
     private val open = mutableSetOf<Int>()
     private val found = mutableSetOf<Int>()
     private var tries = 0
     private var busy = false
+    private var cardViews: List<PexesoCard> = emptyList()
+    private var pxTitle: TextView? = null
+    private var pxStatus: TextView? = null
+    private var pxAgain: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speaker = Speaker(this)
-        if (Quiz.doneToday(this)) render() else newQuestion()
+        render()
+        speaker.say("Zábava. Co si zahrajete?")
     }
 
     override fun onPause() { super.onPause(); speaker.stop() }
     override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
 
-    override val innerStep: Boolean get() = pexeso
+    // Nabídka Zábavy je první úroveň (jen Zpět), hry pod ní jsou o krok hlouběji
+    override val innerStep: Boolean get() = mode != Mode.MENU
 
     @Deprecated("Activity API")
     override fun onBackPressed() {
-        if (pexeso) { pexeso = false; render() } else { @Suppress("DEPRECATION") super.onBackPressed() }
+        if (mode != Mode.MENU) toMenu() else { @Suppress("DEPRECATION") super.onBackPressed() }
+    }
+
+    private fun toMenu() {
+        speaker.stop()
+        mode = Mode.MENU
+        question = null
+        render()
+    }
+
+    private fun startQuiz() {
+        mode = Mode.QUIZ
+        if (Quiz.doneToday(this)) { question = null; render(); sayDone() } else newQuestion()
     }
 
     private fun newQuestion() {
+        mode = Mode.QUIZ
         val q = Quiz.next(this)
         question = q
         shuffled = q.answers.shuffled()
@@ -53,20 +78,37 @@ class QuizActivity : SeniorActivity() {
         speaker.say((if (n == 1) "Hádanka dne. " else "") + q.text + " " + shuffled.joinToString(", nebo ") + "?")
     }
 
+    private var shownMode: String? = null
+
     private fun render() {
-        val root = Ui.column(this, 20, 16).apply { setBackgroundColor(Ui.BG) }
-        when {
-            pexeso -> pexesoScreen(root)
-            question != null -> questionScreen(root, question!!)
-            else -> doneScreen(root)
+        if (mode == Mode.PEXESO) {
+            // Pexeso se kreslí jednou a pak se mění jen jednotlivé kartičky (nic neposkočí)
+            pexesoScreen()
+            shownMode = "pexeso"
+            return
         }
-        // Ťuknutí na kartičku pexesa obrazovku jen obnoví: zůstat na místě, neskočit nahoru
-        val mode = if (pexeso) "pexeso" else if (question != null) "otazka" else "hotovo"
-        Ui.show(this, root, keep = mode == shownMode)
-        shownMode = mode
+        val root = Ui.column(this, 20, 16).apply { setBackgroundColor(Ui.BG) }
+        when (mode) {
+            Mode.MENU -> menuScreen(root)
+            Mode.SIZE -> sizeScreen(root)
+            else -> if (question != null) questionScreen(root, question!!) else doneScreen(root)
+        }
+        val key = if (mode == Mode.QUIZ) (if (question != null) "otazka" else "hotovo") else mode.name
+        Ui.show(this, root, keep = key == shownMode)
+        shownMode = key
     }
 
-    private var shownMode: String? = null
+    // ---------- Nabídka Zábavy ----------
+
+    private fun menuScreen(root: LinearLayout) {
+        root.addView(Ui.text(this, "🎲 Zábava", 30f, bold = true, center = true))
+        root.addView(Ui.text(this, "Co si zahrajete?", 22f, center = true, color = Ui.MUTED))
+        val quizLabel = "🧩  Hádanka dne\n" + if (Quiz.doneToday(this)) "✅ dnes hotovo" else "● ${Quiz.PER_DAY} nové otázky"
+        root.addView(Ui.button(this, quizLabel, Ui.CARD, Ui.ACCENT, sp = 26f) { startQuiz() }.apply { minHeight = dp(120) })
+        root.addView(Ui.button(this, "🃏  Pexeso\nnajít dvě stejné", Ui.CARD, Ui.ACCENT, sp = 26f) { askPexeso() }.apply { minHeight = dp(120) })
+    }
+
+    // ---------- Hádanka dne ----------
 
     private fun questionScreen(root: LinearLayout, q: QuizQuestion) {
         val answered = Quiz.answeredToday(this)
@@ -101,7 +143,6 @@ class QuizActivity : SeniorActivity() {
                 root.addView(Ui.button(this, "Hotovo ▶", Ui.OK, sp = 26f) { question = null; render(); sayDone() }.apply { minHeight = dp(100) })
             }
         }
-        root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })
     }
 
     private fun sayDone() {
@@ -112,58 +153,145 @@ class QuizActivity : SeniorActivity() {
         root.addView(Ui.text(this, "🧩", 80f, center = true))
         root.addView(Ui.text(this, "Hotovo na dnešek", 32f, bold = true, center = true))
         root.addView(Ui.text(this, "Správně ${Quiz.rightToday(this)} ze ${Quiz.PER_DAY}. Zítra budou nové otázky.", 24f, center = true))
-        root.addView(Ui.button(this, "🃏  Zahrát si pexeso", sp = 26f) { startPexeso() }.apply { minHeight = dp(100) })
+        root.addView(Ui.button(this, "🃏  Zahrát si pexeso", sp = 26f) { askPexeso() }.apply { minHeight = dp(100) })
         root.addView(Ui.button(this, "Ještě jedna otázka navíc", Ui.CARD, Ui.ACCENT, sp = 21f) { newQuestion() })
-        root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })
     }
 
-    // ---------- Pexeso: 6 dvojic ----------
+    // ---------- Pexeso: 12, 16 nebo 20 kartiček ----------
 
-    private fun startPexeso() {
-        cards = (symbols + symbols).shuffled()
+    /** Úplně první hra je vždy malá (12). Potom se nejdřív zeptá, jak velké pexeso. */
+    private fun askPexeso() {
+        if (!Pexeso.playedOnce(this)) { startPexeso(12); return }
+        mode = Mode.SIZE
+        render()
+        speaker.say("Jak velké pexeso? Dvanáct, šestnáct, nebo dvacet kartiček?")
+    }
+
+    private fun sizeScreen(root: LinearLayout) {
+        root.addView(Ui.text(this, "🃏 Jak velké pexeso?", 28f, bold = true, center = true))
+        val last = Pexeso.lastSize(this)
+        for ((n, word) in listOf(12 to "snadné", 16 to "střední", 20 to "těžší")) {
+            val on = n == last
+            root.addView(Ui.button(this, "$n kartiček\n$word", if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 26f) {
+                startPexeso(n)
+            }.apply { minHeight = dp(110) })
+        }
+    }
+
+    private fun startPexeso(size: Int) {
+        Pexeso.setLastSize(this, size)
+        val pairs = Pexeso.SYMBOLS.shuffled().take(size / 2)
+        cards = (pairs + pairs).shuffled()
         open.clear(); found.clear(); tries = 0; busy = false
-        pexeso = true
+        mode = Mode.PEXESO
+        shownMode = null
         render()
         speaker.say("Pexeso. Ťukněte na dvě kartičky. Když jsou stejné, zůstanou otočené.")
     }
 
-    private fun pexesoScreen(root: LinearLayout) {
-        root.addView(Ui.text(this, "🃏 Pexeso", 28f, bold = true, center = true))
-        if (found.size == cards.size) {
-            root.addView(Ui.text(this, "🎉 Výborně! Všechno nalezeno.", 26f, bold = true, center = true, color = Ui.OK))
-            root.addView(Ui.text(this, "Pokusů: $tries", 22f, center = true))
-            root.addView(Ui.button(this, "Hrát znovu", sp = 24f) { startPexeso() })
-        } else {
-            root.addView(Ui.text(this, "Najděte dvě stejné kartičky.", 20f, center = true, color = Ui.MUTED))
+    /**
+     * Celé pexeso se vždy vejde na obrazovku bez posouvání: mřížka zabere všechno místo pod nadpisem
+     * a obrázek na kartičce se zvětší podle velikosti kartičky (ne podle velikosti písma v telefonu).
+     */
+    private fun pexesoScreen() {
+        if (shownMode == "pexeso" && cardViews.size == cards.size) { updatePexeso(); return }
+        val cols = if (cards.size <= 12) 3 else 4
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Ui.BG)
+            setPadding(dp(12), dp(4), dp(12), dp(12))
         }
-        cards.indices.chunked(3).forEach { rowIdx ->
+        val title = Ui.text(this, "🃏 Pexeso", 24f, bold = true, center = true)
+        val status = Ui.text(this, "", 20f, center = true, color = Ui.MUTED)
+        root.addView(title); root.addView(status)
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+        val views = mutableListOf<PexesoCard>()
+        cards.indices.chunked(cols).forEach { rowIdx ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowIdx.forEachIndexed { k, i ->
-                val shown = i in open || i in found
-                val b: Button = Ui.button(this, if (shown) cards[i] else "❓", if (i in found) Ui.OK_SOFT else Ui.CARD, Ui.INK, sp = 38f) { flip(i) }
-                b.minHeight = dp(110)
-                row.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (k < 2) marginEnd = dp(10) })
+            rowIdx.forEach { i ->
+                val c = PexesoCard(this).apply { setOnClickListener { flip(i) } }
+                views += c
+                row.addView(c, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
-            root.addView(row)
+            grid.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        root.addView(Ui.button(this, "Zpět", Ui.BG, Ui.MUTED, sp = 18f) { pexeso = false; render() })
+        root.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val again = Ui.button(this, "Hrát znovu", sp = 24f) { askPexeso() }
+        root.addView(again)
+        cardViews = views; pxTitle = title; pxStatus = status; pxAgain = again
+        setContentView(root)
+        updatePexeso()
+    }
+
+    private fun updatePexeso() {
+        val done = found.size == cards.size
+        // Po dohrání uvolní nadpis místo pro „Hrát znovu“, ať kartičky nezmenší
+        pxTitle?.visibility = if (done) View.GONE else View.VISIBLE
+        pxStatus?.apply {
+            text = if (done) "🎉 Výborně! Všechno nalezeno.\nPokusů: $tries" else "Najděte dvě stejné kartičky."
+            setTextColor(if (done) Ui.OK else Ui.MUTED)
+            setTypeface(null, if (done) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        pxAgain?.visibility = if (done) View.VISIBLE else View.GONE
+        cardViews.forEachIndexed { i, v -> v.show(if (i in open || i in found) cards[i] else "❓", i in found) }
     }
 
     private fun flip(i: Int) {
-        if (busy || i in found || i in open) return
+        if (busy || i in found || i in open || mode != Mode.PEXESO) return
         open += i
         if (open.size == 2) {
             tries++
             val (a, b) = open.toList()
             if (cards[a] == cards[b]) {
                 found += open; open.clear()
-                render()
-                if (found.size == cards.size) speaker.say("Výborně! Všechno nalezeno. Pokusů: $tries.") else speaker.say("Dvojice!")
+                updatePexeso()
+                if (found.size == cards.size) {
+                    Pexeso.markPlayed(this)
+                    speaker.say("Výborně! Všechno nalezeno. Pokusů: $tries.")
+                } else speaker.say("Dvojice!")
             } else {
                 busy = true
-                render()
-                window.decorView.postDelayed({ open.clear(); busy = false; if (!isFinishing) render() }, 1300)
+                updatePexeso()
+                window.decorView.postDelayed({ open.clear(); busy = false; if (!isFinishing && mode == Mode.PEXESO) updatePexeso() }, 1300)
             }
-        } else render()
+        } else updatePexeso()
     }
+
+    /** Kartička pexesa: obrázek se zvětší podle místa, které kartička dostala. */
+    private class PexesoCard(ctx: Context) : Button(ctx) {
+        private var shownFound: Boolean? = null
+        init {
+            isAllCaps = false
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            includeFontPadding = false
+            stateListAnimator = null
+            setTextColor(Ui.INK)
+        }
+        fun show(face: String, isFound: Boolean) {
+            if (text.toString() != face) text = face
+            contentDescription = if (face == "❓") "Zakrytá kartička" else face
+            if (shownFound != isFound) {
+                shownFound = isFound
+                background = Ui.rounded(if (isFound) Ui.OK_SOFT else Ui.CARD, 14, context, Ui.ACCENT)
+            }
+        }
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(w, h) * 0.55f)
+        }
+    }
+}
+
+/** Co si pexeso pamatuje: jestli už senior jednou dohrál a jakou velikost vybral naposledy. */
+object Pexeso {
+    /** 10 dobře rozlišitelných obrázků (nejvíc 20 kartiček = 10 dvojic). */
+    val SYMBOLS = listOf("🍎", "🌻", "🐱", "🚂", "☕", "🎈", "🐟", "🏠", "🌙", "🍇")
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("hadanka", Context.MODE_PRIVATE)
+    fun playedOnce(ctx: Context) = prefs(ctx).getBoolean("pexeso_dohrano", false)
+    fun markPlayed(ctx: Context) = prefs(ctx).edit().putBoolean("pexeso_dohrano", true).apply()
+    fun lastSize(ctx: Context) = prefs(ctx).getInt("pexeso_velikost", 12)
+    fun setLastSize(ctx: Context, n: Int) = prefs(ctx).edit().putInt("pexeso_velikost", n).apply()
 }
