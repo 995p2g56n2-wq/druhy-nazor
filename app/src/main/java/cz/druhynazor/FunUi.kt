@@ -65,15 +65,8 @@ object FunUi {
             })
         }
         card.addView(Ui.button(a, "Podívat se teď na novinky", Ui.CARD, Ui.ACCENT, sp = 16f) {
-            FamilyMail.checkNow(a) { n ->
-                Toast.makeText(a, when {
-                    n < 0 -> "Spojení se nepodařilo. Je telefon připojený k internetu?"
-                    n == 0 -> "Nic nového."
-                    else -> "Nové věci: $n"
-                }, Toast.LENGTH_LONG).show()
-                if (n > 0) FamilyMail.announce(a)
-                onChanged()
-            }
+            // Vždy otevřít obrazovku Od rodiny; sama se podívá na server a když nic není, napíše „Nic nového“
+            a.startActivity(Intent(a, FamilyMailActivity::class.java))
         })
         return card
     }
