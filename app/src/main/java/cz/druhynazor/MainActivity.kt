@@ -370,7 +370,7 @@ class MainActivity : Activity() {
 
     /** Co je vidět na úvodní obrazovce: když se nic nezměnilo, není co překreslovat. */
     private var shownKey = ""
-    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${Quiz.doneToday(this)}|${Radio.playing}"
+    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${WhatsAppNews.current(this)?.time}|${Quiz.doneToday(this)}|${Radio.playing}"
 
     private fun home(root: LinearLayout) {
         shownKey = homeKey()
@@ -398,8 +398,30 @@ class MainActivity : Activity() {
         }
         root.addView(status)
 
+        // Rodina poslala fotku nebo video přes WhatsApp: velký mávající pruh, ťuknutí otevře ten chat
+        WhatsAppNews.current(this)?.let { news ->
+            val bar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(16), dp(14), dp(16))
+                background = Ui.rounded(Ui.ACCENT_SOFT, 22, this@MainActivity, Ui.ACCENT)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { WhatsAppNews.open(this@MainActivity); render() }
+            }
+            val hand = Ui.text(this, "👋", 44f, center = true)
+            bar.addView(hand, LinearLayout.LayoutParams(dp(70), LinearLayout.LayoutParams.WRAP_CONTENT))
+            val texts = Ui.column(this, 0, 0)
+            texts.addView(Ui.text(this, if (news.video) "Na WhatsAppu máte video" else "Na WhatsAppu máte fotku", 24f, bold = true, color = Ui.ACCENT))
+            texts.addView(Ui.text(this, "Od: ${news.who}", 21f, bold = true))
+            texts.addView(Ui.text(this, "Ťukněte sem a podívejte se.", 19f))
+            bar.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            root.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+            wave(bar, hand)
+        }
+
         // Dlaždice jen pro to, na co senior opravdu klepne. Všechny stejně velké, Pomoc je červená.
-        data class Tile(val label: String, val red: Boolean = false, val open: () -> Unit)
+        data class Tile(val label: String, val red: Boolean = false, val wave: Boolean = false, val open: () -> Unit)
         val tiles = mutableListOf<Tile>()
         tiles += Tile("✉️\nZprávy") {
             startActivity(Intent(this, DruhyNazorActivity::class.java).putExtra(DruhyNazorActivity.EXTRA_ONLY_MESSAGES, true))
@@ -416,7 +438,9 @@ class MainActivity : Activity() {
         }
         if (FamilyMail.enabled(this) && family.isNotEmpty()) {
             val n = FamilyMail.unseen(this)
-            tiles += Tile("📷\nOd rodiny" + if (n > 0) "\n● $n nové" else "") {
+            val w = FamilyMail.waving(this)
+            tiles += Tile("📷\nOd rodiny" + when { w -> "\nNěco vám přišlo!"; n > 0 -> "\n● $n nové"; else -> "" }, wave = w) {
+                FamilyMail.markOpened(this)
                 startActivity(Intent(this, FamilyMailActivity::class.java))
             }
         }
@@ -443,14 +467,14 @@ class MainActivity : Activity() {
             // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             pair.forEachIndexed { i, t ->
-                val bg = if (t.red) Ui.BAD else Ui.CARD
+                val bg = when { t.red -> Ui.BAD; t.wave -> Ui.ACCENT_SOFT; else -> Ui.CARD }
                 val fg = if (t.red) android.graphics.Color.WHITE else Ui.INK
                 val parts = t.label.split("\n")
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
                     setPadding(dp(6), dp(18), dp(6), dp(10))
-                    background = Ui.rounded(bg, 22, this@MainActivity, if (t.red) null else Ui.LINE)
+                    background = Ui.rounded(bg, 22, this@MainActivity, when { t.red -> null; t.wave -> Ui.ACCENT; else -> Ui.LINE })
                     isClickable = true
                     isFocusable = true
                     foreground = android.graphics.drawable.RippleDrawable(
@@ -459,13 +483,18 @@ class MainActivity : Activity() {
                     setOnClickListener { t.open() }
                     contentDescription = parts.drop(1).joinToString(", ")
                 }
-                tile.addView(Ui.text(this, parts.getOrElse(0) { "" }, 34f, center = true, color = fg))
+                if (t.wave) {
+                    // Přišlo něco od rodiny: mávající ručička místo ikony a dlaždice jemně „dýchá“, dokud to neotevře
+                    val hand = Ui.text(this, "👋", 40f, center = true)
+                    tile.addView(hand)
+                    wave(tile, hand)
+                } else tile.addView(Ui.text(this, parts.getOrElse(0) { "" }, 34f, center = true, color = fg))
                 tile.addView(Ui.text(this, parts.getOrElse(1) { "" }, 22f, bold = true, center = true, color = fg).apply {
                     maxLines = 2
                 })
                 val badge = parts.drop(2).joinToString(" ")
-                if (badge.isNotEmpty()) tile.addView(Ui.text(this, badge, 17f, bold = true, center = true,
-                    color = if (t.red) fg else Ui.BAD))
+                if (badge.isNotEmpty()) tile.addView(Ui.text(this, badge, if (t.wave) 19f else 17f, bold = true, center = true,
+                    color = when { t.red -> fg; t.wave -> Ui.ACCENT; else -> Ui.BAD }))
                 // Stejná výška v řádku (MATCH_PARENT), aspoň 175 dp; při velkém písmu telefonu se zvětší, neusekne
                 tile.minimumHeight = dp(175)
                 row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -481,6 +510,28 @@ class MainActivity : Activity() {
         root.addView(Ui.button(this, "Pro rodinu", Ui.BG, Ui.MUTED, sp = 16f) {
             startActivity(Intent(this, DruhyNazorActivity::class.java))
         })
+    }
+
+    /** Mávání ručičkou a jemné zvětšování dlaždice. Zastaví se samo, když dlaždice zmizí z obrazovky. */
+    private fun wave(tile: View, hand: View) {
+        hand.post { hand.pivotX = hand.width * 0.7f; hand.pivotY = hand.height * 0.9f }
+        val anims = listOf(
+            android.animation.ObjectAnimator.ofFloat(hand, View.ROTATION, -25f, 25f).apply {
+                duration = 450; repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+            },
+            android.animation.ObjectAnimator.ofPropertyValuesHolder(tile,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.04f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.04f)).apply {
+                duration = 900; repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+            },
+        )
+        tile.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { anims.forEach { if (!it.isStarted) it.start() } }
+            override fun onViewDetachedFromWindow(v: View) { anims.forEach { it.cancel() } }
+        })
+        if (tile.isAttachedToWindow) anims.forEach { it.start() }
     }
 
     /**
