@@ -340,9 +340,9 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <h1>{{NADPIS}}</h1>
 <p>Dobrý den. {{UVOD}}</p>
 
-<details class="card" id="ulozit">
-  <summary><b>📌 Jak si tuhle stránku uložit</b> (ťukněte)</summary>
-  <p class="muted">Ať ji příště nemusíte hledat v SMS. Stačí jednou.</p>
+<details class="card" id="ulozit" open>
+  <summary><b>📌 Nejdřív si tuhle stránku uložte na plochu</b></summary>
+  <p class="muted">Ať ji příště nemusíte hledat v SMS. Stačí jednou, zabere to chvilku.</p>
   <div class="navod" data-pro="android">
   <p><b>Android (Chrome):</b></p>
   <ol>
@@ -441,7 +441,9 @@ async function poslat(fd, el, tlacitko, zprava) {
   tlacitko.disabled = false; return false;
 }
 
-// Návod k uložení: ukázat jen ten pro telefon a prohlížeč, ve kterém je stránka otevřená
+// Návod k uložení: na začátku otevřený. Když je stránka už spuštěná z plochy, jen zavřený nadpis.
+if (window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) $("ulozit").open = false;
+// Ukázat jen návod pro telefon a prohlížeč, ve kterém je stránka otevřená
 (function () {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
