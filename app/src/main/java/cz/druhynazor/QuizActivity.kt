@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import cz.druhynazor.Ui.dp
 
 /**
@@ -37,6 +36,8 @@ class QuizActivity : SeniorActivity() {
     override fun onPause() { super.onPause(); speaker.stop() }
     override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
 
+    override val innerStep: Boolean get() = pexeso
+
     @Deprecated("Activity API")
     override fun onBackPressed() {
         if (pexeso) { pexeso = false; render() } else { @Suppress("DEPRECATION") super.onBackPressed() }
@@ -59,8 +60,13 @@ class QuizActivity : SeniorActivity() {
             question != null -> questionScreen(root, question!!)
             else -> doneScreen(root)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); isFillViewport = true; addView(root) })
+        // Ťuknutí na kartičku pexesa obrazovku jen obnoví: zůstat na místě, neskočit nahoru
+        val mode = if (pexeso) "pexeso" else if (question != null) "otazka" else "hotovo"
+        Ui.show(this, root, keep = mode == shownMode)
+        shownMode = mode
     }
+
+    private var shownMode: String? = null
 
     private fun questionScreen(root: LinearLayout, q: QuizQuestion) {
         val answered = Quiz.answeredToday(this)

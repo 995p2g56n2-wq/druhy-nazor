@@ -81,6 +81,8 @@ class FamilyMailActivity : SeniorActivity() {
         super.onDestroy()
     }
 
+    override val innerStep: Boolean get() = !album
+
     @Deprecated("Activity API")
     override fun onBackPressed() {
         if (!album) { stopPlayer(); album = true; render(speak = false) }
