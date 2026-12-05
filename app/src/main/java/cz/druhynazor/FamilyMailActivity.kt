@@ -27,6 +27,9 @@ class FamilyMailActivity : SeniorActivity() {
     private var videoView: VideoView? = null
     private var currentId: String? = null
     private var album = false
+    /** Otevřeno a nic nového nečeká: nahoře velké „Nic nového“. */
+    private var nothingNew = false
+    private var offline = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,10 +47,25 @@ class FamilyMailActivity : SeniorActivity() {
         album = i?.getBooleanExtra(EXTRA_ALBUM, false) == true
         val items = FamilyMail.items(this)
         currentId = i?.getStringExtra(EXTRA_ID) ?: items.firstOrNull { !it.seen }?.id
+        nothingNew = currentId == null
+        offline = false
         if (currentId == null) album = true
         render(speak = true)
         // Když je otevřené, podívat se rovnou na server, jestli něco nepřibylo
-        FamilyMail.checkNow(this) { n -> if (n > 0 && album) Ui.whenIdle(this) { if (album) render(speak = false, keep = true) } }
+        FamilyMail.checkNow(this) { n ->
+            if (isFinishing) return@checkNow
+            when {
+                n > 0 && nothingNew -> {
+                    // Mezitím něco přišlo: rovnou to ukázat
+                    val fresh = FamilyMail.items(this).firstOrNull { !it.seen }
+                    nothingNew = false
+                    if (fresh != null) { currentId = fresh.id; album = false; render(speak = true) }
+                    else render(speak = false, keep = true)
+                }
+                n > 0 && album -> Ui.whenIdle(this) { if (album) render(speak = false, keep = true) }
+                n < 0 && nothingNew && album -> { offline = true; render(speak = false, keep = true) }
+            }
+        }
     }
 
     override fun onPause() {
@@ -215,13 +233,19 @@ class FamilyMailActivity : SeniorActivity() {
     private fun albumScreen(root: LinearLayout, speak: Boolean) {
         val items = FamilyMail.items(this).sortedByDescending { it.time }
         root.addView(Ui.text(this, "📷 Od rodiny", 32f, bold = true, center = true))
+        if (nothingNew) {
+            val card = Ui.card(this)
+            card.addView(Ui.text(this, "Nic nového", 34f, bold = true, center = true))
+            if (offline) card.addView(Ui.text(this, "Teď se nepodařilo spojit. Je telefon na internetu?", 20f, center = true, color = Ui.WARN))
+            root.addView(card)
+        }
         if (items.isEmpty()) {
             val line = "Zatím nic nepřišlo. Až vám rodina pošle fotku nebo vzkaz, ukáže se tady."
             root.addView(Ui.text(this, line, 22f, center = true))
-            if (speak) speaker.say(line)
+            if (speak) speaker.say(if (nothingNew) "Nic nového. $line" else line)
         } else {
-            root.addView(Ui.text(this, "Ťukněte na to, co chcete vidět.", 20f, center = true, color = Ui.MUTED))
-            if (speak) speaker.say("Všechno od rodiny. Ťukněte na to, co chcete vidět.")
+            root.addView(Ui.text(this, if (nothingNew) "Starší věci od rodiny. Ťukněte na to, co chcete vidět." else "Ťukněte na to, co chcete vidět.", 20f, center = true, color = Ui.MUTED))
+            if (speak) speaker.say(if (nothingNew) "Nic nového. Starší věci od rodiny jsou tady." else "Všechno od rodiny. Ťukněte na to, co chcete vidět.")
             for (it in items) root.addView(row(it))
         }
         root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })
@@ -233,7 +257,7 @@ class FamilyMailActivity : SeniorActivity() {
             gravity = Gravity.CENTER_VERTICAL
             background = Ui.rounded(if (item.seen) Ui.CARD else Ui.ACCENT_SOFT, 18, this@FamilyMailActivity, Ui.LINE)
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            setOnClickListener { currentId = item.id; album = false; render(speak = true) }
+            setOnClickListener { nothingNew = false; currentId = item.id; album = false; render(speak = true) }
         }
         val thumb = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         if (item.isPhoto) {
