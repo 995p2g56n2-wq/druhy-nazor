@@ -121,7 +121,7 @@ class BenefitsActivity : SeniorActivity() {
         val parts = mutableListOf<String>()
         if (housing()) parts += "mozna ma narok na pomoc s bydlenim (superdavka), spocitejte: mpsv.gov.cz/dssp-kalkulacka"
         if (care()) parts += "mozna ma narok na prispevek na peci, Urad prace 800 779 900"
-        val text = "Postarano: $who " + parts.joinToString(", a ") + ". Zkuste to spolu."
+        val text = "Nebojím se: $who " + parts.joinToString(", a ") + ". Zkuste to spolu."
         Family.sms(this, text, maxParts = 2, quick = true) { ok ->
             if (isFinishing || isDestroyed) return@sms
             button.text = if (ok) "✓  Odesláno rodině" else "📨  Poslat rodině znovu"

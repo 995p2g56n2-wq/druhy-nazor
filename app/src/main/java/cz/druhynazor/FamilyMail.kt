@@ -209,9 +209,10 @@ object FamilyMail {
     fun smsText(ctx: Context, c: FamilyContact): String {
         // Bez háčků se to vejde do jedné SMS i s odkazem (SmsText.clean je stejně odstraní)
         val l = link(ctx, c)
-        val t = SmsText.clean("Postarano: fotky a videa na telefon ${Prefs(ctx).seniorGenitive} posilejte sem, ulozte si: $l")
+        // Stránka pro rodinu se jmenuje Jsme tu. Hned říct, ať si ji uloží na plochu (návod je nahoře na stránce).
+        val t = SmsText.clean("Jsme tu: fotky na telefon ${Prefs(ctx).seniorGenitive} posilejte sem. Ulozte si to na plochu: $l")
         // Dlouhé jméno by odkaz na konci uřízlo, pak raději bez jména
-        return if (t.length <= SmsText.limit(1)) t else "Postarano: fotky a videa posilejte sem, ulozte si: $l"
+        return if (t.length <= SmsText.limit(1)) t else SmsText.clean("Jsme tu: fotky posilejte sem. Ulozte si to na plochu: $l")
     }
 
     /** Poslat odkaz tomuto člověku znovu (Pro rodinu). */

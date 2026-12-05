@@ -214,7 +214,7 @@ object Weather {
             if (big != null && familySms(app) && p.getString("sms_den", "") != Quiz.today() &&
                 app.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 p.edit().putString("sms_den", Quiz.today()).apply()
-                Family.sms(app, "Postarano: " + big.family)
+                Family.sms(app, "Nebojím se: " + big.family)
             }
         }
     }
