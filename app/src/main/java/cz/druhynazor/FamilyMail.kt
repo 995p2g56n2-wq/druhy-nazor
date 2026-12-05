@@ -105,6 +105,18 @@ object FamilyMail {
 
     fun unseen(ctx: Context) = if (enabled(ctx)) items(ctx).count { !it.seen } else 0
 
+    /** Dlaždice mává, dokud senior Od rodiny neotevře. Pak už ne, i kdyby si všechno hned neprohlédl. */
+    fun waving(ctx: Context): Boolean {
+        if (!enabled(ctx)) return false
+        val opened = prefs(ctx).getLong("otevreno", 0L)
+        return items(ctx).any { !it.seen && it.time > opened }
+    }
+
+    fun markOpened(ctx: Context) {
+        val newest = items(ctx).maxOfOrNull { it.time } ?: return
+        prefs(ctx).edit().putLong("otevreno", newest).apply()
+    }
+
     fun file(ctx: Context, id: String) = File(File(ctx.filesDir, "rodina"), id.filter { it.isLetterOrDigit() || it == '-' || it == '_' })
 
     // ---------- Server ----------

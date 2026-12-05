@@ -44,6 +44,7 @@ class FamilyMailActivity : SeniorActivity() {
 
     private fun open(i: Intent?) {
         FamilyMail.clearNotification(this)
+        FamilyMail.markOpened(this)
         album = i?.getBooleanExtra(EXTRA_ALBUM, false) == true
         val items = FamilyMail.items(this)
         currentId = i?.getStringExtra(EXTRA_ID) ?: items.firstOrNull { !it.seen }?.id

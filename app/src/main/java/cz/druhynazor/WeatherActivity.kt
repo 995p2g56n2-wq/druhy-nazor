@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import cz.druhynazor.Ui.dp
 
 /** Počasí: dnes a zítra jednou větou, nahlas, a co dělat, když něco hrozí. */
 class WeatherActivity : SeniorActivity() {
@@ -21,9 +22,34 @@ class WeatherActivity : SeniorActivity() {
     override fun onPause() { super.onPause(); speaker.stop() }
     override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
 
+    /** Proč nejde zjistit místo: null = jde, jinak co má senior udělat. */
+    private enum class NoPlace { PERMISSION, OFF, UNKNOWN }
+    private var noPlace: NoPlace? = null
+
     private fun load() {
         loading = true
+        noPlace = null
         render()
+        if (Weather.place(this) == null) {
+            when {
+                !Help.locationAllowed(this) -> { stop(NoPlace.PERMISSION); return }
+                !Weather.locationOn(this) -> { stop(NoPlace.OFF); return }
+                else -> {
+                    // Telefon polohu zatím nezná: zjistit ji teď (chvilku to trvá) a pak počasí
+                    Weather.locateNow(this) { ok -> if (!isFinishing) { if (ok) fetch() else stop(NoPlace.UNKNOWN) } }
+                    return
+                }
+            }
+        }
+        fetch()
+    }
+
+    private fun stop(why: NoPlace) {
+        noPlace = why; loading = false; days = null
+        render(); speak()
+    }
+
+    private fun fetch() {
         Thread {
             val d = try { Weather.forecast(this) } catch (e: Exception) { null }
             runOnUiThread {
@@ -37,8 +63,12 @@ class WeatherActivity : SeniorActivity() {
 
     private fun speak() {
         val d = days ?: run {
-            speaker.say(if (Weather.place(this) == null) "Rodina ještě nevybrala, pro které místo hlásit počasí."
-                        else "Počasí se teď nepodařilo zjistit. Je telefon připojený k internetu?")
+            speaker.say(when (noPlace) {
+                NoPlace.PERMISSION -> "Abych věděl, kde jste, ťukněte dole na Povolit polohu. Pak v okénku ťukněte na Při používání aplikace."
+                NoPlace.OFF -> "Poloha v telefonu je vypnutá. Ťukněte dole na Zapnout polohu a pak na vypínač Poloha."
+                NoPlace.UNKNOWN -> "Telefon teď neví, kde jste. Zkuste to za chvilku, nejlépe u okna."
+                null -> "Počasí se teď nepodařilo zjistit. Je telefon připojený k internetu?"
+            })
             return
         }
         val today = d.firstOrNull() ?: return
@@ -54,11 +84,29 @@ class WeatherActivity : SeniorActivity() {
         root.addView(Ui.text(this, "Počasí" + if (place.isNotEmpty()) ": $place" else "", 28f, bold = true, center = true))
         val d = days
         when {
-            loading -> root.addView(Ui.text(this, "Chvilku, zjišťuji počasí…", 24f, center = true))
+            loading -> root.addView(Ui.text(this, "Chvilku, zjišťuji, kde jste a jaké bude počasí…", 24f, center = true))
+            noPlace == NoPlace.PERMISSION -> {
+                root.addView(Ui.text(this, "📍", 72f, center = true))
+                root.addView(Ui.text(this, "Abych věděl, kde jste, ťukněte dole na Povolit polohu.", 26f, bold = true, center = true))
+                root.addView(Ui.text(this, "Pak v okénku ťukněte na Při používání aplikace.", 22f, center = true))
+                root.addView(Ui.text(this, "👇", 40f, center = true))
+                root.addView(Ui.button(this, "📍  Povolit polohu", Ui.OK, sp = 26f) {
+                    requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOC)
+                }.apply { minHeight = dp(100) })
+            }
+            noPlace == NoPlace.OFF -> {
+                root.addView(Ui.text(this, "📍", 72f, center = true))
+                root.addView(Ui.text(this, "Poloha v telefonu je vypnutá.", 26f, bold = true, center = true))
+                root.addView(Ui.text(this, "Ťukněte dole na Zapnout polohu a pak na vypínač Poloha. Nakonec zmáčkněte Zpět.", 22f, center = true))
+                root.addView(Ui.button(this, "📍  Zapnout polohu", Ui.OK, sp = 26f) {
+                    try { startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) { }
+                }.apply { minHeight = dp(100) })
+            }
             d == null || d.isEmpty() -> {
                 root.addView(Ui.text(this, "🌡️", 72f, center = true))
                 root.addView(Ui.text(this,
-                    if (Weather.place(this) == null) "Rodina ještě nevybrala, pro které místo hlásit počasí. Nastaví to v Pro rodinu, v části Počasí."
+                    if (noPlace == NoPlace.UNKNOWN) "Telefon teď neví, kde jste. Zkuste to za chvilku, nejlépe u okna."
                     else "Počasí se teď nepodařilo zjistit. Je telefon připojený k internetu?", 22f, center = true))
                 root.addView(Ui.button(this, "Zkusit znovu", sp = 22f) { load() })
             }
@@ -88,4 +136,17 @@ class WeatherActivity : SeniorActivity() {
             13f, center = true, color = Ui.MUTED))
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); isFillViewport = true; addView(root) })
     }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOC) load()
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        // Vrátil se z nastavení polohy: zkusit to znovu
+        if (noPlace == NoPlace.OFF) load()
+    }
+
+    companion object { private const val REQ_LOC = 62 }
 }

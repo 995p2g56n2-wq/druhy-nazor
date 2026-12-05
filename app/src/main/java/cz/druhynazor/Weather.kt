@@ -45,20 +45,65 @@ object Weather {
     // ---------- Místo ----------
 
     fun placeName(ctx: Context): String = prefs(ctx).getString("misto", "") ?: ""
+    /** Rodina zadala obec ručně (jinak se bere poloha telefonu). */
+    fun hasManualPlace(ctx: Context): Boolean = prefs(ctx).contains("lat")
 
     /** Místo, pro které hlásíme počasí. Zaokrouhleno na 2 desetinná místa (asi 1 km), nic přesnějšího se neposílá. */
     fun place(ctx: Context): Pair<Double, Double>? {
         val p = prefs(ctx)
         if (p.contains("lat")) return p.getFloat("lat", 0f).toDouble() to p.getFloat("lon", 0f).toDouble()
         // Rodina místo nezadala: vzít poslední známou polohu telefonu, když ji smí zjistit (kvůli Pomoci)
-        if (!Help.locationAllowed(ctx)) return null
-        return try {
-            val lm = ctx.getSystemService(LocationManager::class.java) ?: return null
+        // Jinak vždy tam, kde je telefon (Staňovo přání: nic nenastavovat). Poslední zjištěné místo si pamatujeme,
+        // ať ranní budík funguje, i když telefon zrovna polohu nezná.
+        val now = if (Help.locationAllowed(ctx)) try {
+            val lm = ctx.getSystemService(LocationManager::class.java)
             @Suppress("MissingPermission")
-            val l = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time } ?: return null
-            round(l.latitude) to round(l.longitude)
-        } catch (e: SecurityException) { null }
+            lm?.getProviders(true)?.mapNotNull { lm.getLastKnownLocation(it) }?.maxByOrNull { it.time }
+        } catch (e: SecurityException) { null } else null
+        if (now != null) {
+            rememberAuto(ctx, now.latitude, now.longitude)
+            return round(now.latitude) to round(now.longitude)
+        }
+        if (p.contains("auto_lat")) return p.getFloat("auto_lat", 0f).toDouble() to p.getFloat("auto_lon", 0f).toDouble()
+        return null
     }
+
+    private fun rememberAuto(ctx: Context, lat: Double, lon: Double) =
+        prefs(ctx).edit().putFloat("auto_lat", round(lat).toFloat()).putFloat("auto_lon", round(lon).toFloat()).apply()
+
+    /**
+     * Telefon zatím polohu nezná (třeba hned po zapnutí): zeptat se na ni teď. done dostane true, když ji zjistí,
+     * na hlavním vlákně, nejpozději za 20 vteřin.
+     */
+    fun locateNow(ctx: Context, done: (Boolean) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        if (!Help.locationAllowed(ctx)) { main.post { done(false) }; return }
+        val lm = ctx.getSystemService(LocationManager::class.java)
+        val providers = lm?.getProviders(true)?.filter { it != LocationManager.PASSIVE_PROVIDER }.orEmpty()
+        if (lm == null || providers.isEmpty()) { main.post { done(false) }; return }
+        var finished = false
+        val listeners = mutableListOf<android.location.LocationListener>()
+        fun finish(ok: Boolean) {
+            if (finished) return
+            finished = true
+            listeners.forEach { try { lm.removeUpdates(it) } catch (_: Exception) { } }
+            done(ok)
+        }
+        for (pr in providers) {
+            val l = android.location.LocationListener { loc -> rememberAuto(ctx, loc.latitude, loc.longitude); finish(true) }
+            listeners += l
+            try {
+                @Suppress("MissingPermission")
+                lm.requestLocationUpdates(pr, 0L, 0f, l, Looper.getMainLooper())
+            } catch (e: Exception) { Log.w("DruhyNazor", "Počasí: poloha z $pr nejde", e) }
+        }
+        main.postDelayed({ finish(false) }, 20_000)
+    }
+
+    /** Je zapnutá poloha v telefonu (vypínač nahoře v liště)? */
+    fun locationOn(ctx: Context) = try {
+        ctx.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
+    } catch (e: Exception) { true }
 
     private fun round(v: Double) = (v * 100).roundToInt() / 100.0
 
