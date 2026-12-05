@@ -39,7 +39,7 @@ open class SeniorActivity : Activity() {
     }
 
     override fun onDestroy() {
-        open.removeAll { it.get().let { a -> a == null || a === this } }
+        alive.removeAll { it.get().let { a -> a == null || a === this } }
         super.onDestroy()
     }
 
