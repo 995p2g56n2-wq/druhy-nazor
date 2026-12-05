@@ -438,7 +438,7 @@ class DnSetupActivity : Activity() {
      */
     private fun watchState(id: String) {
         watcher.removeCallbacksAndMessages(null)
-        val until = System.currentTimeMillis() + 5 * 60_000
+        val until = System.currentTimeMillis() + 15 * 60_000  // senior může seznam aplikací procházet dlouho
         var granted = if (id == "perms") perms().count { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } else 0
         var doneAt = 0L
         var backSaid = 0

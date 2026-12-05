@@ -75,7 +75,7 @@ object BackGuide {
         val app = ctx.applicationContext
         val p = app.getSharedPreferences("back_guide", Context.MODE_PRIVATE)
         val at = p.getLong("at", 0L)
-        if (System.currentTimeMillis() - at > 5 * 60_000) return
+        if (System.currentTimeMillis() - at > 15 * 60_000) return  // hledání v dlouhém seznamu aplikací může trvat i přes 5 minut
         p.edit().remove("at").commit()
         main.post { run(app) }
     }
