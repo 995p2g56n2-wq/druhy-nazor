@@ -10,7 +10,7 @@
  * a jestli poslal srdíčko. Všechno se samo maže po 30 dnech, ve schránce je nejvýš 40 věcí.
  */
 import { DurableObject } from "cloudflare:workers";
-import { IKONA_SVG, IKONA_180, IKONA_192, IKONA_512 } from "./ikony";
+import { IKONA_180, IKONA_192, IKONA_512 } from "./ikony";
 
 export interface RodinaEnv {
   POSTARANO_KLIC: string;
@@ -220,9 +220,9 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   const ik = /^\/ikona\/jsme-tu(?:-(180|192|512))?\.(png|svg)$/.exec(cesta);
   if (ik && req.method === "GET") {
     const hlavicky = { "cache-control": "public, max-age=604800" };
-    if (ik[2] === "svg" && !ik[1]) return new Response(IKONA_SVG, { headers: { ...hlavicky, "content-type": "image/svg+xml" } });
-    const b64 = ik[1] === "512" ? IKONA_512 : ik[1] === "192" ? IKONA_192 : ik[1] === "180" ? IKONA_180 : null;
-    if (ik[2] === "png" && b64) {
+    // Bez velikosti (dřív SVG) vrací 192 px, ať staré odkazy dál fungují.
+    const b64 = ik[1] === "512" ? IKONA_512 : ik[1] === "180" ? IKONA_180 : IKONA_192;
+    if (b64) {
       return new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { headers: { ...hlavicky, "content-type": "image/png" } });
     }
   }
@@ -256,10 +256,10 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     return new Response(JSON.stringify({
       name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
-      background_color: "#EEF2F1", theme_color: "#0E8075",
+      background_color: "#EEF2F1", theme_color: "#0136AE",
       icons: [
-        { src: "/ikona/jsme-tu-192.png?v=3", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-        { src: "/ikona/jsme-tu-512.png?v=3", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-192.png?v=4", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-512.png?v=4", sizes: "512x512", type: "image/png", purpose: "any maskable" },
       ],
     }), { headers: { "content-type": "application/manifest+json", "cache-control": "no-store" } });
   }
@@ -328,14 +328,14 @@ summary{cursor:pointer;font-size:19px}
 @keyframes pulz{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--bad) 30%,transparent)}}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0E8075">
-<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=3"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=3">
+<meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
+<link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
 <p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0E8075">
-<link rel="icon" type="image/svg+xml" href="/ikona/jsme-tu.svg?v=3"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=3">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
+<link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
 <p>Dobrý den. {{UVOD}}</p>
