@@ -476,7 +476,7 @@ object LetterReader {
             Kind.REFUND -> "${who ?: "Někdo"} vám vrací přeplatek$sum."
             Kind.PENSION -> "${who ?: "Dopis"} ${if (who != null) "vám píše o důchodu" else "je o důchodu"}."
             Kind.AD -> if (who != null) "$who vám posílá reklamu." else "Je to reklama."
-            Kind.INFO -> if (who != null) "$who vám posílá informaci." else "Je to informační dopis."
+            Kind.INFO -> if (who != null) "$who vám posílá informaci." else "Nenašla jsem nic, co by po vás chtělo peníze."
         }
     }
 
@@ -504,6 +504,15 @@ object LetterReader {
         l.kind == Kind.AD -> "Nic nedělejte, je to jen reklama."
         else -> "Nic nedělejte, je to jen informace."
     }
+
+    /**
+     * Má se nabídnout Poslat rodině? Jen když dopis není v pořádku, je to velká částka,
+     * soud nebo exekuce, nebo rada sama říká ukázat rodině. U obyčejné informace ne,
+     * ať senior rodinu zbytečně nevyděsí (a neplatí za SMS).
+     */
+    fun needsFamily(l: Letter): Boolean =
+        l.level != ScamCheck.Level.OK || l.big || l.kind == Kind.EXEKUCE || l.kind == Kind.COURT ||
+            l.aiAdvice?.lowercase()?.contains("rodin") == true
 
     /** Smí se připomenout termín? */
     fun canRemind(l: Letter, today: LocalDate = LocalDate.now()) =
