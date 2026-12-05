@@ -35,6 +35,10 @@ class MainActivity : Activity() {
         Notify.setup(this)
         speaker = Speaker(this)
         screen = if (Modules.onboarded(this)) Screen.HOME else Screen.START
+        // Po odinstalování a nové instalaci Google obnoví nastavení ze zálohy (rodina, „už prošel úvodem“),
+        // ale povolení telefon nikdy neobnoví. Pak začít úvodem: jedno tlačítko Zapnout ochranu dovede
+        // rovnou na chybějící kroky. Jinak by senior skončil na domovské obrazovce bez vodítka (Staňa 5. 12.).
+        if (screen == Screen.HOME && !DnSetupActivity.permsGranted(this)) screen = Screen.START
         // Kdo ochranu zapnul ve starší verzi, odsouhlasí to jednou teď
         if (screen == Screen.HOME && !consented()) screen = Screen.CONSENT
         // Mluvit už od výběru rodiny: zjistit hned, jestli telefon umí česky
@@ -384,10 +388,14 @@ class MainActivity : Activity() {
             center = true, color = if (ok) Ui.OK else Ui.WARN))
         val sub = when {
             ok -> "Hovory a zprávy hlídám za vás."
-            family.isNotEmpty() && canSms() -> "${prefs.familyFirstName} už o tom ví a opraví to."
-            else -> "Zavolejte rodině, ať vám to dokončí."
+            else -> "Ťukněte na Dokončit zapnutí. Telefon vás provede."
         }
         status.addView(Ui.text(this, sub, 21f, center = true))
+        // Každá obrazovka končí jasným dalším krokem: tady velké tlačítko, které zapnutí dokončí
+        if (!ok) {
+            status.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
+            status.addView(Ui.button(this, "Dokončit zapnutí", Ui.WARN, sp = 24f) { startSetup() })
+        }
         root.addView(status)
 
         // Dlaždice jen pro to, na co senior opravdu klepne. Všechny stejně velké, Pomoc je červená.
