@@ -22,7 +22,8 @@ const STRANKY = "/zvedave-oko";
 const ZACATKY_ZADANI = ["Podívej se na fotku a vypiš", "Jsi průvodce zábavné vzdělávací aplikace."];
 const MAX_ZADANI = 8_000;
 const MAX_FOTKA = 3_000_000; // znaků base64, asi 2,2 MB
-const MODEL = "claude-opus-5-5";
+/** Od 6. 12. 2026 levný model Haiku (asi 2 haléře za fotku místo 80). */
+const MODEL = "claude-haiku-5-5";
 
 function hlavicky(origin: string | null): Record<string, string> {
   const h: Record<string, string> = { "content-type": "application/json; charset=utf-8", vary: "Origin" };
@@ -102,12 +103,10 @@ export async function oko(req: Request, env: OkoEnv): Promise<Response | null> {
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 60_000 });
   try {
-    const r = await client.beta.messages.create({
+    const r = await client.messages.create({
       model: MODEL,
       max_tokens: 6000,
       output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       messages: [
         {
           role: "user",
