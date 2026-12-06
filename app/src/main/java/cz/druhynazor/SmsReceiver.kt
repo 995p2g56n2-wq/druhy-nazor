@@ -21,6 +21,7 @@ class SmsReceiver : BroadcastReceiver() {
             if (Verdicts.handleSmsReply(context, address, body)) continue
             val sentAt = msgs.first().timestampMillis
             val id = SmsStore.saveIncoming(context, address, body, sentAt)
+            Badges.refresh(context)
             handle(context, address, body, id)
         }
     }

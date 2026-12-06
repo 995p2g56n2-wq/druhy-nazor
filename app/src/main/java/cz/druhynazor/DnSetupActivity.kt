@@ -544,6 +544,9 @@ class DnSetupActivity : Activity() {
         fun pinShortcut(ctx: Context, what: String): Boolean {
             // Pomoc: nejradši velké tlačítko (2 × 2 ikony), jinak aspoň obyčejná ikona
             if (what == "pomoc" && (PomocWidget.placed(ctx) || PomocWidget.pin(ctx))) return !PomocWidget.placed(ctx)
+            // Hlavní ikonka: malé okénko místo zkratky. Zkratka by měla v rohu druhou malou ikonku (dvě ruce)
+            // a okénko navíc ukáže červené číslo nových zpráv. Jen když to telefon neumí, zkratka.
+            if (what == "app" && (AppIconWidget.placed(ctx) || AppIconWidget.pin(ctx))) return !AppIconWidget.placed(ctx)
             val sm = ctx.getSystemService(ShortcutManager::class.java) ?: return false
             if (!sm.isRequestPinShortcutSupported) return false
             val info = if (what == "pomoc") {
