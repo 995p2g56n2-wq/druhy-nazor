@@ -170,6 +170,7 @@ class FamilyMailActivity : SeniorActivity() {
                 stopPlayer()
                 startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Family.cleanNumber(contact.phone))))
             }.apply { minHeight = dp(90) })
+            replyBox(root, item, contact)
         }
         val next = FamilyMail.items(this).firstOrNull { !it.seen && it.id != item.id }
         if (next != null) {
@@ -194,6 +195,38 @@ class FamilyMailActivity : SeniorActivity() {
                 if (!isFinishing && currentId == item.id && !album) { speaker.stop(); videoView?.start() }
             }, 3000 + item.caption.length * 60L)
         }
+    }
+
+    /**
+     * Odepsat (Staňa 6. 12.: pro zdatnější babičky). Krátká SMS tomu, kdo to poslal. Stojí jednu až dvě SMS,
+     * proto bez háčků (SmsText.clean) a nejvýš 2 části.
+     */
+    private var replyOpenFor: String? = null
+    private fun replyBox(root: LinearLayout, item: MailItem, contact: FamilyContact) {
+        if (replyOpenFor != item.id) {
+            root.addView(Ui.button(this, "✍️  Odepsat", Ui.CARD, Ui.ACCENT, sp = 22f) {
+                speaker.stop(); replyOpenFor = item.id; render(speak = false, keep = true)
+            })
+            return
+        }
+        val card = Ui.card(this)
+        card.addView(Ui.text(this, "Napište ${contact.name} odpověď:", 22f, bold = true))
+        val input = Ui.input(this, "", "Třeba: Děkuju, moc se těším.", multi = true)
+        card.addView(input)
+        card.addView(Ui.button(this, "Odeslat", Ui.OK, sp = 22f) { btn ->
+            val t = input.text.toString().trim()
+            if (t.isEmpty()) { speaker.say("Nejdřív něco napište."); return@button }
+            btn.isEnabled = false
+            Family.sendSms(this, contact.phone, t, maxParts = 2, quick = true) { ok ->
+                replyOpenFor = null
+                val msg = if (ok) "Odpověď odešla." else "Odpověď se nepodařilo poslat."
+                speaker.say(msg)
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                render(speak = false, keep = true)
+            }
+        })
+        card.addView(Ui.button(this, "Zrušit", Ui.BG, Ui.MUTED, sp = 17f) { replyOpenFor = null; render(speak = false, keep = true) })
+        root.addView(card)
     }
 
     private fun play(item: MailItem) {
