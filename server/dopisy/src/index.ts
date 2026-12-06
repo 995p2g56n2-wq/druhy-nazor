@@ -9,6 +9,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { rodina, RodinnaSchranka } from "./rodina";
+import { oko } from "./oko";
 
 export { RodinnaSchranka };
 
@@ -123,7 +124,8 @@ export default {
     // Od rodiny: fotky a vzkazy od rodiny (nic společného s Claude)
     const r = await rodina(req, env);
     if (r) return r;
-    const res = await obsluha(req, env);
+    // Zvědavé oko: rozpoznání fotky pro webovou aplikaci (adresa /oko), dopisů se netýká
+    const res = (await oko(req, env)) ?? (await obsluha(req, env));
     if (res.status >= 400) {
       const chyba = ((await res.clone().json().catch(() => ({}))) as { chyba?: string }).chyba;
       if (chyba) ctx.waitUntil(upozornit(env, chyba));
