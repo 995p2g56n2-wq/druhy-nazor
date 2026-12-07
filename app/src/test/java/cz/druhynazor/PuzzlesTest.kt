@@ -37,6 +37,31 @@ class PuzzlesTest {
         assertEquals(listOf(2 to 2, 1 to 1, 0 to 0), Puzzles.line(2, 2, 0, 0))
     }
 
+    @Test fun dragSnapsToNearestDirection() {
+        // Doprava o 3 políčka, prst trochu ujel nahoru
+        assertEquals(listOf(2 to 1, 2 to 2, 2 to 3, 2 to 4), Puzzles.snap(2, 1, 3.2f, -0.4f))
+        // Zhruba šikmo dolů doprava
+        assertEquals(listOf(0 to 0, 1 to 1, 2 to 2, 3 to 3), Puzzles.snap(0, 0, 2.6f, 3.3f))
+        // Dolů
+        assertEquals(listOf(1 to 5, 2 to 5, 3 to 5), Puzzles.snap(1, 5, 0.3f, 2.1f))
+        // Obráceně (od konce slova) doleva
+        assertEquals(listOf(4 to 6, 4 to 5, 4 to 4), Puzzles.snap(4, 6, -2f, 0f))
+        // Za okraj mřížky nevyjede
+        assertEquals(Puzzles.WS_SIZE - 6, Puzzles.snap(3, 6, 5f, 0f).size)
+        // Malý pohyb = jen jedno políčko
+        assertEquals(1, Puzzles.snap(3, 3, 0.3f, 0.2f).size)
+    }
+
+    @Test fun dragOverEveryWordFindsIt() {
+        val ws = Puzzles.wordSearch(Puzzles.seed("2026-12-06", 0))
+        for (w in ws.words) {
+            val cells = Puzzles.locate(ws, w)!!
+            val (a, b) = cells.first() to cells.last()
+            val path = Puzzles.snap(a.first, a.second, (b.second - a.second) + 0.3f, (b.first - a.first) - 0.2f)
+            assertEquals(w, Puzzles.wordAt(ws, path, emptySet()))
+        }
+    }
+
     @Test fun crosswordEveryDay() {
         for (d in days) for (extra in 0..2) {
             val cw = Puzzles.crossword(Puzzles.seed(d, extra))
