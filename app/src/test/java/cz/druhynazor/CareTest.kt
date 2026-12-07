@@ -17,4 +17,24 @@ class CareTest {
 
     // Přechod na letní čas v noci na 28. 3. 2027 v noci se posouvají hodiny, ráno musí zůstat 8:00
     @Test fun summerTime() = assertEquals(at("2027-03-28T08:00"), Care.nextAt(at("2027-03-27T08:30"), 8, 0, zone))
+
+    private fun sms(names: List<String>) =
+        Care.missedMedsSms("Mamka", "nepotvrdila", "vzala", "jí", "8:00", names)
+
+    @Test fun severalMedsInOneSms() = assertEquals(
+        "Nebojím se: Mamka zatím nepotvrdila, že si vzala léky Agen, Euthyrox, Godasal v 8:00. Zkuste jí zavolat.",
+        sms(listOf("Agen", "Euthyrox", "Godasal")))
+
+    @Test fun oneMed() = assertEquals(
+        "Nebojím se: Mamka zatím nepotvrdila, že si vzala lék Agen v 8:00. Zkuste jí zavolat.", sms(listOf("Agen")))
+
+    @Test fun withoutConsentNoNames() = assertEquals(
+        "Nebojím se: Mamka zatím nepotvrdila, že si vzala lék v 8:00. Zkuste jí zavolat.", sms(emptyList()))
+
+    // Moc léků: názvy by přetekly do druhé placené SMS, tak jen čas
+    @Test fun tooManyNamesFallBackToTime() {
+        val t = sms(List(8) { "Lék s dlouhým názvem $it" })
+        assertEquals("Nebojím se: Mamka zatím nepotvrdila, že si vzala léky v 8:00. Zkuste jí zavolat.", t)
+        assert(SmsText.clean(t).length <= SmsText.ONE_SMS)
+    }
 }

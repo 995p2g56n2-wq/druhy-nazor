@@ -69,8 +69,16 @@ object Care {
         prefs(ctx).edit().putBoolean("souhlas_zdravi", on).apply()
     }
 
-    /** Název léku pro SMS rodině: jen se souhlasem, jinak jen čas. */
-    private fun medForSms(ctx: Context, m: Med) = if (healthConsent(ctx)) "lék ${m.name}" else "lék"
+    /**
+     * SMS rodině, že senior nepotvrdil léky z jednoho času. Všechny léky ze stejného času jdou v jedné SMS.
+     * Názvy (jen se souhlasem) se přidají, jen když se pořád vejdou do jedné SMS, jinak jen čas.
+     */
+    fun missedMedsSms(name: String, notConfirmed: String, took: String, him: String, time: String, names: List<String>): String {
+        fun text(what: String) = "Nebojím se: $name zatím $notConfirmed, že si $took $what v $time. Zkuste $him zavolat."
+        val base = if (names.size == 1) "lék" else "léky"
+        val full = text("$base ${names.joinToString(", ")}".trimEnd())
+        return if (names.isNotEmpty() && SmsText.clean(full).length <= SmsText.ONE_SMS) full else text(base)
+    }
 
     fun meds(ctx: Context): List<Med> = try {
         val arr = org.json.JSONArray(prefs(ctx).getString("leky", "[]"))
@@ -129,7 +137,7 @@ object Care {
         if (late.isNotEmpty()) {
             val prefsMain = Prefs(ctx)
             Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} už ${g(prefsMain, "potvrdila", "potvrdil")} " +
-                (if (healthConsent(ctx)) "lék ${late.joinToString(", ") { it.name }}" else "lék") + ". Nemusíte nic dělat.")
+                (if (late.size == 1) "lék" else "léky") + (if (healthConsent(ctx)) " " + late.joinToString(", ") { it.name } else "") + ". Nemusíte nic dělat.")
         }
     }
 
@@ -276,14 +284,27 @@ object Care {
                     for (s in 1 until MED_STEPS.size) set(ctx, "m|${med.id}|$s", now + MED_STEPS[s])
                 }
                 if (p.getLong("vzato_${med.id}", 0L) >= p.getLong("kdy_${med.id}", 0L)) return
-                if (step != MED_SMS_STEP) CareActivity.showMeds(ctx)
-                else {
+                // Víc léků ve stejný čas má každý svůj budík, ale obrazovka se má ukázat jen jednou
+                val shown = p.getLong("ukazano_leky", 0L)
+                if (now - shown !in 0 until 60_000L) {
+                    p.edit().putLong("ukazano_leky", now).apply()
                     CareActivity.showMeds(ctx)
-                    p.edit().putLong("hlaseno_${med.id}", now).apply()
+                }
+                if (step == MED_SMS_STEP) {
+                    // Jedna SMS za všechny léky ze stejného času, které nejsou potvrzené a ještě nebyly hlášené.
+                    // Budíky ostatních léků ze skupiny pak už nic neposílají.
+                    if (p.getLong("hlaseno_${med.id}", 0L) >= p.getLong("kdy_${med.id}", 0L)) return
+                    val group = dueMeds(ctx).filter {
+                        it.hour == med.hour && it.minute == med.minute &&
+                            p.getLong("hlaseno_${it.id}", 0L) < p.getLong("kdy_${it.id}", 0L)
+                    }.ifEmpty { listOf(med) }
+                    val e = p.edit()
+                    group.forEach { e.putLong("hlaseno_${it.id}", now) }
+                    e.apply()
                     val prefsMain = Prefs(ctx)
-                    Family.sms(ctx, "Nebojím se: ${prefsMain.seniorName} zatím ${g(prefsMain, "nepotvrdila", "nepotvrdil")}, " +
-                        "že si ${g(prefsMain, "vzala", "vzal")} ${medForSms(ctx, med)} (v ${med.time}). " +
-                        "Zkuste ${g(prefsMain, "jí", "mu")} zavolat.")
+                    Family.sms(ctx, missedMedsSms(prefsMain.seniorName,
+                        g(prefsMain, "nepotvrdila", "nepotvrdil"), g(prefsMain, "vzala", "vzal"), g(prefsMain, "jí", "mu"),
+                        med.time, if (healthConsent(ctx)) group.map { it.name } else emptyList()))
                 }
             }
             "c" -> {
