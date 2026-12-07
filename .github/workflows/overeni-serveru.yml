@@ -17,7 +17,7 @@ jobs:
       - name: Ověřit
         run: |
           U=https://postarano-dopisy.fg95f6rkp6.workers.dev
-          echo "== Omezovač (zadání odmítnuté, Claude se nevolá): 60 dotazů na /oko"
-          for i in $(seq 1 60); do
-            curl -sS -o /dev/null -w "%{http_code} " -X POST "$U/oko" -H "content-type: application/json" -H "x-oko: zvedave-oko-v1" -H "origin: https://995p2g56n2-wq.github.io" --data '{"zadani":"x","fotka":"x"}'
+          echo "== Omezovač (zadání odmítnuté, Claude se nevolá): 45 dotazů po 1 s na /oko"
+          for i in $(seq 1 45); do
+            curl -sS -o /dev/null -w "%{http_code} " -X POST "$U/oko" -H "content-type: application/json" -H "x-oko: zvedave-oko-v1" -H "origin: https://995p2g56n2-wq.github.io" --data '{"zadani":"x","fotka":"x"}'; sleep 1
           done; echo
