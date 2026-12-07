@@ -251,9 +251,10 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const muz = zajmeno === "mu";
     const coSeDeje = `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
       `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
-      `<li>Uložte si tuhle stránku na plochu. Návod je hned níž.</li>` +
+      `<li class="krok-ulozit">Uložte si tuhle stránku na plochu. Návod je hned níž.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
-      `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li></ol>`;
+      `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li></ol>` +
+      `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
     const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
@@ -337,7 +338,8 @@ li .srd{color:var(--bad);font-weight:700}
 .meric canvas{flex:1 1 0;min-width:0;height:56px;display:block}.meric b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:20px;color:var(--bad)}
 .tecka{flex:none;width:16px;height:16px;border-radius:50%;background:var(--bad);animation:blik 1s infinite}
 @keyframes blik{50%{opacity:.2}}button.rec.bezi{animation:pulz 1.2s infinite}
-@keyframes pulz{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--bad) 30%,transparent)}}details[open] summary{margin-bottom:8px}input[type=file]{display:none}`;
+@keyframes pulz{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--bad) 30%,transparent)}}details[open] summary{margin-bottom:8px}button.maly{font-size:17px;padding:10px;margin-top:12px}
+button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,sans-serif;padding:6px 0;margin:0 0 4px;text-align:left;width:auto;text-decoration:underline}input[type=file]{display:none}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -351,7 +353,8 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
 <div class="card srdce" id="srdce" hidden></div>
-<div class="card">{{CO_SE_DEJE}}</div>
+<div class="card" id="uvodBox">{{CO_SE_DEJE}}</div>
+<button class="odkaz" id="uvodZpet" hidden>ⓘ Jak to funguje</button>
 
 <details class="card" id="ulozit" open>
   <summary><b>📌 Nejdřív si tuhle stránku uložte na plochu</b></summary>
@@ -458,7 +461,19 @@ async function poslat(fd, el, tlacitko, zprava) {
 }
 
 // Návod k uložení: na začátku otevřený. Když je stránka už spuštěná z plochy, jen zavřený nadpis.
-if (window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) $("ulozit").open = false;
+// Spuštěná z plochy: krok a návod „uložte na plochu“ vůbec neukazovat (Staňa 7. 12.: už to na ploše mám).
+const zPlochy = !!(window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+if (zPlochy) { $("ulozit").hidden = true; document.querySelectorAll(".krok-ulozit").forEach((li) => { li.hidden = true; }); }
+// Úvodní kartu jde schovat; zůstane jen malý odkaz „Jak to funguje“, kterým se zase ukáže.
+const KLIC_UVOD = "jsmetu-uvod-schovano";
+function uvodSchovany(ano) {
+  $("uvodBox").hidden = ano; $("uvodZpet").hidden = !ano;
+  if (!zPlochy) $("ulozit").hidden = ano;
+  try { ano ? localStorage.setItem(KLIC_UVOD, "1") : localStorage.removeItem(KLIC_UVOD); } catch (e) {}
+}
+$("uvodSchovat").onclick = () => uvodSchovany(true);
+$("uvodZpet").onclick = () => { uvodSchovany(false); window.scrollTo(0, 0); };
+try { if (localStorage.getItem(KLIC_UVOD) === "1") uvodSchovany(true); } catch (e) {}
 // Ukázat jen návod pro telefon a prohlížeč, ve kterém je stránka otevřená
 (function () {
   const ua = navigator.userAgent;
