@@ -17,4 +17,10 @@ class CareTest {
 
     // Přechod na letní čas v noci na 28. 3. 2027 v noci se posouvají hodiny, ráno musí zůstat 8:00
     @Test fun summerTime() = assertEquals(at("2027-03-28T08:00"), Care.nextAt(at("2027-03-27T08:30"), 8, 0, zone))
+
+    @Test fun shortMissedSms() {
+        val t = Care.missedMedsSms("Mamka", "nepotvrdila", "jí", "8:00")
+        assertEquals("Nebojím se: Mamka nepotvrdila prášky v 8:00. Zkuste jí zavolat.", t)
+        assert(SmsText.clean(t).length <= SmsText.ONE_SMS)
+    }
 }
