@@ -34,6 +34,8 @@ class DruhyNazorActivity : SeniorActivity() {
     override fun onResume() {
         super.onResume()
         if (DnSetupActivity.permsGranted(this)) GuardService.start(this)
+        // Babička otevřela Zprávy: červené číslo na dlaždici a na ikonce zmizí
+        if (onlyMessages) Badges.smsOpened(this)
         render()
     }
 
@@ -87,6 +89,10 @@ class DruhyNazorActivity : SeniorActivity() {
         icons.addView(Ui.button(this, "🤝  Dát na plochu ikonku „Nebojím se“", Ui.CARD, Ui.ACCENT, sp = 18f) {
             DnSetupActivity.pinShortcut(this, "app")
         })
+        // Stará ikonka (zkratka do 0.71) má v rohu druhou malou ikonku. Nová je okénko bez ní a s červeným číslem.
+        if (oldAppShortcut()) icons.addView(Ui.text(this,
+            "Na ploše je stará ikonka „Nebojím se“ s malou ručičkou v rohu. Podržte na ní prst a stiskněte Odebrat. " +
+            "Pak tady ťukněte na „Dát na plochu ikonku“ a v okénku na Přidat.", 17f, color = Ui.WARN))
         root.addView(icons)
 
         // ---- Schovat původní Zprávy (nepovinné, dělá rodina) ----
@@ -255,6 +261,10 @@ class DruhyNazorActivity : SeniorActivity() {
         // Po zapnutí či vypnutí pomocníka zůstat na stejném místě, ne skočit nahoru
         Ui.show(this, root)
     }
+
+    private fun oldAppShortcut(): Boolean = try {
+        getSystemService(android.content.pm.ShortcutManager::class.java)?.pinnedShortcuts?.any { it.id == "postarano" } == true
+    } catch (e: Exception) { false }
 
     private fun messageRow(sms: Sms): View {
         val fromFamily = Prefs(this).familyByNumber(sms.address) != null

@@ -31,7 +31,7 @@ class MessageActivity : SeniorActivity() {
         incoming = stored?.incoming ?: body.isNotEmpty()
         key = intent.getStringExtra(EXTRA_KEY)
             ?: if (id > 0) Verdicts.keyForSms(id) else Verdicts.keyForText(address, body)
-        if (id > 0) SmsStore.markRead(this, id)
+        if (id > 0) { SmsStore.markRead(this, id); Badges.refresh(this) }
         build()
     }
 

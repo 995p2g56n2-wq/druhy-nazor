@@ -64,6 +64,9 @@ class MainActivity : Activity() {
         BackGuide.uiVisible = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
+        Badges.refresh(this)
+        // Přijde SMS, zatímco babička kouká na úvodní obrazovku: hned ukázat číslo na dlaždici Zprávy
+        try { contentResolver.registerContentObserver(android.provider.Telephony.Sms.CONTENT_URI, true, smsObserver) } catch (_: Exception) { }
         if (screen == Screen.HOME && !letterPrepared) { letterPrepared = true; LetterActivity.prepare(this) }
         // Léky a Jsem v pořádku: budíky naplánovat (nic se nezdvojí)
         Care.restore(this)
@@ -85,6 +88,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         BackGuide.uiVisible = false
+        try { contentResolver.unregisterContentObserver(smsObserver) } catch (_: Exception) { }
         speaker.stop()
     }
 
@@ -371,7 +375,12 @@ class MainActivity : Activity() {
 
     /** Co je vidět na úvodní obrazovce: když se nic nezměnilo, není co překreslovat. */
     private var shownKey = ""
-    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${WhatsAppNews.current(this)?.time}|${Quiz.doneToday(this)}|${Radio.playing}"
+    private val smsObserver = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (screen == Screen.HOME && !isFinishing && homeKey() != shownKey) Ui.whenIdle(this@MainActivity) { if (screen == Screen.HOME) render() }
+        }
+    }
+    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${WhatsAppNews.current(this)?.time}|${Quiz.doneToday(this)}|${Radio.playing}|${Badges.sms(this)}"
 
     private fun home(root: LinearLayout) {
         shownKey = homeKey()
@@ -422,9 +431,11 @@ class MainActivity : Activity() {
         }
 
         // Dlaždice jen pro to, na co senior opravdu klepne. Všechny stejně velké, Pomoc je červená.
-        data class Tile(val label: String, val red: Boolean = false, val wave: Boolean = false, val open: () -> Unit)
+        // count = červené kolečko s číslem vpravo nahoře (kolik je nového), jako u ikonek v telefonu
+        data class Tile(val label: String, val red: Boolean = false, val wave: Boolean = false, val count: Int = 0, val open: () -> Unit)
         val tiles = mutableListOf<Tile>()
-        tiles += Tile("✉️\nZprávy") {
+        val newSms = Badges.sms(this)
+        tiles += Tile("✉️\nZprávy" + if (newSms > 0) "\n" + newSmsText(newSms) else "", count = newSms) {
             startActivity(Intent(this, DruhyNazorActivity::class.java).putExtra(DruhyNazorActivity.EXTRA_ONLY_MESSAGES, true))
         }
         if (Modules.DOPIS in Modules.installed(this)) tiles += Tile("📄\nDopis") {
@@ -440,7 +451,7 @@ class MainActivity : Activity() {
         if (FamilyMail.enabled(this) && family.isNotEmpty()) {
             val n = FamilyMail.unseen(this)
             val w = FamilyMail.waving(this)
-            tiles += Tile("📷\nOd rodiny" + when { w -> "\nNěco vám přišlo!"; n > 0 -> "\n● $n nové"; else -> "" }, wave = w) {
+            tiles += Tile("📷\nOd rodiny" + when { w -> "\nNěco vám přišlo!"; n > 0 -> "\n$n nové"; else -> "" }, wave = w, count = n) {
                 FamilyMail.markOpened(this)
                 startActivity(Intent(this, FamilyMailActivity::class.java))
             }
@@ -498,7 +509,14 @@ class MainActivity : Activity() {
                     color = when { t.red -> fg; t.wave -> Ui.ACCENT; else -> Ui.BAD }))
                 // Stejná výška v řádku (MATCH_PARENT), aspoň 175 dp; při velkém písmu telefonu se zvětší, neusekne
                 tile.minimumHeight = dp(175)
-                row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                // Dlaždice s červeným kolečkem v pravém horním rohu (počet nových)
+                val cell = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
+                cell.addView(tile, android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+                if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
+                row.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (i == 0) marginEnd = dp(14)
                 })
             }
@@ -511,6 +529,28 @@ class MainActivity : Activity() {
         root.addView(Ui.button(this, "Pro rodinu", Ui.BG, Ui.MUTED, sp = 16f) {
             startActivity(Intent(this, DruhyNazorActivity::class.java))
         })
+    }
+
+    /** „1 nová zpráva“, „3 nové zprávy“, „5 nových zpráv“. */
+    private fun newSmsText(n: Int) = when {
+        n == 1 -> "1 nová zpráva"
+        n in 2..4 -> "$n nové zprávy"
+        else -> "$n nových zpráv"
+    }
+
+    /** Velké červené kolečko s bílým číslem (bílý okraj, ať je vidět i na modré dlaždici). */
+    private fun countBubble(n: Int): View = Ui.text(this, Badges.label(n), 24f, bold = true, center = true,
+        color = android.graphics.Color.WHITE).apply {
+        gravity = android.view.Gravity.CENTER
+        minWidth = dp(46); minHeight = dp(46)
+        setPadding(dp(10), 0, dp(10), 0)
+        includeFontPadding = false
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Ui.BAD); cornerRadius = dp(23).toFloat(); setStroke(dp(3), android.graphics.Color.WHITE)
+        }
+        elevation = dp(4).toFloat()
+        contentDescription = "Nové: $n"
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     /** Mávání ručičkou a jemné zvětšování dlaždice. Zastaví se samo, když dlaždice zmizí z obrazovky. */

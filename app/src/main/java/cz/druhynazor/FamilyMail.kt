@@ -101,6 +101,7 @@ object FamilyMail {
                 .put("mime", it.mime).put("cas", it.time).put("v", it.seen).put("s", it.heart))
         }
         prefs(ctx).edit().putString("polozky", arr.toString()).apply()
+        Badges.refresh(ctx)
     }
 
     fun unseen(ctx: Context) = if (enabled(ctx)) items(ctx).count { !it.seen } else 0

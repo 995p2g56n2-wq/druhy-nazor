@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikonka Nebojím se na ploše: Staňův obrázek s rukama, pod ním název, vpravo nahoře červené číslo nových zpráv. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ikona"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:contentDescription="Nebojím se"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ikona_plocha" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:shadowColor="#AA000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="Nebojím se"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/cislo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:background="@drawable/odznak"
+        android:gravity="center"
+        android:minWidth="30dp"
+        android:minHeight="30dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="7dp"
+        android:textColor="#FFFFFF"
+        android:textSize="17sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</FrameLayout>
