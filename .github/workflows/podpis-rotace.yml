@@ -1,0 +1,39 @@
+name: Jednorázově vyrobit rotaci podpisu
+
+# Dočasné: spustí se jednou, vyrobí app/podpis/rotace.lineage (potvrzení starého klíče,
+# že nový klíč je jeho nástupce) a pak se tento soubor smaže. Starý klíč bere z historie.
+on:
+  push:
+    branches: [claude/project-thread-myoeh1]
+    paths: [".github/workflows/podpis-rotace.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  rotace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Vyrobit rotaci
+        env:
+          KEYSTORE_B64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::warning::Tajný klíč ještě není nastavený."; exit 0; fi
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          git show 70ed401:zkusebni.keystore > "$RUNNER_TEMP/stary.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/novy.p12"
+          "$BT/apksigner" rotate --out rotace.lineage \
+            --old-signer --ks "$RUNNER_TEMP/stary.keystore" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android \
+              --set-installed-data true --set-shared-uid true --set-permission true --set-auth true --set-rollback false \
+            --new-signer --ks "$RUNNER_TEMP/novy.p12" --ks-pass env:KS_PASS --ks-key-alias nebojimse-test --key-pass env:KS_PASS
+          rm -f "$RUNNER_TEMP/stary.keystore" "$RUNNER_TEMP/novy.p12"
+          "$BT/apksigner" lineage --in rotace.lineage --print-certs -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rotace
+          path: rotace.lineage
+          if-no-files-found: ignore

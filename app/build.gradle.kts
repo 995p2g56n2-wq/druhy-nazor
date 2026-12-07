@@ -16,12 +16,8 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = rootProject.file("zkusebni.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
+        // Zkušební verzi podepisuje až GitHub novým tajným klíčem (build.yml, „Podepsat novým klíčem“).
+        // Starý klíč zkusebni.keystore byl veřejný, proto už v repozitáři není.
         // Klíč pro Google Play. Soubor ani hesla nejsou v repozitáři, dodá je GitHub
         // z tajných hodnot (Settings → Secrets). Bez nich se verze pro Google Play nesestaví.
         create("play") {
