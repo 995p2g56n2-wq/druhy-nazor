@@ -63,18 +63,40 @@ class PuzzlesTest {
     }
 
     @Test fun crosswordEveryDay() {
-        for (d in days) for (extra in 0..2) {
-            val cw = Puzzles.crossword(Puzzles.seed(d, extra))
-            assertEquals(cw.tajenka.length, cw.rows.size)
-            assertEquals(cw.rows.size, cw.rows.map { it.word }.toSet().size)
-            cw.rows.forEachIndexed { i, r ->
-                assertEquals("$d ${r.word}", cw.tajenka[i], r.word[r.pos])
-                assertTrue(r.start >= 0 && r.start + r.word.length <= Puzzles.CW_WIDTH)
-                val keys = Puzzles.keys(r.word, Random(i))
-                assertEquals(8, keys.size)
-                assertTrue(keys.toSet().containsAll(r.word.toSet()))
+        for (level in Puzzles.LEHKA..Puzzles.TEZKA) {
+            val clues = Puzzles.cluePool(level).toMap()
+            for (d in days) for (extra in 0..2) {
+                val cw = Puzzles.crossword(Puzzles.seed(d, extra), level)
+                assertEquals(cw.tajenka.length, cw.rows.size)
+                assertEquals(cw.rows.size, cw.rows.map { it.word }.toSet().size)
+                cw.rows.forEachIndexed { i, r ->
+                    assertEquals("$d ${r.word}", cw.tajenka[i], r.word[r.pos])
+                    assertEquals(clues[r.word], r.clue)
+                    assertTrue(r.start >= 0 && r.start + r.word.length <= Puzzles.CW_WIDTH)
+                    val keys = Puzzles.keys(r.word, Random(i), Puzzles.keyCount(level))
+                    assertEquals(Puzzles.keyCount(level), keys.size)
+                    assertTrue(keys.toSet().containsAll(r.word.toSet()))
+                }
             }
         }
+    }
+
+    @Test fun hardIsHarder() {
+        // Střední a Těžká mají jiné (těžší) nápovědy než Lehká a Těžká delší tajenky
+        val s = Puzzles.seed("2026-12-08", 0)
+        val easy = Puzzles.crossword(s, Puzzles.LEHKA)
+        val hard = Puzzles.crossword(s, Puzzles.TEZKA)
+        assertTrue(hard.tajenka.length >= 6)
+        assertTrue(GameWords.CLUES.all { (w, _) -> GameWords.HARD_CLUES.containsKey(w) })
+        assertTrue(GameWords.CLUES.count { (w, c) -> GameWords.HARD_CLUES[w] != c } > 200)
+        assertTrue(easy.rows.all { r -> GameWords.CLUES.toMap()[r.word] == r.clue })
+    }
+
+    @Test fun hardWordsAreClean() {
+        val words = GameWords.HARD_EXTRA.map { it.first }
+        assertEquals(words.size, words.toSet().size)
+        assertTrue(words.none { w -> GameWords.CLUES.any { it.first == w } })
+        assertTrue(words.all { w -> w.length in 3..7 && w.all { it.isUpperCase() } })
     }
 
     @Test fun allTajenkyComeRound() {

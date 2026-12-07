@@ -114,25 +114,39 @@ object Puzzles {
 
     data class Crossword(val tajenka: String, val rows: List<Row>)
 
-    fun crossword(seed: Long): Crossword {
-        val rnd = Random(seed)
-        val list = GameWords.TAJENKY.shuffled(Random(7)) // pevné zamíchané pořadí tajenek
+    /** Obtížnost křížovky (přání Staňi 7. 12.: „není to pro malé děcka“). */
+    const val LEHKA = 1
+    const val STREDNI = 2
+    const val TEZKA = 3
+
+    /** Slova s nápovědami podle obtížnosti: Lehká = jednoduché popisy, Střední a Těžká = těžší nápovědy a další slova. */
+    fun cluePool(level: Int): List<Pair<String, String>> =
+        if (level <= LEHKA) GameWords.CLUES
+        else GameWords.CLUES.map { (w, c) -> w to (GameWords.HARD_CLUES[w] ?: c) } + GameWords.HARD_EXTRA
+
+    /** Kolik písmen je na výběr: u Těžké víc, ať se nedá hádat. */
+    fun keyCount(level: Int) = if (level >= TEZKA) 12 else 8
+
+    fun crossword(seed: Long, level: Int = LEHKA): Crossword {
+        val rnd = Random(seed * 3 + level)
+        val tajenky = if (level >= TEZKA) GameWords.TAJENKY_LONG + GameWords.TAJENKY.filter { it.length >= 6 } else GameWords.TAJENKY
+        val list = tajenky.shuffled(Random(7L + level)) // pevné zamíchané pořadí tajenek
         // Každý den další tajenka v pořadí (opakují se až po projití všech), zadání navíc berou další v řadě
         var k = Math.floorMod(seed / 100 + seed % 100, list.size.toLong()).toInt()
         repeat(list.size) {
             val t = list[k]
-            build(t, rnd)?.let { return Crossword(t, it) }
+            build(t, rnd, cluePool(level))?.let { return Crossword(t, it) }
             k = (k + 1) % list.size
         }
         error("Žádná tajenka nejde postavit")
     }
 
-    private fun build(t: String, rnd: Random): List<Row>? {
+    private fun build(t: String, rnd: Random, pool: List<Pair<String, String>>): List<Row>? {
         val used = mutableSetOf<String>()
         val rows = mutableListOf<Row>()
         fun rec(i: Int): Boolean {
             if (i == t.length) return true
-            val cands = GameWords.CLUES.flatMap { (w, c) ->
+            val cands = pool.flatMap { (w, c) ->
                 if (w == t || w in used || w.length !in 3..7) emptyList<Row>()
                 else w.indices.filter { p -> w[p] == t[i] && p <= CW_COL && w.length - 1 - p <= CW_WIDTH - 1 - CW_COL }
                     .map { p -> Row(w, c, p) }
@@ -147,11 +161,11 @@ object Puzzles {
         return if (rec(0)) rows.toList() else null
     }
 
-    /** Písmena na tlačítka: všechna písmena slova a pár dalších, dohromady 8, zamíchaná. */
-    fun keys(word: String, rnd: Random): List<Char> {
+    /** Písmena na tlačítka: všechna písmena slova a pár dalších, dohromady [count], zamíchaná. */
+    fun keys(word: String, rnd: Random, count: Int = 8): List<Char> {
         val need = word.toSet().toMutableList()
         val extra = FILL.toSet().filter { it !in need }.shuffled(rnd)
-        val all = (need + extra.take(maxOf(0, 8 - need.size))).take(maxOf(8, need.size))
+        val all = (need + extra.take(maxOf(0, count - need.size))).take(maxOf(count, need.size))
         return all.shuffled(rnd)
     }
 }

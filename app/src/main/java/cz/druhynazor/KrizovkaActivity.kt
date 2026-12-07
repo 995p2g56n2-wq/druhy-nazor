@@ -18,6 +18,8 @@ class KrizovkaActivity : SeniorActivity() {
     private lateinit var speaker: Speaker
     private lateinit var cw: Puzzles.Crossword
     private var seed = 0L
+    private var level = Puzzles.STREDNI
+    private val game get() = GameProgress.krizGame(level)
     /** Kolik písmen má senior v každém řádku už vyplněno. */
     private lateinit var filled: IntArray
     private var active = 0
@@ -44,10 +46,11 @@ class KrizovkaActivity : SeniorActivity() {
     override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
 
     private fun load() {
-        seed = Puzzles.seed(Quiz.today(), GameProgress.extra(this, GameProgress.KRIZ))
-        cw = Puzzles.crossword(seed)
+        level = GameProgress.krizLevel(this)
+        seed = Puzzles.seed(Quiz.today(), GameProgress.extra(this, game))
+        cw = Puzzles.crossword(seed, level)
         filled = IntArray(cw.rows.size)
-        GameProgress.state(this, GameProgress.KRIZ).split(',').forEachIndexed { i, s ->
+        GameProgress.state(this, game).split(',').forEachIndexed { i, s ->
             if (i < filled.size) filled[i] = (s.toIntOrNull() ?: 0).coerceIn(0, cw.rows[i].word.length)
         }
         active = firstUnsolved() ?: 0
@@ -60,12 +63,12 @@ class KrizovkaActivity : SeniorActivity() {
         (cw.rows.indices.drop(from) + cw.rows.indices.take(from)).firstOrNull { !solved(it) }
 
     /** Tlačítka pro řádek jsou pořád stejná (nezamíchají se při každém ťuknutí). */
-    private fun keysFor(row: Int) = Puzzles.keys(cw.rows[row].word, Random(seed * 31 + row))
+    private fun keysFor(row: Int) = Puzzles.keys(cw.rows[row].word, Random(seed * 31 + row), Puzzles.keyCount(level))
 
     private fun build() {
         cellViews.clear(); keyViews.clear()
         val root = Ui.column(this, 14, 10).apply { setBackgroundColor(Ui.BG) }
-        root.addView(Ui.text(this, "✏️ Křížovka dne", 26f, bold = true, center = true))
+        // Bez nadpisu (je na tlačítku v Zábavě): mřížka, nápověda i písmena se vejdou na obrazovku najednou
 
         // Mřížka: 9 sloupců, tajenka v prostředním (žluté). Řádek se dá vybrat ťuknutím.
         val side = (resources.displayMetrics.widthPixels - dp(28)) / Puzzles.CW_WIDTH
@@ -88,21 +91,44 @@ class KrizovkaActivity : SeniorActivity() {
         status = Ui.text(this, "", 24f, bold = true, center = true, color = Ui.OK).also { root.addView(it) }
         clue = Ui.text(this, "", 22f, bold = true, center = true).also { root.addView(it) }
 
-        val kr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        repeat(8) { n ->
-            val b = FitButton(this, 0.72f).apply { setOnClickListener { press(n) } }
-            keyViews += b
-            kr.addView(b, LinearLayout.LayoutParams(0, dp(68), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+        // 8 písmen v jedné řadě, u Těžké 12 ve dvou řadách po 6
+        val count = Puzzles.keyCount(level)
+        val perRow = if (count > 8) count / 2 else count
+        val kr = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        (0 until count).chunked(perRow).forEach { idx ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            idx.forEach { n ->
+                val b = FitButton(this, 0.72f).apply { setOnClickListener { press(n) } }
+                keyViews += b
+                line.addView(b, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            kr.addView(line)
         }
         keyRow = kr
         root.addView(kr)
 
         hintBtn = Ui.button(this, "💡 Napovědět písmeno", Ui.CARD, Ui.ACCENT, sp = 20f) { hintLetter() }.also { root.addView(it) }
         nextBtn = Ui.button(this, "Ještě jedna křížovka", sp = 24f) {
-            GameProgress.nextExtra(this, GameProgress.KRIZ)
+            GameProgress.nextExtra(this, game)
             load(); build()
             speaker.say("Nová křížovka."); sayClue()
         }.apply { minHeight = dp(90) }.also { root.addView(it) }
+
+        // Obtížnost až úplně dole, mění se jen občas
+        root.addView(Ui.text(this, "Obtížnost:", 18f, center = true, color = Ui.MUTED))
+        // Obtížnost: tři tlačítka, vybrané je modré
+        val lv = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((n, name) in listOf(Puzzles.LEHKA to "Lehká", Puzzles.STREDNI to "Střední", Puzzles.TEZKA to "Těžká")) {
+            val on = n == level
+            lv.addView(Ui.button(this, name, if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 18f) {
+                if (n == level) return@button
+                GameProgress.setKrizLevel(this, n)
+                load(); build()
+                speaker.say("$name křížovka."); sayClue()
+            }.apply { setPadding(dp(4), dp(12), dp(4), dp(12)); contentDescription = "Obtížnost $name" },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        root.addView(lv)
 
         Ui.show(this, root, keep = false)
         update()
@@ -177,10 +203,10 @@ class KrizovkaActivity : SeniorActivity() {
     private fun fill() {
         val row = cw.rows[active]
         filled[active]++
-        GameProgress.save(this, GameProgress.KRIZ, filled.joinToString(","))
+        GameProgress.save(this, game, filled.joinToString(","))
         if (!solved(active)) { update(); return }
         if (done()) {
-            if (GameProgress.extra(this, GameProgress.KRIZ) == 0) GameProgress.setDone(this, GameProgress.KRIZ)
+            if (GameProgress.extra(this, game) == 0) GameProgress.setDone(this, game)
             update()
             speaker.say("Výborně! Tajenka je ${cw.tajenka.lowercase()}.")
             return
