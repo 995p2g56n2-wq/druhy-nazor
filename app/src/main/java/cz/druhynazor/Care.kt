@@ -73,10 +73,10 @@ object Care {
      * SMS rodině, že senior nepotvrdil léky z jednoho času. Všechny léky ze stejného času jdou v jedné SMS.
      * Názvy (jen se souhlasem) se přidají, jen když se pořád vejdou do jedné SMS, jinak jen čas.
      */
-    fun missedMedsSms(name: String, notConfirmed: String, took: String, him: String, time: String, names: List<String>): String {
+    fun missedMedsSms(name: String, notConfirmed: String, took: String, him: String, time: String, count: Int, names: List<String>): String {
         fun text(what: String) = "Nebojím se: $name zatím $notConfirmed, že si $took $what v $time. Zkuste $him zavolat."
-        val base = if (names.size == 1) "lék" else "léky"
-        val full = text("$base ${names.joinToString(", ")}".trimEnd())
+        val base = if (count <= 1) "lék" else "léky"
+        val full = text("$base ${names.joinToString(", ")}")
         return if (names.isNotEmpty() && SmsText.clean(full).length <= SmsText.ONE_SMS) full else text(base)
     }
 
@@ -304,7 +304,7 @@ object Care {
                     val prefsMain = Prefs(ctx)
                     Family.sms(ctx, missedMedsSms(prefsMain.seniorName,
                         g(prefsMain, "nepotvrdila", "nepotvrdil"), g(prefsMain, "vzala", "vzal"), g(prefsMain, "jí", "mu"),
-                        med.time, if (healthConsent(ctx)) group.map { it.name } else emptyList()))
+                        med.time, group.size, if (healthConsent(ctx)) group.map { it.name } else emptyList()))
                 }
             }
             "c" -> {
