@@ -72,4 +72,14 @@ object GameProgress {
 
     const val OSM = "osm"
     const val KRIZ = "kriz"
+
+    /** Vybraná obtížnost křížovky. Výchozí Střední (Lehká byla podle Staňi „pro malé děcka“). */
+    fun krizLevel(ctx: Context) = prefs(ctx).getInt("kriz_uroven", Puzzles.STREDNI)
+    fun setKrizLevel(ctx: Context, level: Int) = prefs(ctx).edit().putInt("kriz_uroven", level).apply()
+
+    /** Každá obtížnost má svůj dnešní stav (přepnutím se nic neztratí). */
+    fun krizGame(level: Int) = if (level == Puzzles.LEHKA) KRIZ else "$KRIZ$level"
+
+    /** Dnes vyluštěná křížovka v jakékoli obtížnosti. */
+    fun krizDoneToday(ctx: Context) = (Puzzles.LEHKA..Puzzles.TEZKA).any { doneToday(ctx, krizGame(it)) }
 }

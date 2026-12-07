@@ -78,7 +78,7 @@ object FunUi {
         card.addView(Ui.title(a, "🎲  Zábava",
             "Dlaždice Zábava na úvodní obrazovce. Po ťuknutí si vybere hru: Hádanka dne (každý den 3 otázky pro radost; " +
                 "nikdy neřekne „špatně“, jen „Skoro, správně je…“), Křížovka dne s tajenkou, Osmisměrka dne nebo Pexeso (12, 16 nebo 20 kartiček). " +
-                "Křížovka a osmisměrka jsou každý den nové. Vše funguje bez internetu a nic se nikam neposílá."))
+                "Křížovka a osmisměrka jsou každý den nové, křížovka má obtížnost Lehká, Střední nebo Těžká. Vše funguje bez internetu a nic se nikam neposílá."))
         card.addView(toggle(a, Quiz.ID, "Ukázat Zábavu na úvodní obrazovce", onChanged))
         if (!Quiz.enabled(a)) return card
         val last = Quiz.lastPlayed(a)

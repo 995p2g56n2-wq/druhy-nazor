@@ -106,7 +106,7 @@ class QuizActivity : SeniorActivity() {
         fun game(label: String, open: () -> Unit) =
             root.addView(Ui.button(this, label, Ui.CARD, Ui.ACCENT, sp = 25f) { open() }.apply { minHeight = dp(104) })
         game("🧩  Hádanka dne\n" + if (Quiz.doneToday(this)) "✅ dnes hotovo" else "● ${Quiz.PER_DAY} nové otázky") { startQuiz() }
-        game("✏️  Křížovka dne\n" + if (GameProgress.doneToday(this, GameProgress.KRIZ)) "✅ dnes hotovo" else "● nová s tajenkou") {
+        game("✏️  Křížovka dne\n" + if (GameProgress.krizDoneToday(this)) "✅ dnes hotovo" else "● nová s tajenkou") {
             startActivity(android.content.Intent(this, KrizovkaActivity::class.java))
         }
         game("🔤  Osmisměrka dne\n" + if (GameProgress.doneToday(this, GameProgress.OSM)) "✅ dnes hotovo" else "● nová") {
