@@ -12,7 +12,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import kotlin.concurrent.thread
-import kotlin.random.Random
 
 /**
  * Společný seznam podvodů pro všechny, kdo mají Postaráno.
@@ -236,7 +235,9 @@ object SharedList {
     /** Náhodné označení tohoto telefonu. Server podle něj pozná, že hlášení jsou od různých telefonů. Nic o člověku neříká. */
     private fun installId(ctx: Context): String {
         val p = prefs(ctx)
-        return p.getString("id", null) ?: (1..20).map { "abcdefghijkmnpqrstuvwxyz23456789"[Random.nextInt(32)] }
+        // Bezpečná náhoda (SecureRandom), aby se označení telefonu nedalo uhodnout ani napodobit
+        val rnd = java.security.SecureRandom()
+        return p.getString("id", null) ?: (1..20).map { "abcdefghijkmnpqrstuvwxyz23456789"[rnd.nextInt(32)] }
             .joinToString("").also { p.edit().putString("id", it).apply() }
     }
 

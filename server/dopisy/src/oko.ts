@@ -8,9 +8,11 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { STRANKA, MANIFEST, IKONY } from "./oko-stranka";
+import { prekroceno, type Omezovac } from "./limit";
 
 export interface OkoEnv {
   ANTHROPIC_API_KEY: string;
+  LIMIT_OKO?: Omezovac;
 }
 
 const CESTA = "/oko";
@@ -20,7 +22,8 @@ const POVOLENE_ADRESY = ["https://postarano-dopisy.fg95f6rkp6.workers.dev", "htt
 const STRANKY = "/zvedave-oko";
 /** Začátky obou zadání z aplikace (výběr věcí na fotce, povídání o vybrané věci). */
 const ZACATKY_ZADANI = ["Podívej se na fotku a vypiš", "Jsi průvodce zábavné vzdělávací aplikace."];
-const MAX_ZADANI = 8_000;
+/** Obě zadání z aplikace mají kolem 2 000 znaků, delší text sem aplikace nikdy nepošle. */
+const MAX_ZADANI = 4_000;
 const MAX_FOTKA = 3_000_000; // znaků base64, asi 2,2 MB
 /** Od 6. 12. 2026 levný model Haiku (asi 2 haléře za fotku místo 80). */
 const MODEL = "claude-haiku-5-5";
@@ -86,6 +89,7 @@ export async function oko(req: Request, env: OkoEnv): Promise<Response | null> {
   if (req.method !== "POST") return odpoved(origin, { ok: false, chyba: "neznama-adresa" }, 404);
   if (req.headers.get("x-oko") !== KLIC) return odpoved(origin, { ok: false, chyba: "klic" }, 403);
   if (!origin || !POVOLENE_ADRESY.includes(origin)) return odpoved(origin, { ok: false, chyba: "adresa" }, 403);
+  if (await prekroceno(env.LIMIT_OKO, req)) return odpoved(origin, { ok: false, chyba: "pretizeno" }, 429);
   if (!env.ANTHROPIC_API_KEY) return odpoved(origin, { ok: false, chyba: "nenastaveno" }, 503);
 
   let vstup: { zadani?: unknown; fotka?: unknown };
