@@ -1,41 +1,172 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BSG CAPITAL s.r.o.</title>
-<meta name="description" content="BSG CAPITAL s.r.o. vyvíjí a vydává mobilní aplikace, mimo jiné Postaráno – ochranu seniorů před podvody.">
-<link rel="stylesheet" href="/styles.css">
+<meta name="description" content="BSG CAPITAL s.r.o. vyvíjí a vydává mobilní aplikace a hry, mimo jiné Postaráno – ochranu seniorů před podvody.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a small software company, plain and trustworthy
+   IDEA a Swiss timetable board listing the studio's apps like departures
+   PICTURE a row of five phones, each screen showing one app's sign
+   COLOUR white ground, black ink, signal red #e4002b, one grey; night #0e0e0e
+   TYPE Archivo wide 800 for titles + Archivo for text
+   LAYOUT laptop: title across the top, phones full width beneath; phone: title, phones, list */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#111111,#f2f2f2);--soft:light-dark(#f1f1f1,#1c1c1c);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-<div class="wrap">
-<header><a class="brand" href="/">BSG CAPITAL s.r.o.</a></header>
-<main>
-<h1>BSG CAPITAL s.r.o.</h1>
-<p>Vyvíjíme a vydáváme mobilní aplikace pro Android.</p>
 
-<div class="card">
-<h2 style="margin-top:0">Postaráno</h2>
-<p>Aplikace, která chrání seniory před podvody. Hlídá podezřelé SMS, hovory, zprávy a dopisy a při podezření dá vědět rodině. Připomene léky a pomůže zavolat o pomoc.</p>
-<p><a href="/postarano/zasady">Zásady ochrany osobních údajů aplikace Postaráno</a></p>
-</div>
+<style>
+.top{border-top:8px solid var(--red);padding-block:14px;border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.brand{font-weight:800;font-stretch:112%;font-size:19px;text-decoration:none}
+.top nav{display:flex;flex-wrap:wrap;gap:4px 18px}
+.top nav a{text-decoration:none;padding:10px 0;font-size:16px}
+.top nav a:hover,.top nav a:focus-visible{color:var(--red)}
+</style>
+<header class="top band">
+  <div class="wrap">
+    <a class="brand" href="#">BSG CAPITAL</a>
+    <nav aria-label="Hlavní menu">
+      <a href="#aplikace">Aplikace</a>
+      <a href="#firma">O firmě</a>
+      <a href="#kontakt">Kontakt</a>
+    </nav>
+  </div>
+</header>
 
-<h2>Kontakt</h2>
-<div class="card">
-<dl>
-<dt>Firma</dt><dd>BSG CAPITAL s.r.o.</dd>
-<dt>Sídlo</dt><dd>Ovčačky 504/6, 691 46 Ladná</dd>
-<dt>IČO</dt><dd>04424778</dd>
-<dt>Zápis</dt><dd>Obchodní rejstřík u Krajského soudu v Brně, oddíl C, vložka 89860</dd>
-<dt>Jednatel</dt><dd>Stanislav Salajka</dd>
-<dt>E-mail</dt><dd><a href="mailto:info@bsgcapital.cz">info@bsgcapital.cz</a></dd>
-<dt>Telefon</dt><dd><a href="tel:+420773750795">+420 773 750 795</a></dd>
-<dt>Datová schránka</dt><dd>5jk9nxv</dd>
-</dl>
-<p class="muted" style="margin-bottom:0">Firma není plátcem DPH.</p>
-</div>
-</main>
-<footer>© 2026 BSG CAPITAL s.r.o. · <a href="/postarano/zasady">Zásady ochrany osobních údajů (Postaráno)</a></footer>
-</div>
+<style>
+.hero .wrap{display:grid;gap:clamp(20px,3vw,36px)}
+.hero h1{font-size:clamp(34px,5.2vw,52px);max-width:16em}
+.hero p{font-size:17px;max-width:38em;margin:0;color:var(--mute)}
+.phones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,2vw,24px);align-items:end}
+.ph{aspect-ratio:9/17;border:3px solid var(--ink);border-radius:clamp(14px,2.4vw,28px);padding:clamp(4px,.7vw,8px);background:var(--bg);position:relative}
+.ph:nth-child(odd){transform:translateY(-14px)}
+.ph .scr{height:100%;border-radius:clamp(9px,1.7vw,20px);display:grid;place-items:center;overflow:hidden}
+.ph svg{width:62%;height:auto}
+.ph span{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font-size:14px;color:var(--mute);white-space:nowrap}
+.phones{padding-bottom:40px}
+@media(max-width:600px){.phones{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:52px}.ph:nth-child(n+4){display:none}.ph:nth-child(odd){transform:none}}
+</style>
+<section class="hero band">
+  <div class="wrap">
+    <h1>Vyvíjíme mobilní aplikace a hry pro iPhone, Android a web</h1>
+    <p>BSG CAPITAL s.r.o. je česká firma z Ladné u Břeclavi. Navrhujeme, programujeme a provozujeme vlastní aplikace: hry, praktické pomocníky pro domácnost a nástroje pro seniory a jejich rodiny.</p>
+    <div class="phones" aria-hidden="true">
+      <div class="ph"><div class="scr" style="background:#e4002b"><svg viewBox="0 0 100 100"><text x="50" y="66" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="52" fill="#fff">42</text><rect x="18" y="78" width="64" height="6" rx="3" fill="#fff" opacity=".55"/><rect x="18" y="78" width="40" height="6" rx="3" fill="#fff"/></svg></div><span>Guesstimo</span></div>
+      <div class="ph"><div class="scr" style="background:#111"><svg viewBox="0 0 100 100"><path d="M24 80 L66 30" stroke="#c9a46b" stroke-width="7" stroke-linecap="round"/><path d="M66 30 l4 -12 l4 12 l12 4 l-12 4 l-4 12 l-4 -12 l-12 -4z" fill="#ffd34d"/><circle cx="30" cy="30" r="3" fill="#fff"/><circle cx="80" cy="70" r="2.5" fill="#fff"/></svg></div><span>Arkavor</span></div>
+      <div class="ph"><div class="scr" style="background:#1f7a3a"><svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="26" fill="#8a5a2b"/><circle cx="26" cy="44" r="10" fill="#8a5a2b"/><circle cx="74" cy="44" r="10" fill="#8a5a2b"/><ellipse cx="50" cy="60" rx="17" ry="13" fill="#e8c29a"/><circle cx="42" cy="48" r="3.5" fill="#111"/><circle cx="58" cy="48" r="3.5" fill="#111"/><path d="M43 64 q7 6 14 0" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div><span>Jungle Defense</span></div>
+      <div class="ph"><div class="scr" style="background:#e8e8e8"><svg viewBox="0 0 100 100"><path d="M12 22 h46 a8 8 0 0 1 8 8 v18 a8 8 0 0 1 -8 8 h-30 l-12 10 v-10 h-4 a8 8 0 0 1 -8 -8 v-18 a8 8 0 0 1 8 -8z" fill="#111"/><path d="M88 48 h-40 a8 8 0 0 0 -8 8 v14 a8 8 0 0 0 8 8 h26 l12 9 v-9 h2 a8 8 0 0 0 8 -8 v-14 a8 8 0 0 0 -8 -8z" fill="#e4002b"/><text x="35" y="45" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="16" fill="#fff">CZ</text><text x="68" y="69" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="16" fill="#fff">EN</text></svg></div><span>Tlumočník</span></div>
+      <div class="ph"><div class="scr" style="background:#1d3fa8"><svg viewBox="0 0 100 100"><path d="M50 12 l30 11 v22 c0 21 -13 34 -30 42 c-17 -8 -30 -21 -30 -42 v-22z" fill="#fff"/><path d="M36 50 l10 10 l19 -21" stroke="#1d3fa8" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span>Postaráno</span></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.apps{background:var(--soft)}
+.apps h2,.firm h2,.kontakt h2{font-size:clamp(30px,4vw,40px);margin-bottom:24px}
+.board{border-top:4px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) max-content;gap:6px 28px;padding:18px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 30%,transparent);align-items:baseline}
+.row b{font-size:20px;font-stretch:112%;font-weight:800}
+.row p{margin:0;max-width:60ch}
+.st{font-size:14px;white-space:nowrap;padding:3px 10px;border:1.5px solid var(--ink);border-radius:99px}
+.st.live{background:var(--red);border-color:var(--red);color:#fff}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) max-content}.row p{grid-column:1/-1}}
+</style>
+<section class="apps band" id="aplikace">
+  <div class="wrap">
+    <h2>Naše aplikace</h2>
+    <div class="board" id="board"></div>
+  </div>
+</section>
+
+<style>
+.firm .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,72px)}
+.firm p{margin:0 0 14px;max-width:62ch}
+.facts{margin:0;border-top:4px solid var(--line)}
+.facts div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 30%,transparent)}
+.facts dt{color:var(--mute)}
+.facts dd{margin:0}
+.en{color:var(--mute);font-size:15px}
+@media(max-width:760px){.firm .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="firm band" id="firma">
+  <div class="wrap">
+    <div>
+      <h2>O firmě</h2>
+      <p>BSG CAPITAL s.r.o. vznikla v roce 2015 a sídlí v Ladné na jižní Moravě. Vedle dalších činností se věnujeme vývoji softwaru: vlastním mobilním aplikacím a hrám, které vydáváme v App Store, Google Play a na webu.</p>
+      <p>Aplikace stavíme jednoduché a srozumitelné, aby je zvládl každý, od hráčů po seniory. Na každé pracujeme od návrhu přes vývoj až po provoz a podporu uživatelů.</p>
+      <p class="en" lang="en">BSG CAPITAL s.r.o. is a Czech company based in Ladná, South Moravia. We design, develop and publish our own mobile apps and games for iOS, Android and the web.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>Název</dt><dd>BSG CAPITAL s.r.o.</dd></div>
+      <div><dt>IČO</dt><dd>04424778</dd></div>
+      <div><dt>Sídlo</dt><dd>Ovčačky 504/6, 691 46 Ladná, Česká republika</dd></div>
+      <div><dt>Zápis</dt><dd>Obchodní rejstřík vedený Krajským soudem v Brně, oddíl C, vložka 89860</dd></div>
+      <div><dt>Jednatel</dt><dd>Stanislav Salajka</dd></div>
+      <div><dt>Založeno</dt><dd>30. 9. 2015</dd></div>
+      <div><dt>Datová schránka</dt><dd>5jk9nxv</dd></div>
+      <div><dt>DPH</dt><dd>Firma není plátcem DPH</dd></div>
+    </dl>
+  </div>
+</section>
+
+<style>
+.kontakt{background:var(--red);color:#fff}
+.kontakt .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:24px;align-items:end}
+.kontakt h2{margin:0}
+.kontakt .c{font-size:clamp(20px,2.4vw,26px);font-weight:700;font-stretch:112%;overflow-wrap:anywhere}
+.kontakt .c a{text-decoration-thickness:2px;text-underline-offset:4px}
+.kontakt small{display:block;font-size:14px;opacity:.85;margin-bottom:4px}
+</style>
+<section class="kontakt band" id="kontakt">
+  <div class="wrap">
+    <h2>Kontakt</h2>
+    <div><small>E-mail</small><div class="c"><a href="mailto:info@bsgcapital.cz">info@bsgcapital.cz</a></div></div>
+    <div><small>Telefon</small><div class="c"><a href="tel:+420773750795">+420 773 750 795</a></div></div>
+  </div>
+</section>
+
+<style>
+footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+</style>
+<footer class="band">
+  <div class="wrap">
+    <span>© <span id="yr">2026</span> BSG CAPITAL s.r.o., IČO 04424778, Ovčačky 504/6, 691 46 Ladná</span>
+    <span>Zapsáno u Krajského soudu v Brně, oddíl C, vložka 89860 · <a href="/postarano/zasady">Zásady ochrany osobních údajů (Postaráno)</a></span>
+  </div>
+</footer>
+
+<script>
+{
+  const apps=[
+    {n:'Guesstimo',d:'Denní hra na odhad čísel. Každý den nové otázky, žebříčky a ligy, ve kterých se postupuje i sestupuje.',s:'Hraje se na webu',live:true},
+    {n:'Maystro',d:'Aplikace pro řemeslníky, která jim ulehčí každodenní práci: poptávky, nabídky a zakázky na jednom místě. Začínáme u truhlářů.',s:'Ve vývoji'},
+    {n:'Postaráno',d:'Chrání seniory před podvody. Hlídá podezřelé SMS, hovory, zprávy a dopisy a při podezření dá vědět rodině. Připomene léky a pomůže zavolat o pomoc.',s:'Pro Android',link:'/postarano/zasady',lt:'Zásady ochrany osobních údajů'},
+    {n:'Tlumočník',d:'Hlasový překladač pro dva lidi u jednoho telefonu. Klepnout, mluvit, klepnout a druhý slyší překlad.',s:'Ve vývoji'},
+    {n:'Arkavor',d:'Tahová obranná hra ze světa kouzelníků.',s:'Ve vývoji'},
+    {n:'Wandoryx',d:'Souboje kouzelníků: skládání vlastních kouzel, dílna na hůlky a světový žebříček.',s:'Ve vývoji'},
+    {n:'Jungle Defense',d:'Obranná hra z džungle, ve které bráníte území s partou opic.',s:'Ve vývoji'},
+    {n:'Zvědavé oko',d:'Namiřte fotoaparát na předmět nebo rostlinu a dozvíte se, kdo ho vynalezl, kdy a pár zajímavostí.',s:'Ve vývoji'}
+  ];
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('board').innerHTML=apps.map(a=>`<div class="row"><b>${esc(a.n)}</b><p>${esc(a.d)}${a.link?` <a href="${esc(a.link)}">${esc(a.lt)}</a>`:''}</p><span class="st${a.live?' live':''}">${esc(a.s)}</span></div>`).join('');
+  document.getElementById('yr').textContent=new Date().getFullYear();
+}
+</script>
 </body>
 </html>
