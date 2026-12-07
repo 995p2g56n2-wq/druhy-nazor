@@ -70,6 +70,21 @@ object Puzzles {
         return (0..n).map { r1 + sr * it to c1 + sc * it }
     }
 
+    /**
+     * Přejetí prstem: z políčka, kde prst začal, a posunu prstu (v políčkách, může být nepřesný)
+     * vybere nejbližší z 8 směrů a délku. Senior nemusí táhnout přesně, šikmo stačí „zhruba šikmo“.
+     */
+    fun snap(r0: Int, c0: Int, dCols: Float, dRows: Float): List<Pair<Int, Int>> {
+        val angle = Math.atan2(dRows.toDouble(), dCols.toDouble())
+        val k = Math.floorMod(Math.round(angle / (Math.PI / 4)).toInt(), 8)
+        val dc = Math.round(Math.cos(k * Math.PI / 4)).toInt()
+        val dr = Math.round(Math.sin(k * Math.PI / 4)).toInt()
+        val along = (dCols * dc + dRows * dr) / (if (dr != 0 && dc != 0) 2f else 1f)
+        var n = maxOf(0, Math.round(along))
+        while (n > 0 && (r0 + dr * n !in 0 until WS_SIZE || c0 + dc * n !in 0 until WS_SIZE)) n--
+        return (0..n).map { r0 + dr * it to c0 + dc * it }
+    }
+
     /** Které z hledaných slov je na této přímce (i když senior ťukl napřed na konec)? */
     fun wordAt(ws: WordSearch, cells: List<Pair<Int, Int>>, found: Set<String>): String? {
         val s = cells.joinToString("") { ws.grid[it.first][it.second].toString() }

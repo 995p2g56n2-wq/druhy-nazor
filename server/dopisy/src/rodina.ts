@@ -254,7 +254,9 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<li>Uložte si tuhle stránku na plochu. Návod je hned níž.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li></ol>`;
-    const html = STRANKA.replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
+    // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
+    const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -329,6 +331,8 @@ video.nahled{width:100%;max-height:360px;background:#000}img.nahled{max-width:10
 .stav{font-weight:700;margin-top:10px}.ok{color:var(--ok)}.chyba{color:var(--bad)}
 li{margin:8px 0;list-style:none}ul{padding:0;margin:0}ol{padding-left:22px;margin:6px 0}ol li{list-style:decimal;margin:4px 0}
 summary{cursor:pointer;font-size:19px}
+.srdce{border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card))}.srdce b{font-size:22px}.srdce p{margin:4px 0}
+li .srd{color:var(--bad);font-weight:700}
 [hidden]{display:none!important}.meric{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px;border-radius:14px;background:var(--bg);border:2px solid var(--bad)}
 .meric canvas{flex:1 1 0;min-width:0;height:56px;display:block}.meric b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:20px;color:var(--bad)}
 .tecka{flex:none;width:16px;height:16px;border-radius:50%;background:var(--bad);animation:blik 1s infinite}
@@ -346,6 +350,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
+<div class="card srdce" id="srdce" hidden></div>
 <div class="card">{{CO_SE_DEJE}}</div>
 
 <details class="card" id="ulozit" open>
@@ -508,7 +513,8 @@ async function zmensit(soubor, el) {
   const url = URL.createObjectURL(soubor);
   const v = document.createElement("video"); v.playsInline = true; v.src = url;
   await new Promise((ok, chyba) => { v.onloadedmetadata = ok; v.onerror = chyba; });
-  const k = Math.min(1, 1280 / Math.max(v.videoWidth || 1280, v.videoHeight || 720));
+  // 960 bodů stačí na telefon a telefon rodiny to zvládne plynule (1280 se na iPhonu sekalo)
+  const k = Math.min(1, 960 / Math.max(v.videoWidth || 960, v.videoHeight || 540));
   const c = document.createElement("canvas");
   c.width = Math.round((v.videoWidth || 1280) * k / 2) * 2; c.height = Math.round((v.videoHeight || 720) * k / 2) * 2;
   const g = c.getContext("2d");
@@ -521,7 +527,7 @@ async function zmensit(soubor, el) {
     cil.stream.getAudioTracks().forEach((t) => proud.addTrack(t));
   } catch (e) { }
   const typ = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4;codecs=avc1,mp4a", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
-  const r = new MediaRecorder(proud, Object.assign({ videoBitsPerSecond: 1000000, audioBitsPerSecond: 64000 }, typ ? { mimeType: typ } : {}));
+  const r = new MediaRecorder(proud, Object.assign({ videoBitsPerSecond: 1500000, audioBitsPerSecond: 64000 }, typ ? { mimeType: typ } : {}));
   const casti = [];
   r.ondataavailable = (e) => { if (e.data.size) casti.push(e.data); };
   const hotovo = new Promise((ok) => { r.onstop = ok; });
@@ -532,7 +538,8 @@ async function zmensit(soubor, el) {
     g.drawImage(v, 0, 0, c.width, c.height);
     stav(el, "Zmenšuji video… " + Math.min(100, Math.round(100 * v.currentTime / konec)) + " %", true);
     if (v.currentTime >= konec || v.ended) { bezi = false; v.pause(); r.state === "recording" && r.stop(); return; }
-    requestAnimationFrame(kresli);
+    // Kreslit každý opravdový snímek videa (plynulé), jinak aspoň podle obrazovky
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(kresli); else requestAnimationFrame(kresli);
   };
   v.onended = () => { if (bezi) { bezi = false; r.state === "recording" && r.stop(); } };
   await ctx.resume().catch(() => {});
@@ -550,7 +557,9 @@ $("video").addEventListener("change", async () => {
   videoDelka = await delkaVidea(url);
   $("videoNahled").src = url; $("videoNahled").hidden = false;
   const typOk = VIDEO_TYPY.includes((f.type || "").split(";")[0].toLowerCase());
-  const potrebaZmensit = f.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk;
+  // Video z iPhonu (.mov) bývá v HEVC/HDR, které starší Android přehrává trhaně: vždycky převést
+  const zIphonu = (f.type || "").toLowerCase().startsWith("video/quicktime");
+  const potrebaZmensit = f.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk || (zIphonu && umiZmensit());
   if (potrebaZmensit && !umiZmensit() && (f.size > VIDEO_MAX || !typOk)) {
     video = null; stav($("videoStav"), "Video je moc velké a tento prohlížeč ho neumí zmenšit. Zkuste kratší video nebo prohlížeč Chrome.", false); return;
   }
@@ -562,7 +571,8 @@ $("videoPoslat").addEventListener("click", async () => {
   const b = $("videoPoslat"); b.disabled = true;
   let soubor = video, jmeno = video.name || "video";
   const typOk = VIDEO_TYPY.includes((video.type || "").split(";")[0].toLowerCase());
-  if ((video.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk) && umiZmensit()) {
+  const zIphonu = (video.type || "").toLowerCase().startsWith("video/quicktime");
+  if ((video.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk || zIphonu) && umiZmensit()) {
     try {
       $("videoNahled").pause();
       soubor = await zmensit(video, $("videoStav"));
@@ -654,21 +664,39 @@ $("textPoslat").addEventListener("click", async () => {
   $("textPoslat").disabled = false;
 });
 
-// Co už odešlo
+// Co už odešlo + srdíčka od seniora nahoře
+const srdceText = {{SRDCE_JSON}};
+const CO = { foto: "📷 Fotka", video: "🎬 Video", hlas: "🎤 Hlasový vzkaz", text: "✍️ Vzkaz" };
 function kdy(ms) { const d = new Date(ms); return d.toLocaleDateString("cs-CZ") + " " + d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }); }
 async function nacist() {
   try {
     const j = await (await fetch(zaklad + "/stav", { cache: "no-store" })).json();
     const ul = $("seznam"); ul.innerHTML = "";
+    // Srdíčka za posledních 7 dní ukázat hned pod nadpisem
+    const tyden = Date.now() - 7 * 864e5;
+    const srdce = j.polozky.filter((p) => p.srdce && p.srdce > tyden);
+    const box = $("srdce"); box.innerHTML = "";
+    if (srdce.length) {
+      const h = document.createElement("b"); h.textContent = "❤️ " + srdceText; box.appendChild(h);
+      for (const p of srdce) {
+        const r = document.createElement("p");
+        r.textContent = "na " + (CO[p.druh] || p.druh) + (p.popis ? " „" + p.popis.slice(0, 40) + "“" : "") + " · " + kdy(p.srdce);
+        box.appendChild(r);
+      }
+    }
+    box.hidden = !srdce.length;
     if (!j.polozky.length) { ul.innerHTML = '<li class="muted">Zatím nic.</li>'; return; }
     for (const p of j.polozky) {
       const li = document.createElement("li");
-      const co = { foto: "📷 Fotka", video: "🎬 Video", hlas: "🎤 Hlasový vzkaz", text: "✍️ Vzkaz" }[p.druh] || p.druh;
-      li.textContent = co + " · " + p.od + " · " + kdy(p.cas) + " · " + (p.videno ? "viděno ✓" : "zatím neviděno") + (p.srdce ? " · ❤️ srdíčko" : "");
+      li.textContent = (CO[p.druh] || p.druh) + " · " + p.od + " · " + kdy(p.cas) + " · " + (p.videno ? "viděno ✓" : "zatím neviděno");
+      if (p.srdce) { const sp = document.createElement("span"); sp.className = "srd"; sp.textContent = " · ❤️ srdíčko"; li.appendChild(sp); }
       ul.appendChild(li);
     }
   } catch (e) { }
 }
 $("obnovit").addEventListener("click", nacist);
 nacist();
+// Když je stránka otevřená, každou minutu se podívat, jestli nepřišlo srdíčko
+setInterval(() => { if (!document.hidden) nacist(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) nacist(); });
 </script></body></html>`;

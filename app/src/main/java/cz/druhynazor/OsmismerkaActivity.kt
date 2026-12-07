@@ -17,6 +17,8 @@ class OsmismerkaActivity : SeniorActivity() {
     private lateinit var ws: Puzzles.WordSearch
     private val found = mutableSetOf<String>()
     private var first: Pair<Int, Int>? = null
+    /** Políčka, přes která teď senior táhne prstem (jako když škrtá tužkou). */
+    private var drag: List<Pair<Int, Int>> = emptyList()
     private var hint: Pair<Int, Int>? = null
 
     private val cells = mutableMapOf<Pair<Int, Int>, FitButton>()
@@ -30,7 +32,7 @@ class OsmismerkaActivity : SeniorActivity() {
         speaker = Speaker(this)
         load()
         build()
-        speaker.say(if (done()) "Dnešní osmisměrka je hotová." else "Osmisměrka. Najděte ${ws.words.size} slov. Ťukněte na první a pak na poslední písmeno slova.")
+        speaker.say(if (done()) "Dnešní osmisměrka je hotová." else "Osmisměrka. Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, jako byste ho škrtali tužkou. Nebo ťukněte na první a pak na poslední písmeno.")
     }
 
     override fun onPause() { super.onPause(); speaker.stop() }
@@ -70,7 +72,7 @@ class OsmismerkaActivity : SeniorActivity() {
 
         // Políčka jsou čtvercová a vyplní celou šířku displeje
         val side = (resources.displayMetrics.widthPixels - dp(28)) / Puzzles.WS_SIZE
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val grid = DragGrid().apply { orientation = LinearLayout.VERTICAL }
         for (r in 0 until Puzzles.WS_SIZE) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (c in 0 until Puzzles.WS_SIZE) {
@@ -98,7 +100,7 @@ class OsmismerkaActivity : SeniorActivity() {
         for ((p, b) in cells) {
             val ch = ws.grid[p.first][p.second].toString()
             when {
-                p == first -> b.show(ch, Ui.ACCENT, Color.WHITE)
+                p == first || p in drag -> b.show(ch, Ui.ACCENT, Color.WHITE)
                 p in foundCells -> b.show(ch, Ui.OK_SOFT, Ui.OK, stroke = Ui.OK)
                 p == hint -> b.show(ch, Ui.WARN_SOFT, Ui.INK, stroke = Ui.WARN)
                 else -> b.show(ch, Ui.CARD, Ui.INK)
@@ -116,7 +118,7 @@ class OsmismerkaActivity : SeniorActivity() {
             text = when {
                 done() -> "🎉 Výborně! Všechna slova nalezena."
                 first != null -> "Teď ťukněte na poslední písmeno slova."
-                found.isEmpty() -> "Najděte ${ws.words.size} slov. Ťukněte na první a pak na poslední písmeno."
+                found.isEmpty() -> "Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, nebo ťukněte na první a poslední písmeno."
                 else -> "Nalezeno ${found.size} ze ${ws.words.size}"
             }
             setTextColor(if (done()) Ui.OK else Ui.MUTED)
@@ -136,8 +138,13 @@ class OsmismerkaActivity : SeniorActivity() {
             // Neleží v jedné řadě: bereme to jako nový začátek
             first = p; update(); return
         }
-        val w = Puzzles.wordAt(ws, line, found)
         first = null
+        check(line)
+    }
+
+    /** Je na vybraných políčkách (ťuknutím nebo tažením) některé hledané slovo? */
+    private fun check(line: List<Pair<Int, Int>>) {
+        val w = Puzzles.wordAt(ws, line, found)
         if (w != null) {
             found += w
             hint = null
@@ -151,6 +158,64 @@ class OsmismerkaActivity : SeniorActivity() {
             update()
             status?.text = "Tohle není žádné z hledaných slov. Zkuste to znovu."
             speaker.say("Zkuste to znovu.")
+        }
+    }
+
+    /**
+     * Mřížka, přes kterou jde přejet prstem. Krátké ťuknutí dál funguje jako dřív (projde na písmeno),
+     * jakmile se prst pohne o kus dál, mřížka si tah vezme a ukazuje modře, co senior „škrtá“.
+     */
+    private inner class DragGrid : LinearLayout(this@OsmismerkaActivity) {
+        private var downX = 0f
+        private var downY = 0f
+        private var start: Pair<Int, Int>? = null
+        private var dragging = false
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+
+        private fun cellW() = width.toFloat() / Puzzles.WS_SIZE
+        private fun cellH() = height.toFloat() / Puzzles.WS_SIZE
+        private fun cellAt(x: Float, y: Float) =
+            (y / cellH()).toInt().coerceIn(0, Puzzles.WS_SIZE - 1) to (x / cellW()).toInt().coerceIn(0, Puzzles.WS_SIZE - 1)
+
+        override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = ev.x; downY = ev.y; dragging = false
+                    start = cellAt(ev.x, ev.y)
+                    // Na mřížce prst škrtá, obrazovka se pod ním neposouvá
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                android.view.MotionEvent.ACTION_MOVE ->
+                    if (!dragging && Math.hypot((ev.x - downX).toDouble(), (ev.y - downY).toDouble()) > maxOf(slop.toFloat(), cellW() * 0.45f)) {
+                        dragging = true
+                        if (!done()) { first = null; hint = null }
+                        return true
+                    }
+            }
+            return false
+        }
+
+        override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+            val s = start ?: return false
+            if (done()) return true
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    // Posun počítaný od středu políčka, kde prst začal
+                    val dCols = (ev.x - (s.second + 0.5f) * cellW()) / cellW()
+                    val dRows = (ev.y - (s.first + 0.5f) * cellH()) / cellH()
+                    val path = Puzzles.snap(s.first, s.second, dCols, dRows)
+                    if (path != drag) { drag = path; update() }
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val path = drag
+                    drag = emptyList(); dragging = false; start = null
+                    if (path.size >= 2) check(path) else update()
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    drag = emptyList(); dragging = false; start = null; update()
+                }
+            }
+            return true
         }
     }
 

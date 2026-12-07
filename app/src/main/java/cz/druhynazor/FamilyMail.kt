@@ -167,6 +167,8 @@ object FamilyMail {
         return try {
             if (!register(ctx)) return -1
             sendLinks(ctx)
+            // Srdíčka, která se dřív neodeslala (třeba bez internetu)
+            pendingHearts(ctx).forEach { sendSeen(ctx, it, true) }
             val p = prefs(ctx)
             val after = p.getLong("posledni", 0L)
             val res = json(call(ctx, "GET", "/rodina/nove?po=$after")) ?: return -1
@@ -276,10 +278,25 @@ object FamilyMail {
         if (item.seen && (!heart || item.heart)) return
         save(ctx, list.map { if (it.id == id) it.copy(seen = true, heart = it.heart || heart) else it })
         val app = ctx.applicationContext
-        Thread {
-            try { json(call(app, "POST", "/rodina/videno", JSONObject().put("id", id).put("srdce", heart).toString())) }
-            catch (e: Exception) { Log.w("DruhyNazor", "Od rodiny: viděno se neodeslalo", e) }
-        }.start()
+        // Srdíčko si zapamatovat, dokud ho server nepotvrdí (bez internetu by se ztratilo)
+        if (heart) pendingHearts(app, add = id)
+        Thread { sendSeen(app, id, heart) }.start()
+    }
+
+    private fun sendSeen(app: Context, id: String, heart: Boolean): Boolean {
+        val ok = try { json(call(app, "POST", "/rodina/videno", JSONObject().put("id", id).put("srdce", heart).toString()))?.optBoolean("ok") == true }
+            catch (e: Exception) { Log.w("DruhyNazor", "Od rodiny: viděno se neodeslalo", e); false }
+        if (ok && heart) pendingHearts(app, remove = id)
+        return ok
+    }
+
+    @Synchronized
+    private fun pendingHearts(ctx: Context, add: String? = null, remove: String? = null): Set<String> {
+        val p = prefs(ctx)
+        val set = (p.getStringSet("srdce_cekaji", emptySet()) ?: emptySet()).toMutableSet()
+        add?.let { set += it }; remove?.let { set -= it }
+        if (add != null || remove != null) p.edit().putStringSet("srdce_cekaji", set).apply()
+        return set
     }
 
     // ---------- Pravidelná kontrola ----------
