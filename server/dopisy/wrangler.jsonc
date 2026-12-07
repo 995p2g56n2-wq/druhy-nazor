@@ -11,8 +11,15 @@
   "vars": { "POSTARANO_KLIC": "postarano-dopisy-v1", "NTFY_TEMA": "postarano-kredit-82fca67bc1" },
   // Od rodiny: každý senior má malou schránku na fotky a vzkazy od rodiny (Durable Object se SQLite,
   // funguje i v bezplatném tarifu Cloudflare, nic se nemusí zakládat ručně).
-  "durable_objects": { "bindings": [{ "name": "SCHRANKY", "class_name": "RodinnaSchranka" }] },
-  "migrations": [{ "tag": "rodina-v1", "new_sqlite_classes": ["RodinnaSchranka"] }],
+  "durable_objects": { "bindings": [
+    { "name": "SCHRANKY", "class_name": "RodinnaSchranka" },
+    // Přesné počítadlo dotazů z jedné adresy (limit.ts), jen v paměti
+    { "name": "POCITADLA", "class_name": "Pocitadlo" }
+  ] },
+  "migrations": [
+    { "tag": "rodina-v1", "new_sqlite_classes": ["RodinnaSchranka"] },
+    { "tag": "pocitadla-v1", "new_sqlite_classes": ["Pocitadlo"] }
+  ],
   // Ochrana kreditu: z jedné internetové adresy nejvýš tolik dotazů za minutu (period smí být jen 10 nebo 60).
   // Senior čte jeden dopis za čas, Zvědavé oko jednu fotku za čas, takže běžné používání na limit nenarazí.
   "ratelimits": [

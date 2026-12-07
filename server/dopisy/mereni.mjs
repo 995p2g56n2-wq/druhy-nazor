@@ -24,6 +24,8 @@ for (const rezim of rezimy) {
   let dobre = 0, celkem = 0;
   console.log(`\n=== ${rezim} ===`);
   for (const d of dopisy) {
+    // Server pustí z jedné adresy nejvýš 10 dopisů za minutu (limit.ts), proto pauza
+    await new Promise((ok) => setTimeout(ok, 6_500));
     const r = await fetch(`${url}/dopis`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-postarano": "postarano-dopisy-v1" },

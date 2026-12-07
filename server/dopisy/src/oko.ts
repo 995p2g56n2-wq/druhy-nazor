@@ -8,9 +8,9 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { STRANKA, MANIFEST, IKONY } from "./oko-stranka";
-import { prekroceno, type Omezovac } from "./limit";
+import { prekroceno, type Omezovac, type LimitEnv } from "./limit";
 
-export interface OkoEnv {
+export interface OkoEnv extends LimitEnv {
   ANTHROPIC_API_KEY: string;
   LIMIT_OKO?: Omezovac;
 }
@@ -89,7 +89,7 @@ export async function oko(req: Request, env: OkoEnv): Promise<Response | null> {
   if (req.method !== "POST") return odpoved(origin, { ok: false, chyba: "neznama-adresa" }, 404);
   if (req.headers.get("x-oko") !== KLIC) return odpoved(origin, { ok: false, chyba: "klic" }, 403);
   if (!origin || !POVOLENE_ADRESY.includes(origin)) return odpoved(origin, { ok: false, chyba: "adresa" }, 403);
-  if (await prekroceno(env.LIMIT_OKO, req)) return odpoved(origin, { ok: false, chyba: "pretizeno" }, 429);
+  if (await prekroceno(env, env.LIMIT_OKO, "oko", 20, req)) return odpoved(origin, { ok: false, chyba: "pretizeno" }, 429);
   if (!env.ANTHROPIC_API_KEY) return odpoved(origin, { ok: false, chyba: "nenastaveno" }, 503);
 
   let vstup: { zadani?: unknown; fotka?: unknown };
