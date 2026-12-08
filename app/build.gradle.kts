@@ -11,8 +11,8 @@ android {
         applicationId = "cz.druhynazor.test"
         minSdk = 29
         targetSdk = 36
-        versionCode = 75
-        versionName = "0.75-zkusebni"
+        versionCode = 76
+        versionName = "0.76-zkusebni"
     }
 
     signingConfigs {
