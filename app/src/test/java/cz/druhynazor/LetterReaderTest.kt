@@ -362,8 +362,19 @@ CELKEM (nejedná se o částku k úhradě) 386,00 80,00 466,00""", )
         assertEquals(ScamCheck.Level.OK, l.level)
         assertTrue(l.directDebit)
         assertEquals(46600L, l.amount)
+        // Staňa 8. 12.: nesmí říct „za internet a telefon“, je to satelitní televize
+        assertEquals("satelitní televizi", l.what)
         assertEquals("Nevypadá to jako podvod.", LetterReader.verdict(l))
         assertEquals("Nic neplaťte, peníze si firma strhne z účtu sama.", LetterReader.todo(l, today))
         assertTrue(!LetterReader.needsFamily(l))
+    }
+
+    /** Neznámá firma: „zákaznický telefon“ a „internetová televize“ neznamenají fakturu za telefon a internet. */
+    @Test fun oborSeNehadaZVolnychSlov() {
+        val l = show("""Satelit Plus s.r.o.
+Faktura za předplatné, k úhradě 299 Kč, splatnost 15.12.2026.
+Aktivujte si internetovou televizi zdarma. Zákaznický telefon 800 123 456.
+Účet 19-2000145399/0800""")
+        assertEquals(null, l.what)
     }
 }

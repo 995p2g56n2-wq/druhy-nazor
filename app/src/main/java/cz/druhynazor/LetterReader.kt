@@ -165,7 +165,9 @@ object LetterReader {
         r("daň z nemovit|dan z nemovit") to "daň z nemovitosti",
         r("nájemné|najemne|\\bnájem") to "nájem",
         r("pojistné|pojistne|pojištění|pojisteni") to "pojištění",
-        r("telefon|mobilní služb|mobilni sluzb|internet") to "telefon a internet",
+        // Jen jasná slova o službě. Samotné „internet“ nebo „telefon“ bývá v každé faktuře
+        // („internetová televize“, „zákaznický telefon“), z toho se obor hádat nesmí.
+        r("mobilní služb|mobilni sluzb|telefonní služb|telefonni sluzb|mobilní tarif|mobilni tarif|připojení k internetu|pripojeni k internetu|internetové připojení|internetove pripojeni|internetové služb|internetove sluzb|pevná linka|pevna linka") to "telefon a internet",
     )
 
     // ---------- Znaky podvodu ----------
