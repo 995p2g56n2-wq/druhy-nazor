@@ -200,6 +200,18 @@ object SharedList {
         prefs(ctx).edit().putString("subj_$key", o.toString()).apply()
     }
 
+    /**
+     * Senior po hovoru klepl ANO (chtěl peníze nebo kód). Zapamatuje číslo volajícího, aby ho rodina
+     * mohla potvrdit jako podvod. Vrací klíč otázky pro rodinu, nebo null (skryté číslo, krátké číslo, někdo z rodiny).
+     */
+    fun rememberCall(ctx: Context, number: String?): String? {
+        val n = reportableNumber(number) ?: return null
+        if (Prefs(ctx).familyByNumber(number) != null) return null
+        val key = Verdicts.keyForCall(n)
+        prefs(ctx).edit().putString("subj_$key", JSONObject().put("n", n).toString()).apply()
+        return key
+    }
+
     /** Rodina rozhodla: zapamatovat si to v telefonu a nahlásit do společného seznamu. Vrací true, když bylo co hlásit. */
     fun onVerdict(ctx: Context, key: String, scam: Boolean): Boolean {
         val p = prefs(ctx)

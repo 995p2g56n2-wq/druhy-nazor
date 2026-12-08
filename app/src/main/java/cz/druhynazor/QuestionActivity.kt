@@ -47,8 +47,11 @@ class QuestionActivity : SeniorActivity() {
 
     private fun answerYes() {
         val prefs = Prefs(this)
-        Family.notify(this, "${prefs.seniorName}: po hovoru potvrdila, že chtěl peníze nebo kód",
-            "Číslo: ${number.ifBlank { "skryté" }}. Zavolejte jí co nejdřív.")
+        // Rodina dostane otázku ANO / NE. Když odpoví NE (podvod), číslo si telefon zapamatuje
+        // (příště červené varování nebo blokování) a nahlásí ho do společného seznamu.
+        val key = SharedList.rememberCall(this, number)
+        Family.notify(this, "${prefs.seniorName}: po hovoru ${Care.g(prefs, "potvrdila", "potvrdil")}, že chtěl peníze nebo kód",
+            "Číslo: ${number.ifBlank { "skryté" }}. Zavolejte ${Care.g(prefs, "jí", "mu")} co nejdřív.", reviewKey = key)
 
         val root = Ui.column(this, 24, 22).apply {
             setBackgroundColor(Ui.BAD)
