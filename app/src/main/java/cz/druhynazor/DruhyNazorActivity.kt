@@ -49,6 +49,8 @@ class DruhyNazorActivity : SeniorActivity() {
             if (!permOk) {
                 root.addView(Ui.text(this, "Zprávy se ukážou, až rodina dokončí nastavení.", 19f, color = Ui.MUTED))
             } else {
+                // Staňa 8. 12.: nová SMS šla napsat jen přes Kontakty, pro seniora moc složité
+                root.addView(Ui.button(this, "✏️  Napsat novou zprávu", sp = 22f) { FamilyUi.pick(this, FamilyUi.REQ_PICK_SMS) })
                 val list = SmsStore.latest(this)
                 if (list.isEmpty()) root.addView(Ui.text(this, "Zatím žádné zprávy.", 19f, color = Ui.MUTED))
                 for (sms in list) root.addView(messageRow(sms))
