@@ -138,8 +138,13 @@ object FamilyUi {
         if (prefs.testSent && canSms(a)) Family.sendSms(a, phone, welcomeText(prefs), maxParts = 2)
     }
 
-    /** Výsledek z výběru kontaktu. Vrací true, když šlo o něj. */
-    fun onResult(a: Activity, requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+    /**
+     * Výsledek z výběru kontaktu. Vrací true, když šlo o něj.
+     * Staňa 8. 12.: u dědy se při posouvání seznamu omylem ťuklo na jiného člověka a hned se uložil.
+     * Proto se teď nejdřív velkým písmem zeptáme, jestli je to opravdu on. Teprve po Ano se uloží
+     * a odejde SMS. [onAdded] se zavolá až po potvrzení.
+     */
+    fun onResult(a: Activity, requestCode: Int, resultCode: Int, data: Intent?, onAdded: () -> Unit): Boolean {
         if (requestCode != REQ_PICK) return false
         val uri = data?.data
         if (resultCode != Activity.RESULT_OK || uri == null) return true
@@ -150,12 +155,30 @@ object FamilyUi {
                 if (c.moveToFirst()) {
                     val phone = c.getString(1) ?: ""
                     val name = c.getString(0)?.trim().orEmpty().ifEmpty { phone }
-                    if (phone.isNotBlank()) add(a, name, phone)
+                    if (phone.isNotBlank()) confirmPick(a, name, phone, onAdded)
                 }
             }
         } catch (e: Exception) {
             Toast.makeText(a, "Kontakt se nepodařilo načíst, napište číslo ručně.", Toast.LENGTH_LONG).show()
         }
         return true
+    }
+
+    /** Velké potvrzení vybraného člověka: Ano / Vybrat jiného. Ťuknutí vedle okénka nic neudělá. */
+    private fun confirmPick(a: Activity, name: String, phone: String, onAdded: () -> Unit) {
+        if (a.isFinishing) return
+        val box = Ui.column(a, 20, 14)
+        box.addView(Ui.text(a, "Opravdu má zprávy od vás dostávat tento člověk?", 22f, bold = true, center = true))
+        box.addView(Ui.text(a, "👤  $name", 30f, bold = true, center = true, color = Ui.ACCENT))
+        box.addView(Ui.text(a, phone, 22f, center = true, color = Ui.MUTED))
+        val d = android.app.AlertDialog.Builder(a).setView(box).create()
+        box.addView(Ui.button(a, "Ano, je to $name", Ui.OK, sp = 22f) {
+            d.dismiss(); add(a, name, phone); onAdded()
+        }.apply { minHeight = a.dp(80) })
+        box.addView(Ui.button(a, "Ne, vybrat jiného", Ui.CARD, Ui.ACCENT, sp = 22f) {
+            d.dismiss(); pick(a)
+        }.apply { minHeight = a.dp(80) })
+        d.setCanceledOnTouchOutside(false)
+        d.show()
     }
 }

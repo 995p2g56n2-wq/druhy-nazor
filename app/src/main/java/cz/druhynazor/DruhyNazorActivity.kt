@@ -240,7 +240,7 @@ class DruhyNazorActivity : SeniorActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (FamilyUi.onResult(this, requestCode, resultCode, data)) render()
+        if (FamilyUi.onResult(this, requestCode, resultCode, data) { render() }) render()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
