@@ -436,7 +436,7 @@ object LetterReader {
         if (kind == Kind.COURT) warn += "Dopis od soudu má krátké lhůty. Ať se na něj hned podívá rodina."
         // Firma není v seznamu: pozná se podle faktury samotné. Jméno v hlavičce = vlastní web na faktuře,
         // platné IČO a platný český účet. Jen u obyčejné faktury, ne u upomínky (tam bývají vymahači).
-        val self = k == null && kind == Kind.PAY && warn.isEmpty() && selfVerified(text, lines, sites, accounts, ibans)
+        val self = if (k == null && kind == Kind.PAY && warn.isEmpty()) selfVerified(text, lines, sites, accounts, ibans) else null
         if (self != null) sender = self
         if (k == null && self == null && (kind == Kind.PAY || kind == Kind.DEBT)) warn += UNKNOWN_SENDER
         if (ai != null) {
