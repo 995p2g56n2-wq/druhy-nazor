@@ -310,4 +310,58 @@ Splatnost 10.12.2026
         assertTrue(LetterReader.icoValid("25596641"))
         assertTrue(!LetterReader.icoValid("25596642"))
     }
+
+    /** Jak telefon přečte skutečnou fakturu FreeSat (tabulky po sloupcích, částky bez „Kč“, inkaso). Jméno zákazníka smyšlené. */
+    @Test fun fakturaFreeSatJakoZFotky() {
+        val l = show("""freeSAT
+FAKTURA - DAŇOVÝ DOKLAD
+Číslo zákazníka
+Číslo faktury
+Datum vystavení
+Datum zdanitelného plnění
+Plátce DPH (DIČ)
+201800000
+703200000
+02.12.2026
+02.12.2026
+NE
+Dodavatel
+Zákazník
+Canal+ Luxembourg S. à r.l.
+Rue Albert Borschette, 4
+L-1246 Luxembourg
+JANA NOVÁKOVÁ
+HLAVNÍ 1
+691 46 LADNÁ
+Vážený zákazníku,
+aktivujte si internetovou televizi Skylink Live TV. Máte ji zdarma v rámci svého balíčku.
+Návod, jak můžete začít sledovat Skylink Live TV, najdete na našem webu www.freesat.cz/live-tv/.
+Váš freeSAT
+ÚDAJE PRO PLATBU
+Částka k úhradě (Kč)
+Číslo účtu
+Variabilní symbol
+Forma úhrady
+Datum splatnosti
+Doporučené datum úhrady
+466,00
+2068500318/2600
+703200000
+Inkaso z účtu
+24.12.2026
+21.12.2026
+Souhrn položek na Vašem účtu freeSAT (Kč)
+Celkem k úhradě za minulé období 442,00
+Platba inkasem 13.11.2026 -442,00
+Vyúčtování za běžné období (viz tabulka vlevo) 466,00
+Výsledná částka 466,00
+CELKEM (nejedná se o částku k úhradě) 386,00 80,00 466,00""", )
+        assertEquals("FreeSat", l.sender)
+        assertEquals(ScamCheck.Level.OK, l.level)
+        assertTrue(l.directDebit)
+        assertEquals(46600L, l.amount)
+        assertEquals("Nevypadá to jako podvod.", LetterReader.verdict(l))
+        assertEquals("Nic neplaťte, peníze si firma strhne z účtu sama.", LetterReader.todo(l, today))
+        assertTrue(!LetterReader.needsFamily(l))
+    }
 }

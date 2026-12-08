@@ -44,9 +44,13 @@ object LetterReader {
         val aiAdvice: String? = null,
         /** Firma není v seznamu, ale na faktuře k sobě sedí jméno, web, IČO i český účet. */
         val selfVerified: Boolean = false,
+        /** Platí se inkasem: peníze se strhnou z účtu samy, senior nic neplatí. */
+        val directDebit: Boolean = false,
     ) {
         /** Jediná výhrada: firmu neznám. Žádný znak podvodu jsem nenašla. */
         val onlyUnknown get() = level == ScamCheck.Level.WARN && reasons.all { it == UNKNOWN_SENDER }
+        /** Jen jsem něco nepřečetla (částku, termín). Žádný znak podvodu jsem nenašla. */
+        val onlyUnread get() = level == ScamCheck.Level.WARN && reasons.all { it.startsWith(UNREAD) }
         val wantsMoney get() = kind in setOf(Kind.PAY, Kind.DEBT, Kind.EXEKUCE) || (kind == Kind.COURT && amount != null)
         /** Velká částka (od 10 000 Kč): i když je dopis v pořádku, ať ho radši vidí rodina. */
         val big get() = wantsMoney && (amount ?: 0L) >= 1_000_000L
@@ -223,6 +227,14 @@ object LetterReader {
         return whole * 100 + cents
     }
 
+    private val plainMoneyRe = Regex("(?<![\\d,.\\-])(\\d{1,3}(?:[ \\u00A0.]\\d{3})+|\\d{1,6}),(\\d{2})(?![\\d.,%])")
+    private fun parsePlain(m: MatchResult): Long? {
+        val whole = m.groupValues[1].replace(" ", "").replace("\u00A0", "").replace(".", "").toLongOrNull() ?: return null
+        return (whole * 100 + m.groupValues[2].toLong()).takeIf { it > 0 }
+    }
+
+    private val directDebitRe = r("inkaso z (účtu|uctu)|platba inkasem|platbu inkasem|hrazeno inkasem|hradíte inkasem|hradite inkasem|forma úhrady:?\\s*inkas|forma uhrady:?\\s*inkas|inkasem z vašeho|inkasem z vaseho|bude stržen|bude strzen|bude stržena|bude strzena")
+
     private fun parseDate(m: MatchResult): LocalDate? = try {
         val d = m.groupValues[1].toInt(); val mo = m.groupValues[2].toInt()
         var y = m.groupValues[3].toInt(); if (y < 100) y += 2000
@@ -331,6 +343,23 @@ object LetterReader {
                 .mapNotNull { j -> moneyRe.findAll(lines[j]).mapNotNull { parseAmount(it) }.lastOrNull() }.firstOrNull()
             if (hit != null) { amount = hit; if (Regex("k úhradě|k uhrade|celkem", RegexOption.IGNORE_CASE).containsMatchIn(line)) break }
         }
+        // Tabulka „Částka k úhradě (Kč)  466,00“: čísla bez „Kč“, protože měna je v nadpisu
+        if (amount == null && Regex("\\(\\s*(kč|kc|czk)\\s*\\)", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+            for ((i, line) in lines.withIndex()) {
+                // Jen řádek „k úhradě (Kč)“, ne „celkem k úhradě za minulé období“
+                if (!Regex("(k úhradě|k uhrade)\\s*\\(\\s*(kč|kc|czk)\\s*\\)", RegexOption.IGNORE_CASE).containsMatchIn(line)) continue
+                val hit = (i..minOf(i + 2, lines.lastIndex)).asSequence()
+                    .mapNotNull { j -> plainMoneyRe.findAll(lines[j]).mapNotNull { parsePlain(it) }.lastOrNull() }.firstOrNull()
+                if (hit != null) { amount = hit; break }
+            }
+            if (amount == null) {
+                // Tabulka přečtená po sloupcích: stejná částka se na faktuře opakuje (k úhradě, celkem, výsledná)
+                val counts = plainMoneyRe.findAll(text).mapNotNull { parsePlain(it) }.groupingBy { it }.eachCount().filter { it.value > 1 }
+                val top = counts.maxOfOrNull { it.value }
+                val best = counts.filter { it.value == top }.keys
+                if (best.size == 1) amount = best.first()
+            }
+        }
         if (amount == null) {
             val all = moneyRe.findAll(text).mapNotNull { parseAmount(it) }.toList()
             amount = if (all.size == 1) all[0] else all.groupingBy { it }.eachCount().filter { it.value > 1 }.maxByOrNull { it.key }?.key // víc různých částek: radši žádnou, než hádat
@@ -426,13 +455,15 @@ object LetterReader {
         }
         if (headerConflict) warn += "Na dopise je ${header} i ${k!!.name}. Nejsem si jistá, kdo ho poslal."
         // Jistota: u dopisu, který chce peníze, musím přečíst odesílatele, částku i termín. Jinak nehádám.
-        if ((kind == Kind.PAY || kind == Kind.DEBT) && warn.isEmpty()) {
+        val debit = kind == Kind.PAY && directDebitRe.containsMatchIn(text)
+        // Inkaso: senior nic neplatí, částku ani termín nepotřebuje znát jistě
+        if ((kind == Kind.PAY || kind == Kind.DEBT) && warn.isEmpty() && !debit) {
             val missing = listOfNotNull(
                 if (k == null && self == null) "odesílatele" else null,
                 if (amount == null) "částku" else null,
                 if (due == null) "termín" else null,
             )
-            if (missing.isNotEmpty()) warn += "Nepřečetla jsem jistě ${missing.joinToString(", ").replace(Regex(", (?=[^,]*$)"), " ani ")}. Ať se na dopis podívá rodina."
+            if (missing.isNotEmpty()) warn += "$UNREAD ${missing.joinToString(", ").replace(Regex(", (?=[^,]*$)"), " ani ")}. Ať se na dopis podívá rodina."
         }
 
         val level = when {
@@ -450,10 +481,11 @@ object LetterReader {
         val advice = ai?.takeIf { it.sure && level != ScamCheck.Level.SCAM }?.advice?.let { shortAdvice(it) }
             ?.takeIf { it.isNotEmpty() && !(kind !in MONEY_KINDS && PAY_WORDS.containsMatchIn(it.lowercase())) }
         return Letter(sender, k != null, kind, what, amount, due, accounts, ibans, vs, sites, phones, level, reasons.distinct(), text.trim().length,
-            ai?.summary?.trim()?.takeIf { it.isNotEmpty() }, ai?.model?.takeIf { it.isNotEmpty() }, advice, self != null)
+            ai?.summary?.trim()?.takeIf { it.isNotEmpty() }, ai?.model?.takeIf { it.isNotEmpty() }, advice, self != null, debit)
     }
 
     const val UNKNOWN_SENDER = "Chce peníze a tuhle firmu neznám."
+    const val UNREAD = "Nepřečetla jsem jistě"
 
     private val icoRe = Regex("IČO?\\s*[:.]?\\s*(\\d{8})(?!\\d)|ICO?\\s*[:.]\\s*(\\d{8})(?!\\d)")
 
@@ -535,7 +567,7 @@ object LetterReader {
         val sum = l.amount?.let { " " + money(it) } ?: ""
         val subject = who ?: "Dopis"
         return when (l.kind) {
-            Kind.PAY -> if (l.what != null) "$subject chce zaplatit ${l.what}$sum." else
+            Kind.PAY -> if (l.directDebit) "$subject posílá vyúčtování${l.what?.let { " za $it" } ?: ""}$sum." else if (l.what != null) "$subject chce zaplatit ${l.what}$sum." else
                 if (who != null) "$who chce zaplatit$sum." else "Dopis chce zaplatit$sum."
             Kind.DEBT -> "${who ?: "Někdo"} upomíná, že je potřeba doplatit${l.what?.let { " $it" } ?: ""}$sum."
             Kind.EXEKUCE -> "Je to dopis o exekuci" + (if (l.amount != null) " na$sum." else ".")
@@ -550,7 +582,11 @@ object LetterReader {
     /** 2. věta: je to pravé? */
     fun verdict(l: Letter): String = when (l.level) {
         ScamCheck.Level.SCAM -> "Pozor, vypadá to jako podvod."
-        ScamCheck.Level.WARN -> if (l.onlyUnknown) "Podvod jsem nenašla, jen tuhle firmu neznám." else "Nejsem si jistá, jestli to není podvod."
+        ScamCheck.Level.WARN -> when {
+            l.onlyUnknown -> "Podvod jsem nenašla, jen tuhle firmu neznám."
+            l.onlyUnread -> "Podvod jsem nenašla, jen jsem všechno nepřečetla."
+            else -> "Nejsem si jistá, jestli to není podvod."
+        }
         ScamCheck.Level.OK -> "Nevypadá to jako podvod."
     }
 
@@ -560,7 +596,8 @@ object LetterReader {
         l.kind == Kind.COURT && l.amount == null && l.aiAdvice != null ->
             if (l.aiAdvice.contains("rodin")) l.aiAdvice else "${l.aiAdvice} Ukažte ho ještě dnes rodině."
         l.kind == Kind.EXEKUCE || l.kind == Kind.COURT -> "Nic neplaťte a ještě dnes ho ukažte rodině."
-        l.onlyUnknown && l.wantsMoney -> "Než zaplatíte, ukažte to rodině."
+        l.level == ScamCheck.Level.OK && l.directDebit -> "Nic neplaťte, peníze si firma strhne z účtu sama."
+        (l.onlyUnknown || l.onlyUnread) && l.wantsMoney -> "Než zaplatíte, ukažte to rodině."
         l.level == ScamCheck.Level.WARN && l.wantsMoney -> "Zatím nic neplaťte, ať se podívá rodina."
         l.big && l.due != null -> "Vypadá to v pořádku, ale je to velká částka. Než zaplatíte do ${date(l.due)}, pošlete to ještě rodině."
         l.wantsMoney && l.due != null && l.due.isBefore(today) -> "Zaplaťte co nejdřív, termín byl už ${date(l.due)}."
@@ -584,7 +621,7 @@ object LetterReader {
 
     /** Smí se připomenout termín? */
     fun canRemind(l: Letter, today: LocalDate = LocalDate.now()) =
-        l.level == ScamCheck.Level.OK && l.wantsMoney && l.due != null && l.due.isAfter(today)
+        l.level == ScamCheck.Level.OK && l.wantsMoney && !l.directDebit && l.due != null && l.due.isAfter(today)
 
     /** Více: nejvýš 5 krátkých vět. */
     fun more(l: Letter): List<String> = listOfNotNull(
@@ -596,6 +633,7 @@ object LetterReader {
             "Účet: $acc" + (l.vs?.let { ", variabilní symbol $it." } ?: ".")
         } ?: l.vs?.let { "Variabilní symbol: $it." },
         l.due?.let { "Termín: ${date(it)} ${it.year}." },
+        if (l.directDebit) "Platí se inkasem, peníze se strhnou z účtu samy." else null,
     ).take(5) + l.reasons.first()
 
     /** SMS pro rodinu: všechno důležité na jednom místě. */
