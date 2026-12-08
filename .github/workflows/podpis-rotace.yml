@@ -1,6 +1,6 @@
 name: Jednorázově vyrobit rotaci podpisu
 
-# Dočasné: spustí se jednou, vyrobí app/podpis/rotace.lineage (potvrzení starého klíče,
+# Dočasné: spustí se jednou (po vložení tajných hodnot), vyrobí app/podpis/rotace.lineage (potvrzení starého klíče,
 # že nový klíč je jeho nástupce) a pak se tento soubor smaže. Starý klíč bere z historie.
 on:
   push:
