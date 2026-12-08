@@ -47,10 +47,10 @@ object LetterReader {
         /** Platí se inkasem: peníze se strhnou z účtu samy, senior nic neplatí. */
         val directDebit: Boolean = false,
     ) {
-        /** Jediná výhrada: firmu neznám. Žádný znak podvodu jsem nenašla. */
-        val onlyUnknown get() = level == ScamCheck.Level.WARN && reasons.all { it == UNKNOWN_SENDER }
+        /** Jediná výhrada: firmu neznám. Žádný znak podvodu jsem nenašla. Jen u faktury, upomínky od neznámých posílají i vymahači a podvodníci. */
+        val onlyUnknown get() = level == ScamCheck.Level.WARN && kind == Kind.PAY && reasons.all { it == UNKNOWN_SENDER }
         /** Jen jsem něco nepřečetla (částku, termín). Žádný znak podvodu jsem nenašla. */
-        val onlyUnread get() = level == ScamCheck.Level.WARN && reasons.all { it.startsWith(UNREAD) }
+        val onlyUnread get() = level == ScamCheck.Level.WARN && kind == Kind.PAY && reasons.all { it.startsWith(UNREAD) }
         val wantsMoney get() = kind in setOf(Kind.PAY, Kind.DEBT, Kind.EXEKUCE) || (kind == Kind.COURT && amount != null)
         /** Velká částka (od 10 000 Kč): i když je dopis v pořádku, ať ho radši vidí rodina. */
         val big get() = wantsMoney && (amount ?: 0L) >= 1_000_000L

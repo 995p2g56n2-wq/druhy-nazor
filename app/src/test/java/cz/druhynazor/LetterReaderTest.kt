@@ -64,6 +64,8 @@ Oznámení o zvýšení důchodu od ledna 2027. Váš starobní důchod činí 2
 Upomínka. Dlužná částka 3 990 Kč. Uhraďte do 25.11.2026 na účet 123456789/0800, jinak předáme exekutorovi.""")
         assertTrue(l.level != ScamCheck.Level.OK)
         assertEquals(LetterReader.Kind.DEBT, l.kind)
+        // Upomínka od neznámé firmy zůstává opatrná
+        assertEquals("Nejsem si jistá, jestli to není podvod.", LetterReader.verdict(l))
     }
 
     /** Stanislav 26. 11.: faktura Dobré energie se tvářila jako zdravotní pojišťovna („rozpis“ obsahuje „ozp“). */
