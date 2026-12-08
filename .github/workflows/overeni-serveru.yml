@@ -1,6 +1,6 @@
 name: Dočasné ověření serveru po nahrání
 
-# Jednorázové: po nahrání omezovače ověří, že dopisy i Zvědavé oko odpovídají. Pak se smaže.
+# Jednorázové: po nahrání počítadla ověří dopisy, Zvědavé oko a limit. Pak se smaže.
 on:
   push:
     branches: [claude/project-thread-myoeh1]
@@ -17,7 +17,16 @@ jobs:
       - name: Ověřit
         run: |
           U=https://postarano-dopisy.fg95f6rkp6.workers.dev
-          echo "== Omezovač (zadání odmítnuté, Claude se nevolá): 45 dotazů po 1 s na /oko"
-          for i in $(seq 1 45); do
-            curl -sS -o /dev/null -w "%{http_code} " -X POST "$U/oko" -H "content-type: application/json" -H "x-oko: zvedave-oko-v1" -H "origin: https://995p2g56n2-wq.github.io" --data '{"zadani":"x","fotka":"x"}'; sleep 1
+          echo "== Dopis"
+          python3 -c "import json;d=json.load(open('server/dopisy/zkusebni-dopisy.json'))[0];print(json.dumps({'text':d['text'],'rezim':'presnejsi','dnes':'2026-12-08'}))" > dopis.json
+          curl -sS -o odp.json -w "HTTP %{http_code}\n" -X POST "$U/dopis" -H "content-type: application/json" -H "x-postarano: postarano-dopisy-v1" --data @dopis.json
+          python3 -c "import json;d=json.load(open('odp.json'));print('ok',d.get('ok'),'chyba',d.get('chyba'),'odesilatel',(d.get('vysledek') or {}).get('odesilatel'))"
+          echo "== Zvědavé oko"
+          echo '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDgKKKK+eP2EKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9k=' | base64 -d > obr.jpg
+          python3 -c "import json,base64;print(json.dumps({'zadani':'Podívej se na fotku a vypiš 2 až 5 věcí. Odpověz JSON {\"poznano\":true,\"veci\":[]}','fotka':base64.b64encode(open('obr.jpg','rb').read()).decode()}))" > oko.json
+          curl -sS -o odp2.json -w "HTTP %{http_code}\n" -X POST "$U/oko" -H "content-type: application/json" -H "x-oko: zvedave-oko-v1" -H "origin: https://995p2g56n2-wq.github.io" --data @oko.json
+          python3 -c "import json;d=json.load(open('odp2.json'));print('ok',d.get('ok'),'chyba',d.get('chyba'),'vysledek',str(d.get('vysledek'))[:200])"
+          echo "== Limit /oko (zadání odmítnuté, Claude se nevolá): 25 dotazů"
+          for i in $(seq 1 25); do
+            curl -sS -o /dev/null -w "%{http_code} " -X POST "$U/oko" -H "content-type: application/json" -H "x-oko: zvedave-oko-v1" -H "origin: https://995p2g56n2-wq.github.io" --data '{"zadani":"x","fotka":"x"}'
           done; echo
