@@ -262,4 +262,52 @@ Datum splatnosti
         assertTrue(LetterReader.accountValid("35", "4544250227").let { true }) // jen nespadne
         assertTrue(LetterReader.ibanValid("DE89370400440532013000"))
     }
+    /** Staňa 8. 12.: pravá faktura FreeSat vyšla jako „možná podvod“, protože FreeSat nebyl v seznamu. */
+    @Test fun fakturaFreeSat() {
+        val l = show("""FreeSat
+Faktura - daňový doklad č. 2026112345
+Zákaznické číslo 1234567
+Období: 1. 12. 2026 - 31. 12. 2026
+Předplatné programové nabídky FreeSat
+Celkem k úhradě 299,00 Kč
+Datum splatnosti 15.12.2026
+Číslo účtu 19-2000145399/0800
+Variabilní symbol 2026112345
+Vyúčtování najdete také v internetové samoobsluze na www.freesat.cz""")
+        assertEquals(ScamCheck.Level.OK, l.level)
+        assertEquals("FreeSat", l.sender)
+        assertEquals("satelitní televizi", l.what)
+        assertEquals("Zaplaťte do 15. prosince.", LetterReader.todo(l, today))
+    }
+
+    /** Firma, kterou neznám, ale na faktuře k sobě sedí jméno, web, IČO i účet. */
+    @Test fun neznamaFirmaSeProkaze() {
+        val l = show("""Vodárna Kocourkov s.r.o., IČO 25596641
+Faktura za servis kotle
+Celkem k úhradě 1 450,00 Kč
+Splatnost 10.12.2026
+Účet 19-2000145399/0800, VS 55501
+www.vodarnakocourkov.cz""")
+        assertEquals(ScamCheck.Level.OK, l.level)
+        assertTrue(l.selfVerified)
+        assertEquals("Vodárna Kocourkov", l.sender)
+    }
+
+    /** Neznámá firma bez znaků podvodu: není to „možná podvod“, jen ať se rodina podívá. */
+    @Test fun neznamaFirmaNeniPodvod() {
+        val l = show("""Servis Novák s.r.o.
+Faktura za opravu pračky
+Celkem k úhradě 1 450,00 Kč
+Splatnost 10.12.2026
+Účet 19-2000145399/0800""")
+        assertEquals(ScamCheck.Level.WARN, l.level)
+        assertTrue(l.onlyUnknown)
+        assertEquals("Podvod jsem nenašla, jen tuhle firmu neznám.", LetterReader.verdict(l))
+        assertEquals("Než zaplatíte, ukažte to rodině.", LetterReader.todo(l, today))
+    }
+
+    @Test fun icoKontrola() {
+        assertTrue(LetterReader.icoValid("25596641"))
+        assertTrue(!LetterReader.icoValid("25596642"))
+    }
 }

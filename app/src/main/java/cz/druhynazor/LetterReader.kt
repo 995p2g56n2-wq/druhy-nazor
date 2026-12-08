@@ -42,7 +42,11 @@ object LetterReader {
         val aiModel: String? = null,
         /** Co s dopisem dělat podle umělé inteligence (jen když nic nechce zaplatit a nic není podezřelé). */
         val aiAdvice: String? = null,
+        /** Firma není v seznamu, ale na faktuře k sobě sedí jméno, web, IČO i český účet. */
+        val selfVerified: Boolean = false,
     ) {
+        /** Jediná výhrada: firmu neznám. Žádný znak podvodu jsem nenašla. */
+        val onlyUnknown get() = level == ScamCheck.Level.WARN && reasons.all { it == UNKNOWN_SENDER }
         val wantsMoney get() = kind in setOf(Kind.PAY, Kind.DEBT, Kind.EXEKUCE) || (kind == Kind.COURT && amount != null)
         /** Velká částka (od 10 000 Kč): i když je dopis v pořádku, ať ho radši vidí rodina. */
         val big get() = wantsMoney && (amount ?: 0L) >= 1_000_000L
@@ -97,6 +101,23 @@ object LetterReader {
         Known("O2", listOf("o2 czech republic", "o2 czech", "o2.cz"), setOf("o2.cz"), "telefon"),
         Known("T-Mobile", listOf("t-mobile czech", "t-mobile.cz", "t-mobile"), setOf("t-mobile.cz"), "telefon"),
         Known("Vodafone", listOf("vodafone czech", "vodafone"), setOf("vodafone.cz"), "telefon"),
+        // Televize, internet, telefon (Staňa 8. 12.: pravá faktura FreeSat vyšla jako možný podvod)
+        Known("FreeSat", listOf("freesat"), setOf("freesat.cz", "m7group.eu", "canalplus.cz"), "satelitní televizi"),
+        Known("Skylink", listOf("skylink"), setOf("skylink.cz", "m7group.eu", "canalplus.cz"), "satelitní televizi"),
+        Known("Canal+", listOf("canal+ luxembourg", "canal plus luxembourg", "m7 group"), setOf("canalplus.cz", "m7group.eu", "skylink.cz", "freesat.cz"), "televizi"),
+        Known("Digi", listOf("digi česká republika", "digi ceska republika", "digi tv", "digi czech"), setOf("digi.cz", "digitv.cz"), "televizi"),
+        Known("Tesco Mobile", listOf("tesco mobile"), setOf("tescomobile.cz"), "telefon"),
+        Known("Nordic Telecom", listOf("nordic telecom"), setOf("nordictelecom.cz"), "telefon a internet"),
+        Known("PODA", listOf("poda a.s", "poda, a.s", "poda.cz"), setOf("poda.cz"), "telefon a internet"),
+        Known("Nej.cz", listOf("nej.cz", "nej tv", "nej internet"), setOf("nej.cz"), "telefon a internet"),
+        Known("Kabel Plus", listOf("kabel plus", "kabelplus"), setOf("kabelplus.cz"), "telefon a internet"),
+        Known("Telly", listOf("telly s.r.o", "telly tv"), setOf("telly.cz"), "televizi"),
+        Known("Kaktus", listOf("kaktus mobil"), setOf("mujkaktus.cz"), "telefon"),
+        Known("Starnet", listOf("starnet"), setOf("starnet.cz"), "telefon a internet"),
+        Known("Vodafone", listOf("upc česká", "upc ceska"), setOf("upc.cz", "vodafone.cz"), "telefon a internet"),
+        Known("SPP", listOf("slovenský plynárenský", "spp cz", "spp - česká"), setOf("spp.cz"), "plyn"),
+        Known("Lumius", listOf("lumius"), setOf("lumius.cz"), "energie"),
+        Known("Pražská teplárenská", listOf("pražská teplárenská", "prazska teplarenska"), setOf("ptas.cz"), "teplo"),
         Known("Česká pošta", listOf("česká pošta", "ceska posta"), setOf("ceskaposta.cz", "postaonline.cz")),
         Known("Česká spořitelna", listOf("česká spořitelna", "ceska sporitelna"), setOf("csas.cz", "servis24.cz")),
         Known("ČSOB", listOf("čsob", "csob", "československá obchodní banka"), setOf("csob.cz")),
@@ -298,7 +319,9 @@ object LetterReader {
             else -> Kind.INFO
         }
 
-        var what = whatRules.firstOrNull { it.first.containsMatchIn(text) }?.second ?: k?.what
+        // Za co: u známé firmy její obor (FreeSat = televize, i když faktura zmíní „internet“), jen upřesnit smí pravidlo
+        var what = whatRules.firstOrNull { it.first.containsMatchIn(text) }?.second
+            .let { rule -> if (k?.what != null && (rule == null || group(rule) != group(k.what))) k.what else rule }
 
         // Částka: nejdřív na řádku „k úhradě / celkem…“ (nebo hned pod ním, tabulky se čtou po sloupcích)
         var amount: Long? = null
@@ -382,7 +405,11 @@ object LetterReader {
         if (urgentRe.containsMatchIn(text) && kind in setOf(Kind.PAY, Kind.DEBT)) warn += "Tlačí ke spěchu, abyste nestihli přemýšlet."
         if (kind == Kind.EXEKUCE) warn += "Exekuce je vážná věc. Ať se na dopis hned podívá rodina."
         if (kind == Kind.COURT) warn += "Dopis od soudu má krátké lhůty. Ať se na něj hned podívá rodina."
-        if (k == null && (kind == Kind.PAY || kind == Kind.DEBT)) warn += "Chce peníze a odesílatele neznám."
+        // Firma není v seznamu: pozná se podle faktury samotné. Jméno v hlavičce = vlastní web na faktuře,
+        // platné IČO a platný český účet. Jen u obyčejné faktury, ne u upomínky (tam bývají vymahači).
+        val self = k == null && kind == Kind.PAY && warn.isEmpty() && selfVerified(text, lines, sites, accounts, ibans)
+        if (self != null) sender = self
+        if (k == null && self == null && (kind == Kind.PAY || kind == Kind.DEBT)) warn += UNKNOWN_SENDER
         if (ai != null) {
             // Umělá inteligence může jen přidat opatrnost, nikdy ubrat
             scam += ai.scam.map { it.trim() }.filter { it.isNotEmpty() }.take(3)
@@ -401,7 +428,7 @@ object LetterReader {
         // Jistota: u dopisu, který chce peníze, musím přečíst odesílatele, částku i termín. Jinak nehádám.
         if ((kind == Kind.PAY || kind == Kind.DEBT) && warn.isEmpty()) {
             val missing = listOfNotNull(
-                if (k == null) "odesílatele" else null,
+                if (k == null && self == null) "odesílatele" else null,
                 if (amount == null) "částku" else null,
                 if (due == null) "termín" else null,
             )
@@ -416,13 +443,51 @@ object LetterReader {
         val reasons = (scam + warn).ifEmpty {
             listOf(when {
                 k != null -> "${capital(k.name)} je známý odesílatel a nic podezřelého jsem nenašla."
+                self != null -> "Firmu $self nemám v seznamu, ale jméno, web, IČO i účet na dopise k sobě sedí a nic podezřelého jsem nenašla."
                 else -> "Nechce peníze, karty ani hesla."
             })
         }
         val advice = ai?.takeIf { it.sure && level != ScamCheck.Level.SCAM }?.advice?.let { shortAdvice(it) }
             ?.takeIf { it.isNotEmpty() && !(kind !in MONEY_KINDS && PAY_WORDS.containsMatchIn(it.lowercase())) }
         return Letter(sender, k != null, kind, what, amount, due, accounts, ibans, vs, sites, phones, level, reasons.distinct(), text.trim().length,
-            ai?.summary?.trim()?.takeIf { it.isNotEmpty() }, ai?.model?.takeIf { it.isNotEmpty() }, advice)
+            ai?.summary?.trim()?.takeIf { it.isNotEmpty() }, ai?.model?.takeIf { it.isNotEmpty() }, advice, self != null)
+    }
+
+    const val UNKNOWN_SENDER = "Chce peníze a tuhle firmu neznám."
+
+    private val icoRe = Regex("IČO?\\s*[:.]?\\s*(\\d{8})(?!\\d)|ICO?\\s*[:.]\\s*(\\d{8})(?!\\d)")
+
+    /** Kontrolní číslice IČO. */
+    fun icoValid(ico: String): Boolean {
+        if (ico.length != 8 || !ico.all(Char::isDigit) || ico == "00000000") return false
+        val sum = (0 until 7).sumOf { (ico[it] - '0') * (8 - it) }
+        return (11 - sum % 11) % 10 == ico[7] - '0'
+    }
+
+    private fun squash(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}"), "").replace(Regex("[^a-z0-9]"), "")
+
+    /**
+     * Firma, která se na faktuře sama prokáže: její jméno v hlavičce (prvních 15 řádků) odpovídá webu,
+     * který je na faktuře, má platné IČO a platí se na platný český účet. Vrátí jméno z hlavičky.
+     */
+    private fun selfVerified(text: String, lines: List<String>, sites: Set<String>, accounts: List<Account>, ibans: List<String>): String? {
+        if (icoRe.findAll(text).none { icoValid(it.groupValues[1].ifEmpty { it.groupValues[2] }) }) return null
+        if (accounts.none { it.valid } && ibans.none { it.startsWith("CZ") }) return null
+        val head = lines.take(15)
+        for (site in sites) {
+            val label = squash(site.substringBefore('.'))
+            if (label.length < 4) continue
+            for (line in head) {
+                // Hlavička „FreeSat s.r.o.“ nebo „Freesat“: celé slovo (bez mezer) se musí rovnat názvu webu
+                val words = line.split(Regex("[\\s,]+")).filter { it.isNotBlank() }
+                for (n in 1..minOf(3, words.size)) for (i in 0..words.size - n) {
+                    val cand = words.subList(i, i + n).joinToString(" ")
+                    if (squash(cand) == label && !cand.contains('@') && !cand.contains('.')) return cand
+                }
+            }
+        }
+        return null
     }
 
     /** Skupina, za co se platí (elektřina, plyn i „energie“ patří k sobě). */
@@ -433,6 +498,8 @@ object LetterReader {
         "rozhlasový poplatek" -> "rozhlas"
         "zdravotní pojištění", "pojištění" -> "pojištění"
         "daň", "daň z nemovitosti" -> "daň"
+        "telefon", "telefon a internet" -> "telefon"
+        "televizi", "satelitní televizi" -> "tv"
         else -> what
     }
 
@@ -483,7 +550,7 @@ object LetterReader {
     /** 2. věta: je to pravé? */
     fun verdict(l: Letter): String = when (l.level) {
         ScamCheck.Level.SCAM -> "Pozor, vypadá to jako podvod."
-        ScamCheck.Level.WARN -> "Nejsem si jistá, jestli to není podvod."
+        ScamCheck.Level.WARN -> if (l.onlyUnknown) "Podvod jsem nenašla, jen tuhle firmu neznám." else "Nejsem si jistá, jestli to není podvod."
         ScamCheck.Level.OK -> "Nevypadá to jako podvod."
     }
 
@@ -493,6 +560,7 @@ object LetterReader {
         l.kind == Kind.COURT && l.amount == null && l.aiAdvice != null ->
             if (l.aiAdvice.contains("rodin")) l.aiAdvice else "${l.aiAdvice} Ukažte ho ještě dnes rodině."
         l.kind == Kind.EXEKUCE || l.kind == Kind.COURT -> "Nic neplaťte a ještě dnes ho ukažte rodině."
+        l.onlyUnknown && l.wantsMoney -> "Než zaplatíte, ukažte to rodině."
         l.level == ScamCheck.Level.WARN && l.wantsMoney -> "Zatím nic neplaťte, ať se podívá rodina."
         l.big && l.due != null -> "Vypadá to v pořádku, ale je to velká částka. Než zaplatíte do ${date(l.due)}, pošlete to ještě rodině."
         l.wantsMoney && l.due != null && l.due.isBefore(today) -> "Zaplaťte co nejdřív, termín byl už ${date(l.due)}."
