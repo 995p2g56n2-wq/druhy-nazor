@@ -257,7 +257,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`);
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior)));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -265,7 +265,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   if (akce === "/manifest" && req.method === "GET") {
     // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a svoji ikonku.
     return new Response(JSON.stringify({
-      name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
+      name: nazevIkony(kdo.senior), short_name: nazevIkony(kdo.senior), lang: "cs",
       start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
       background_color: "#EEF2FA", theme_color: "#0136AE",
       icons: [
@@ -315,6 +315,11 @@ const DATIV: Record<string, [string, string]> = {
   "Váš blízký": ["vašemu blízkému", "mu"],
 };
 
+/** Název pod ikonou na ploše: ať je vidět, čí stránka to je (Staňa 8. 12.: dvě ikony „Jsme tu“ se pletly). */
+function nazevIkony(senior: string): string {
+  return Object.hasOwn(DATIV, senior) && senior !== "Váš blízký" ? "Jsme tu " + senior.toLowerCase() : "Jsme tu";
+}
+
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
@@ -348,7 +353,7 @@ const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="ut
 <p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="{{IKONA}}"><meta name="application-name" content="{{IKONA}}"><meta name="theme-color" content="#0136AE">
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
