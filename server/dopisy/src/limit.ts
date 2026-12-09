@@ -26,6 +26,36 @@ export class Pocitadlo extends DurableObject {
     o.pocet++;
     return true;
   }
+
+  /**
+   * Denní strop pro celý server (jeden společný objekt). Počet se ukládá, takže platí i po uspání.
+   * Vrací true, když je dnešní dotaz ještě pod stropem.
+   */
+  async pridatDen(druh: string, strop: number): Promise<boolean> {
+    const klic = `den|${druh}|${new Date().toISOString().slice(0, 10)}`;
+    const pocet = ((await this.ctx.storage.get<number>(klic)) ?? 0) + 1;
+    if (pocet > strop) return false;
+    await this.ctx.storage.put(klic, pocet);
+    // Úklid: včerejší a starší počty smazat (jsou malé, ale ať se nehromadí)
+    if (pocet === 1) {
+      const stare = await this.ctx.storage.list<number>({ prefix: `den|${druh}|` });
+      for (const k of stare.keys()) if (k !== klic) await this.ctx.storage.delete(k);
+    }
+    return true;
+  }
+}
+
+/**
+ * Za kým se počítá limit: IPv4 adresa celá, IPv6 jen první 4 bloky (síť /64). Jeden telefon nebo
+ * počítač dostane od operátora celou síť /64 a adresu v ní může libovolně měnit.
+ */
+export function sit(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [hlava, ocas] = ip.toLowerCase().split("::");
+  const prvni = hlava ? hlava.split(":") : [];
+  const posledni = ocas !== undefined && ocas !== "" ? ocas.split(":") : [];
+  const bloky = ocas === undefined ? prvni : [...prvni, ...Array(Math.max(0, 8 - prvni.length - posledni.length)).fill("0"), ...posledni];
+  return bloky.slice(0, 4).map((b) => (b.replace(/^0+(?=.)/, "") || "0")).join(":") + "::/64";
 }
 
 export interface LimitEnv {
@@ -44,7 +74,7 @@ export async function prekroceno(
   limitZaMinutu: number,
   req: Request,
 ): Promise<boolean> {
-  const ip = req.headers.get("cf-connecting-ip") ?? "nezname";
+  const ip = sit(req.headers.get("cf-connecting-ip") ?? "nezname");
   try {
     if (omezovac && !(await omezovac.limit({ key: ip })).success) return true;
   } catch { /* přibližný omezovač nevadí, když selže */ }
@@ -56,6 +86,27 @@ export async function prekroceno(
       new Promise<boolean>((r) => setTimeout(() => r(true), 2_000)),
     ]);
     return !vLimitu;
+  } catch {
+    return false;
+  }
+}
+
+/** Denní strop pro celý server na čtení dopisů. Běžné používání je pár dopisů denně na telefon. */
+export const DENNI_STROP_DOPIS = 2000;
+
+/**
+ * Celkový denní strop pro jednu službu (např. /dopis), ochrana kreditu, kdyby limit na adresu nestačil.
+ * Když počítadlo není nastavené, selže nebo neodpoví do 2 s, dotaz projde (aplikace se nesmí rozbít).
+ */
+export async function nadDennimStropem(env: LimitEnv, druh: string, strop: number): Promise<boolean> {
+  if (!env.POCITADLA) return false;
+  try {
+    const stub = env.POCITADLA.get(env.POCITADLA.idFromName("cely-server"));
+    const pod = await Promise.race([
+      stub.pridatDen(druh, strop),
+      new Promise<boolean>((r) => setTimeout(() => r(true), 2_000)),
+    ]);
+    return !pod;
   } catch {
     return false;
   }
