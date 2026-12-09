@@ -51,9 +51,9 @@ object Season {
         return null
     }
 
-    /** 1. adventní neděle = čtvrtá neděle před Štědrým dnem (neděle mezi 27. 11. a 3. 12.). */
+    /** 1. adventní neděle = tři týdny před 4. adventní nedělí (poslední neděle do Štědrého dne včetně), vychází mezi 27. 11. a 3. 12.. */
     fun firstAdvent(year: Int): LocalDate =
-        LocalDate.of(year, 12, 24).with(TemporalAdjusters.previous(DayOfWeek.SUNDAY)).minusWeeks(3)
+        LocalDate.of(year, 12, 24).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY)).minusWeeks(3)
 
     /** Velikonoční neděle (gregoriánský kalendář, výpočet podle Meeuse/Jonese/Butchera). */
     fun easterSunday(y: Int): LocalDate {
