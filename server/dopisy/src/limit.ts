@@ -93,15 +93,19 @@ export async function prekroceno(
 
 /** Denní strop pro celý server na čtení dopisů. Běžné používání je pár dopisů denně na telefon. */
 export const DENNI_STROP_DOPIS = 2000;
+/** Denní limit dopisů pro jednu síť (IPv4 adresa / IPv6 síť /64), ať jeden útočník nevyčerpá celý strop. */
+export const DENNI_LIMIT_SITE_DOPIS = 100;
 
 /**
  * Celkový denní strop pro jednu službu (např. /dopis), ochrana kreditu, kdyby limit na adresu nestačil.
  * Když počítadlo není nastavené, selže nebo neodpoví do 2 s, dotaz projde (aplikace se nesmí rozbít).
  */
-export async function nadDennimStropem(env: LimitEnv, druh: string, strop: number): Promise<boolean> {
+export async function nadDennimStropem(env: LimitEnv, druh: string, strop: number, req?: Request): Promise<boolean> {
   if (!env.POCITADLA) return false;
   try {
-    const stub = env.POCITADLA.get(env.POCITADLA.idFromName("cely-server"));
+    // S dotazem = limit pro jeho síť (stejné počítadlo jako minutový limit), bez dotazu = celý server
+    const kdo = req ? sit(req.headers.get("cf-connecting-ip") ?? "nezname") : "cely-server";
+    const stub = env.POCITADLA.get(env.POCITADLA.idFromName(kdo));
     const pod = await Promise.race([
       stub.pridatDen(druh, strop),
       new Promise<boolean>((r) => setTimeout(() => r(true), 2_000)),
