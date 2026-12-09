@@ -146,8 +146,10 @@ object SharedList {
         val local = if (sender != null) TrustedSenders.check(ctx, full, sender) else ScamCheck.check(full)
         val base = found.young?.takeIf { !(local.level == ScamCheck.Level.SCAM && local.hard) }?.let { (site, days) ->
             val ago = when (days) { 0 -> "dnes"; 1 -> "včera"; else -> "před $days dny" }
+            // Nový web sám o sobě jen varuje (PODVOD bez blokování). Zablokovat až s dalším znakem podvodu
+            // (chce peníze, kódy, přihlášení, tváří se jako banka…), Staňa 9. 12.
             ScamCheck.Result(ScamCheck.Level.SCAM, "Stránka $site vznikla teprve $ago. Podvodníci si zakládají úplně nové weby.",
-                listOf("Nový web") + local.signs.filter { it != "Reklama" }, hard = true)
+                listOf("Nový web") + local.signs.filter { it != "Reklama" }, hard = ScamCheck.otherScamSign(local.signs))
         } ?: local
         val num = numberHit(ctx, sender)
         val web = webHit(ctx, full)
@@ -171,7 +173,10 @@ object SharedList {
         // Tvrdý důkaz (zprávu jde zablokovat): rodina, dřív zablokované číslo, světový seznam podvodných webů
         val hard = num?.source == Source.FAMILY || num?.source == Source.BLOCKED ||
             web?.source == Source.FAMILY || web?.source == Source.PHISH || (base.hard && level == ScamCheck.Level.SCAM)
-        return ScamCheck.Result(level, reason, listOf(sign) + base.signs.filter { it != "Reklama" }, hard = hard)
+        // Nejsilnější důkaz (číslo se zapamatuje hned): rodina, světový seznam podvodných webů, falešná adresa
+        val strong = num?.source == Source.FAMILY || web?.source == Source.FAMILY || web?.source == Source.PHISH ||
+            (base.strong && level == ScamCheck.Level.SCAM)
+        return ScamCheck.Result(level, reason, listOf(sign) + base.signs.filter { it != "Reklama" }, hard = hard, strong = strong)
     }
 
     // ---------- Hlášení ----------

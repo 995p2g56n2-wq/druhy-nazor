@@ -79,7 +79,7 @@ object Verdicts {
         val blockedBefore = Blocked.isBlocked(ctx, key)
         if (ok) Blocked.release(ctx, key)
         else if (key.startsWith("s")) key.drop(1).toLongOrNull()?.let { SmsStore.byId(ctx, it) }
-            ?.let { Blocked.add(ctx, key, it.id, it.address, it.body) }
+            ?.let { Blocked.add(ctx, key, it.id, it.address, it.body, strong = true) }
         val who = byName ?: prefsMain.familyName
         val call = isCall(key)
         val tap = Intent(ctx, DruhyNazorActivity::class.java)
