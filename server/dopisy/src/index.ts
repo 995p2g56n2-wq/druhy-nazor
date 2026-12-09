@@ -11,7 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { rodina, RodinnaSchranka } from "./rodina";
 import { oko } from "./oko";
 import { web } from "./web";
-import { prekroceno, Pocitadlo, type Omezovac } from "./limit";
+import { prekroceno, nadDennimStropem, DENNI_STROP_DOPIS, Pocitadlo, type Omezovac } from "./limit";
 
 export { RodinnaSchranka, Pocitadlo };
 
@@ -42,6 +42,11 @@ const UPOZORNENI: Record<string, { nadpis: string; text: string }> = {
     nadpis: "Postaráno: klíč k Claude nefunguje",
     text: "Dopisy se teď čtou jen v telefonu. Vytvořte nový klíč na console.anthropic.com (API Keys) a vložte ho " +
       "u Cloudflare do Settings, Variables and Secrets jako ANTHROPIC_API_KEY.",
+  },
+  "denni-strop": {
+    nadpis: "Nebojím se: dnes už moc dopisů",
+    text: `Server dnes přečetl přes Claude už ${DENNI_STROP_DOPIS} dopisů a další do půlnoci (UTC) odmítá, dopisy se čtou jen v telefonu. ` +
+      "Při běžném používání se to nestane, nejspíš to někdo zkouší zneužít. Kredit u Anthropic je v bezpečí.",
   },
   nenastaveno: {
     nadpis: "Postaráno: chybí klíč k Claude",
@@ -137,8 +142,9 @@ export default {
     // Zvědavé oko: rozpoznání fotky pro webovou aplikaci (adresa /oko), dopisů se netýká
     const res = (await oko(req, env)) ?? (await obsluha(req, env));
     if (res.status >= 400) {
-      const chyba = ((await res.clone().json().catch(() => ({}))) as { chyba?: string }).chyba;
-      if (chyba) ctx.waitUntil(upozornit(env, chyba));
+      const telo = (await res.clone().json().catch(() => ({}))) as { chyba?: string; upozorneni?: string };
+      const duvod = telo.upozorneni ?? telo.chyba;
+      if (duvod) ctx.waitUntil(upozornit(env, duvod));
     }
     return res;
   },
@@ -151,6 +157,9 @@ async function obsluha(req: Request, env: Env): Promise<Response> {
     if (req.method !== "POST" || url.pathname !== "/dopis") return odpoved({ ok: false, chyba: "neznama-adresa" }, 404);
     if (req.headers.get("x-postarano") !== env.POSTARANO_KLIC) return odpoved({ ok: false, chyba: "klic" }, 403);
     if (await prekroceno(env, env.LIMIT_DOPIS, "dopis", 10, req)) return odpoved({ ok: false, chyba: "pretizeno" }, 429);
+    // Celkový denní strop: aplikace dostane stejnou odpověď „přetíženo“ (umí ji ukázat), správce upozornění do ntfy
+    if (await nadDennimStropem(env, "dopis", DENNI_STROP_DOPIS))
+      return odpoved({ ok: false, chyba: "pretizeno", upozorneni: "denni-strop" }, 429);
     if (!env.ANTHROPIC_API_KEY) return odpoved({ ok: false, chyba: "nenastaveno" }, 503);
 
     let vstup: { text?: unknown; rezim?: unknown; dnes?: unknown };
