@@ -119,6 +119,12 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ikona" />
         </receiver>
+        <receiver android:name=".ZpravyWidget" android:exported="false" android:label="Zprávy">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_zpravy" />
+        </receiver>
         <receiver android:name=".PomocWidget" android:exported="false" android:label="Pomoc">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

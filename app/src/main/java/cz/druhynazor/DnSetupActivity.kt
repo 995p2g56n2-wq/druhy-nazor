@@ -547,6 +547,9 @@ class DnSetupActivity : Activity() {
             // Hlavní ikonka: malé okénko místo zkratky. Zkratka by měla v rohu druhou malou ikonku (dvě ruce)
             // a okénko navíc ukáže červené číslo nových zpráv. Jen když to telefon neumí, zkratka.
             if (what == "app" && (AppIconWidget.placed(ctx) || AppIconWidget.pin(ctx))) return !AppIconWidget.placed(ctx)
+            // Obálka Zprávy taky jako okénko: jen tak na ní může svítit červené číslo nových SMS
+            val zw = ZpravyWidget::class.java
+            if (what == "zpravy" && (AppIconWidget.placed(ctx, zw) || AppIconWidget.pin(ctx, zw))) return !AppIconWidget.placed(ctx, zw)
             val sm = ctx.getSystemService(ShortcutManager::class.java) ?: return false
             if (!sm.isRequestPinShortcutSupported) return false
             val info = if (what == "pomoc") {

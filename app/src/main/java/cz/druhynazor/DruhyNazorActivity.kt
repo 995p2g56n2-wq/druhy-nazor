@@ -110,9 +110,13 @@ class DruhyNazorActivity : SeniorActivity() {
             DnSetupActivity.pinShortcut(this, "app")
         })
         // Stará ikonka (zkratka do 0.71) má v rohu druhou malou ikonku. Nová je okénko bez ní a s červeným číslem.
-        if (oldAppShortcut()) icons.addView(Ui.text(this,
+        if (oldShortcut("postarano")) icons.addView(Ui.text(this,
             "Na ploše je stará ikonka „Nebojím se“ s malou ručičkou v rohu. Podržte na ní prst a stiskněte Odebrat. " +
             "Pak tady ťukněte na „Dát na plochu ikonku“ a v okénku na Přidat.", 17f, color = Ui.WARN))
+        // Stará obálka (zkratka do 0.86) neukáže číslo nových SMS. Nová obálka je okénko, které ho ukáže.
+        if (oldShortcut("zpravy")) icons.addView(Ui.text(this,
+            "Na ploše je stará obálka Zprávy, která neukazuje počet nových zpráv. Podržte na ní prst a stiskněte Odebrat. " +
+            "Pak tady ťukněte na „Dát na plochu obálku Zprávy“ a v okénku na Přidat.", 17f, color = Ui.WARN))
         root.addView(icons)
 
         // ---- Sváteční výzdoba: Vánoce a Velikonoce ----
@@ -289,8 +293,8 @@ class DruhyNazorActivity : SeniorActivity() {
         Ui.show(this, root)
     }
 
-    private fun oldAppShortcut(): Boolean = try {
-        getSystemService(android.content.pm.ShortcutManager::class.java)?.pinnedShortcuts?.any { it.id == "postarano" } == true
+    private fun oldShortcut(id: String): Boolean = try {
+        getSystemService(android.content.pm.ShortcutManager::class.java)?.pinnedShortcuts?.any { it.id == id } == true
     } catch (e: Exception) { false }
 
     private fun messageRow(sms: Sms): View {
