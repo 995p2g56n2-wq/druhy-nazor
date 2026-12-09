@@ -38,9 +38,9 @@ object Season {
             intArrayOf(R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0,
                 R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0),
             R.drawable.vyzdoba_vanoce_scena, true, listOf(
-                Peeker(R.drawable.vyzdoba_santa_telo, R.drawable.vyzdoba_santa_ruka, 96 / 300f, 166 / 300f, Edge.RIGHT),
-                Peeker(R.drawable.vyzdoba_andilek_telo, R.drawable.vyzdoba_andilek_ruka, 96 / 300f, 162 / 300f, Edge.LEFT),
-                Peeker(R.drawable.vyzdoba_cert_telo, R.drawable.vyzdoba_cert_ruka, 96 / 300f, 166 / 300f, Edge.RIGHT),
+                Peeker(R.drawable.vyzdoba_santa_telo, R.drawable.vyzdoba_santa_ruka, 102 / 300f, 190 / 300f, Edge.RIGHT),
+                Peeker(R.drawable.vyzdoba_andilek_telo, R.drawable.vyzdoba_andilek_ruka, 100 / 300f, 166 / 300f, Edge.LEFT),
+                Peeker(R.drawable.vyzdoba_cert_telo, R.drawable.vyzdoba_cert_ruka, 102 / 300f, 195 / 300f, Edge.RIGHT),
             ));
 
         /** Co je na dlaždici číslo [index] (0 = nic). Za desátou dlaždicí už nic. */
@@ -97,8 +97,8 @@ object Season {
 
     /**
      * Průhledná vrstva přes úvodní obrazovku: o Vánocích pomalu sněží. Na dotyky nereaguje
-     * (ťuknutí projde na dlaždice). Šetří baterii: sněží jen chvíli po otevření (40 s), pak se vločky
-     * zastaví; když obrazovka není vidět, nekreslí vůbec.
+     * (ťuknutí projde na dlaždice). Sněží plynule, dokud je obrazovka vidět (zastavené vločky vypadaly
+     * na telefonu jako zamrzlá aplikace). Když obrazovka vidět není, nekreslí vůbec.
      */
     class SnowView(ctx: Context) : View(ctx) {
         private class P(var x: Float, var y: Float, val r: Float, val speed: Float, val drift: Float, val phase: Float)
@@ -106,7 +106,6 @@ object Season {
         private val rnd = Random(System.nanoTime())
         private val parts = mutableListOf<P>()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB39DBBE3.toInt() }
-        private var started = 0L
         private var last = 0L
         private val density = resources.displayMetrics.density
 
@@ -124,7 +123,7 @@ object Season {
 
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
-            started = System.currentTimeMillis(); last = 0L
+            last = 0L
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -133,26 +132,24 @@ object Season {
             if (parts.isEmpty()) repeat(26) { parts += spawn(true) }
             val dt = if (last == 0L) 0f else ((now - last).coerceAtMost(100)) / 1000f
             last = now
-            val running = now - started < RUN_MS
             for (p in parts) {
-                if (running) {
-                    p.y += p.speed * dt
-                    if (p.y - p.r > height) { val n = spawn(false); p.x = n.x; p.y = n.y }
-                }
+                p.y += p.speed * dt
+                if (p.y - p.r > height) { val n = spawn(false); p.x = n.x; p.y = n.y }
                 canvas.drawCircle(p.x + kotlin.math.sin(p.phase + p.y / (60f * density)) * p.drift, p.y, p.r, paint)
             }
-            // Asi 30 snímků za vteřinu stačí na klidné padání a šetří baterii
-            if (running && isShown) postInvalidateDelayed(33)
+            // Asi 25 snímků za vteřinu stačí na klidné padání a šetří baterii
+            if (isShown) postInvalidateDelayed(40)
         }
 
         /** Znovu rozsněžit (třeba když se senior vrátí na úvodní obrazovku). */
-        fun restart() { started = System.currentTimeMillis(); last = 0L; invalidate() }
+        fun restart() { last = 0L; invalidate() }
     }
 
-    const val RUN_MS = 40_000L
+    const val FIRST_MS = 5_000L
+    const val GAP_MS = 40_000L
 
     /**
-     * Občas (poprvé 8 s po otevření úvodní obrazovky, pak nejdřív za 4 minuty) vykoukne z kraje obrazovky
+     * Občas (poprvé 5 s po otevření úvodní obrazovky, pak každých 40 s, postupně všechny) vykoukne z kraje obrazovky
      * Santa Claus, andělíček nebo čert (Vánoce) či zajíček (Velikonoce), usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
      * tlačítka pod ním fungují dál. Když obrazovka není vidět, nic neplánuje.
      */
@@ -161,9 +158,9 @@ object Season {
         private val handler = android.os.Handler(android.os.Looper.getMainLooper())
         private var last = -1
         private var actor: android.widget.FrameLayout? = null
-        private val next = Runnable { show(); schedule(4 * 60_000L) }
+        private val next = Runnable { show(); schedule(GAP_MS) }
 
-        fun start() { stop(); schedule(8_000L) }
+        fun start() { stop(); schedule(FIRST_MS) }
         fun stop() {
             handler.removeCallbacksAndMessages(null)
             actor?.let { it.animate().cancel(); content.removeView(it) }
@@ -175,9 +172,8 @@ object Season {
             // Obrazovka se mezitím celá překreslila (postavička zmizela s ní): začít znovu
             if (actor?.parent == null) actor = null
             if (actor != null || !content.isShown || content.width == 0) return
-            // Pokaždé jiná postavička než minule
-            var i = Random.nextInt(kind.peekers.size)
-            if (i == last && kind.peekers.size > 1) i = (i + 1) % kind.peekers.size
+            // Postupně všechny po řadě (na telefonu vylezl pořád jen čert), začíná se pokaždé jinou
+            val i = if (last < 0) Random.nextInt(kind.peekers.size) else (last + 1) % kind.peekers.size
             last = i
             val p = kind.peekers[i]
             val d = ctx.resources.displayMetrics.density
@@ -199,7 +195,7 @@ object Season {
             val ease = android.view.animation.AccelerateDecelerateInterpolator()
             fun done() { content.removeView(box); if (actor === box) actor = null }
             fun wave() = hand?.let {
-                android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -22f, 20f, -20f, 18f, -16f, 12f, 0f).apply { duration = 2400; start() }
+                android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -15f, 14f, -14f, 13f, -12f, 8f, 0f).apply { duration = 2400; start() }
             }
             when (p.edge) {
                 Edge.RUN -> {
