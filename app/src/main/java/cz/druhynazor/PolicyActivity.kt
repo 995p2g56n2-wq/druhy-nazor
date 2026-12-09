@@ -83,7 +83,15 @@ class PolicyActivity : SeniorActivity() {
                 "Nic o vás se tam neposílá.\n\n" +
                 "Hlášení do společného seznamu podvodníků jsou od 9. 12. 2026 vypnutá. Starší verze aplikace je mohou ještě posílat " +
                 "do schránky ntfy.sh (ntfy LLC, USA): jen číslo podvodníka, adresu webu a náhodné označení telefonu. " +
-                "Tam po 12 hodinách zmizí a nikdo je už nečte.",
+                "Tam po 12 hodinách zmizí a nikdo je už nečte.\n\n" +
+                "Ověření odkazu: když v cizí zprávě je odkaz na neznámý web, telefon pošle jen adresu toho webu " +
+                "(u zkráceného odkazu jako bit.ly celý odkaz) na náš server u Cloudflare (Cloudflare Inc., USA). Server zjistí " +
+                "ve veřejné databázi domén (CZ.NIC, rdap.org), jak je web starý, a u zkráceného odkazu, kam vede. Text zprávy, " +
+                "odesílatel ani vaše číslo se neposílají. Server si nic neukládá, jen stáří webu si pamatuje jeden den. " +
+                "Právní důvod: oprávněný zájem na ochraně lidí před podvody (čl. 6 odst. 1 písm. f) GDPR).\n\n" +
+                "Zablokované zprávy: podvodnou zprávu s jasným důkazem (falešná adresa webu, čerstvě založený web, světový seznam " +
+                "podvodných webů nebo rozhodnutí rodiny) aplikace přesune do složky Zablokované a číslo odesílatele si zapamatuje. " +
+                "Nic se nemaže a nic se kvůli tomu nikam neposílá. Rodina zprávu vrátí odpovědí ANO.",
 
             "6. Fotky a vzkazy od rodiny, počasí" to
                 "Co: fotky, krátká videa, hlasové a psané vzkazy, které vám pošle rodina přes svůj odkaz, jméno toho, kdo je poslal, " +

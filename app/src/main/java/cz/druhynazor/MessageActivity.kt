@@ -52,7 +52,12 @@ class MessageActivity : SeniorActivity() {
             val result = if (incoming && !fromFamily) SharedList.check(this, body, address) else ScamCheck.Result(ScamCheck.Level.OK, "", emptyList())
             if (incoming) {
                 val family = Verdicts.decidedBy(this, key) ?: prefs.familyName
+                val blocked = verdict != Verdicts.Verdict.OK && Blocked.isBlocked(this, key)
                 val (c, head, advice, extra) = when {
+                    blocked -> Banner(Ui.BAD, "ZABLOKOVÁNO",
+                        "Je to podvod. Na nic neklikejte, nic neplaťte a neodpovídejte.",
+                        (if (result.level == ScamCheck.Level.SCAM && result.reason.isNotEmpty()) result.reason + "\n" else "") +
+                            "$family už o tom ví. Když je zpráva v pořádku, vrátí ji.")
                     verdict == Verdicts.Verdict.OK -> Banner(Ui.OK, "V POŘÁDKU",
                         "$family říká: je to v pořádku.", "Odkaz můžete otevřít.")
                     verdict == Verdicts.Verdict.SCAM -> Banner(Ui.BAD, "PODVOD",
@@ -101,7 +106,9 @@ class MessageActivity : SeniorActivity() {
             }
         })
 
-        if (address.isNotBlank() && !intent.getBooleanExtra(EXTRA_CHAT, false)) {
+        // Podvodníkovi se neodpovídá: u zablokované zprávy pole na odpověď není
+        if (address.isNotBlank() && !intent.getBooleanExtra(EXTRA_CHAT, false) &&
+            !(incoming && Verdicts.get(this, key) != Verdicts.Verdict.OK && Blocked.isBlocked(this, key))) {
             val reply = Ui.input(this, "", "Napsat odpověď…", multi = true)
             root.addView(reply)
             root.addView(Ui.button(this, "Odeslat", Ui.CARD, Ui.ACCENT, sp = 18f) {
