@@ -55,6 +55,10 @@ async function hash(s: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function b64url(b: Uint8Array): string {
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 function nahodne(): string {
   const b = crypto.getRandomValues(new Uint8Array(12));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -72,6 +76,8 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
       seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE, od TEXT, druh TEXT, popis TEXT,
       mime TEXT, data BLOB, cas INTEGER, videno INTEGER DEFAULT 0, srdce INTEGER DEFAULT 0)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kus (id TEXT, n INTEGER, data BLOB, PRIMARY KEY (id, n))`);
+    // Upozornění na telefon rodiny (Web Push): adresa, kam prohlížeč upozornění doručí, a čí je
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, klic TEXT, cas INTEGER)`);
     // Starší schránky (0.41) sloupec velikost ještě nemají
     try { this.sql.exec(`ALTER TABLE polozka ADD COLUMN velikost INTEGER DEFAULT 0`); } catch { /* už je */ }
   }
@@ -176,7 +182,69 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
 
   async videno(id: string, srdce: boolean): Promise<void> {
     this.sql.exec(`UPDATE polozka SET videno = CASE WHEN videno = 0 THEN ? ELSE videno END WHERE id = ?`, Date.now(), id);
-    if (srdce) this.sql.exec(`UPDATE polozka SET srdce = ? WHERE id = ?`, Date.now(), id);
+    if (!srdce) return;
+    const uz = this.sql.exec<{ srdce: number }>(`SELECT srdce FROM polozka WHERE id = ?`, id).toArray();
+    this.sql.exec(`UPDATE polozka SET srdce = ? WHERE id = ?`, Date.now(), id);
+    // Srdíčko poprvé: cinknout rodině (Staňa 9. 12.: ať mi na ikonce visí červené číslo)
+    if (uz.length && !uz[0].srdce) this.ctx.waitUntil(this.rozeslat().catch(() => {}));
+  }
+
+  // ---------- Upozornění (Web Push bez obsahu: telefon si pak sám stáhne /stav) ----------
+
+  /** Klíče VAPID: každá schránka má svůj pár, vznikne při prvním zapnutí upozornění. */
+  private async vapid(): Promise<{ pub: string; priv: CryptoKey }> {
+    let pub = this.meta("vapid_pub");
+    let jwk = this.meta("vapid_priv");
+    if (!pub || !jwk) {
+      const k = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+      pub = b64url(new Uint8Array((await crypto.subtle.exportKey("raw", k.publicKey)) as ArrayBuffer));
+      jwk = JSON.stringify(await crypto.subtle.exportKey("jwk", k.privateKey));
+      this.setMeta("vapid_pub", pub); this.setMeta("vapid_priv", jwk);
+    }
+    const priv = await crypto.subtle.importKey("jwk", JSON.parse(jwk), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    return { pub, priv };
+  }
+
+  async vapidVerejny(): Promise<string> {
+    return (await this.vapid()).pub;
+  }
+
+  async prihlasit(klic: string, endpoint: string): Promise<boolean> {
+    let u: URL;
+    try { u = new URL(endpoint); } catch { return false; }
+    if (u.protocol !== "https:" || endpoint.length > 1000) return false;
+    this.sql.exec(`INSERT OR REPLACE INTO push (endpoint, klic, cas) VALUES (?, ?, ?)`, endpoint, klic, Date.now());
+    this.sql.exec(`DELETE FROM push WHERE endpoint NOT IN (SELECT endpoint FROM push ORDER BY cas DESC LIMIT 20)`);
+    return true;
+  }
+
+  /** Člověk z rodiny otevřel stránku: od teď se srdíčka počítají znovu od nuly (číslo na ikonce). */
+  async otevreno(klic: string): Promise<void> {
+    this.setMeta("otevreno_" + klic, String(Date.now()));
+  }
+
+  async noveSrdce(klic: string): Promise<number> {
+    const od = Number(this.meta("otevreno_" + klic) ?? "0") || 0;
+    return this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM polozka WHERE srdce > ?`, od).one().n;
+  }
+
+  private async rozeslat(): Promise<void> {
+    const adresy = this.sql.exec<{ endpoint: string }>(`SELECT endpoint FROM push`).toArray();
+    if (!adresy.length) return;
+    const { pub, priv } = await this.vapid();
+    for (const { endpoint } of adresy) {
+      try {
+        const aud = new URL(endpoint).origin;
+        const hlava = b64url(new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+        const telo = b64url(new TextEncoder().encode(JSON.stringify({
+          aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "mailto:info@bsgcapital.cz" })));
+        const podpis = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, priv,
+          new TextEncoder().encode(hlava + "." + telo)));
+        const r = await fetch(endpoint, { method: "POST", headers: {
+          authorization: `vapid t=${hlava}.${telo}.${b64url(podpis)}, k=${pub}`, ttl: "86400", urgency: "normal", "content-length": "0" } });
+        if (r.status === 404 || r.status === 410) this.sql.exec(`DELETE FROM push WHERE endpoint = ?`, endpoint);
+      } catch { /* další */ }
+    }
   }
 }
 
@@ -265,7 +333,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého"));
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého"));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -282,9 +350,26 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       ],
     }), { headers: { "content-type": "application/manifest+json", "cache-control": "no-store" } });
   }
+  if (akce === "/sw" && req.method === "GET") {
+    const zaklad = `/r/${s}/${klic}`;
+    const [, zajm] = DATIV[kdo.senior] ?? ["", "mu"];
+    const kdoJe = Object.hasOwn(DATIV, kdo.senior) ? kdo.senior : "Váš blízký";
+    const text = `${kdoJe} vám ${zajm === "mu" ? "poslal" : "poslala"} srdíčko ❤️`;
+    return new Response(SW.replaceAll("{{ZAKLAD}}", JSON.stringify(zaklad)).replaceAll("{{TEXT}}", JSON.stringify(text))
+      .replaceAll("{{NAZEV}}", JSON.stringify(nazevIkony(kdo.senior))), {
+      headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "service-worker-allowed": zaklad },
+    });
+  }
+  if (akce === "/push" && req.method === "GET") return json({ ok: true, klic: await box.vapidVerejny() });
+  if (akce === "/push" && req.method === "POST") {
+    const v = (await req.json().catch(() => ({}))) as { endpoint?: unknown };
+    const ok = typeof v.endpoint === "string" && (await box.prihlasit(klic, v.endpoint));
+    return json({ ok }, ok ? 200 : 400);
+  }
   if (akce === "/stav" && req.method === "GET") {
+    if (url.searchParams.get("otevreno") === "1") await box.otevreno(klic);
     const p = await box.posledni();
-    return json({ ok: true, telefon: await box.telefonNaposledy(),
+    return json({ ok: true, telefon: await box.telefonNaposledy(), nove: await box.noveSrdce(klic),
       polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
   }
   if (akce === "/poslat" && req.method === "POST") {
@@ -333,6 +418,26 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+/** Service worker stránky Jsme tu: upozornění na srdíčko a červené číslo na ikonce. */
+const SW = `const ZAKLAD = {{ZAKLAD}}, TEXT = {{TEXT}}, NAZEV = {{NAZEV}};
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("push", (e) => e.waitUntil((async () => {
+  let n = 1;
+  try { const j = await (await fetch(ZAKLAD + "/stav", { cache: "no-store" })).json(); n = j.nove || 1; } catch (x) {}
+  try { if (navigator.setAppBadge) await navigator.setAppBadge(n); } catch (x) {}
+  await self.registration.showNotification(NAZEV, { body: TEXT, icon: "/ikona/jsme-tu-192.png?v=4", tag: "jsmetu-srdce" });
+})()));
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const okna = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const o of okna) if (o.url.includes(ZAKLAD)) return o.focus();
+    return self.clients.openWindow(ZAKLAD);
+  })());
+});
+`;
+
 const STYL = `
 :root{--bg:#EEF2FA;--card:#fff;--ink:#12223D;--muted:#55637E;--accent:#0A4BC8;--ok:#1D7A3A;--bad:#B3261E;--line:#CBD6EA}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1716;--card:#1a2422;--ink:#e6efed;--muted:#9fb5b0;--accent:#3fb39e;--ok:#5cc77b;--bad:#f2867d;--line:#2c3b38}}
@@ -370,6 +475,9 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
 <p>Na tom telefonu otevřete <b>Pro rodinu</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
+<div class="card" id="zvonek" hidden><b>🔔 Chcete vědět, když vám {{KDO_JE}} pošle srdíčko?</b>
+<p class="muted">Na ikonce na ploše se pak ukáže červené číslo a telefon vám to krátce oznámí.</p>
+<button id="zvonekZapnout">Zapnout upozornění</button><p class="stav" id="zvonekStav"></p></div>
 <div class="card" id="uvodBox">{{CO_SE_DEJE}}</div>
 <button class="odkaz" id="uvodZpet" hidden>ⓘ Jak to funguje</button>
 
@@ -702,7 +810,9 @@ const CO = { foto: "📷 Fotka", video: "🎬 Video", hlas: "🎤 Hlasový vzkaz
 function kdy(ms) { const d = new Date(ms); return d.toLocaleDateString("cs-CZ") + " " + d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }); }
 async function nacist() {
   try {
-    const j = await (await fetch(zaklad + "/stav", { cache: "no-store" })).json();
+    // Stránka je vidět: srdíčka považovat za přečtená a smazat červené číslo na ikonce
+    const j = await (await fetch(zaklad + "/stav" + (document.hidden ? "" : "?otevreno=1"), { cache: "no-store" })).json();
+    if (!document.hidden && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
     const ul = $("seznam"); ul.innerHTML = "";
     // Srdíčka za posledních 7 dní ukázat hned pod nadpisem
     const tyden = Date.now() - 7 * 864e5;
@@ -731,6 +841,38 @@ async function nacist() {
   } catch (e) { }
 }
 $("obnovit").addEventListener("click", nacist);
+
+// Upozornění na srdíčko (Web Push). iPhone je umí jen u stránky otevřené z plochy.
+function klicZ(b64) {
+  const t = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4));
+  return Uint8Array.from(t, (c) => c.charCodeAt(0));
+}
+async function prihlasit() {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const k = await (await fetch(zaklad + "/push", { cache: "no-store" })).json();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: klicZ(k.klic) });
+  }
+  const r = await fetch(zaklad + "/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+  return r.ok;
+}
+if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+  navigator.serviceWorker.register(zaklad + "/sw", { scope: zaklad }).then(() => {
+    if (Notification.permission === "granted") prihlasit().catch(() => {});
+    else if (Notification.permission === "default") $("zvonek").hidden = false;
+  }).catch(() => {});
+  $("zvonekZapnout").addEventListener("click", async () => {
+    $("zvonekZapnout").disabled = true;
+    try {
+      const p = await Notification.requestPermission();
+      if (p !== "granted") { stav($("zvonekStav"), "Upozornění nejsou povolená. Zapnout je jde v Nastavení telefonu.", false); return; }
+      if (await prihlasit()) { stav($("zvonekStav"), "✓ Upozornění zapnutá.", true); setTimeout(() => { $("zvonek").hidden = true; }, 4000); }
+      else stav($("zvonekStav"), "Nepodařilo se, zkuste to znovu.", false);
+    } catch (e) { stav($("zvonekStav"), "Nepodařilo se, zkuste to znovu.", false); }
+    $("zvonekZapnout").disabled = false;
+  });
+}
 nacist();
 // Když je stránka otevřená, každou minutu se podívat, jestli nepřišlo srdíčko
 setInterval(() => { if (!document.hidden) nacist(); }, 60000);
