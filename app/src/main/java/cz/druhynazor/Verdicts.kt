@@ -73,7 +73,7 @@ object Verdicts {
         // Rodina schválila SMS od odesílatele se jménem: příště už jeho reklamu nehlásit
         if (ok && key.startsWith("s")) key.drop(1).toLongOrNull()?.let { SmsStore.byId(ctx, it) }
             ?.let { TrustedSenders.learn(ctx, it.address, it.body) }
-        // Společný seznam: podvod nahlásit (aby varoval i ostatní), „v pořádku“ hlášení oslabí
+        // Zapamatovat si verdikt rodiny (hlášení do společného seznamu jsou zatím vypnutá, SharedList.REPORTING)
         SharedList.onVerdict(ctx, key, scam = !ok)
         val who = byName ?: prefsMain.familyName
         val call = isCall(key)

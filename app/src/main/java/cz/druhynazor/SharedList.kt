@@ -29,6 +29,13 @@ import kotlin.concurrent.thread
 object SharedList {
 
     private const val REPORT_URL = "https://ntfy.sh/postarano-hlaseni-v1"
+
+    /**
+     * Hlášení do společného seznamu jsou od 9. 12. 2026 vypnutá (rozhodnutí Staňi po bezpečnostní
+     * kontrole: veřejnou schránku ntfy mohl kdokoli zaplnit falešnými hlášeními a seznam byl stejně prázdný).
+     * Vlastní rodina dál platí hned v tomto telefonu. Stahování seznamů ČOI a podvodných stránek běží dál.
+     */
+    const val REPORTING = false
     private const val LIST_URL = "https://raw.githubusercontent.com/995p2g56n2-wq/druhy-nazor/seznam/"
     private const val HOUR = 3600_000L
     private const val DAY = 24 * HOUR
@@ -237,8 +244,8 @@ object SharedList {
         // Čísla z hovorů zatím jen v tomto telefonu: do společného seznamu až po přechodu z ntfy
         // na vlastní server (bezpečnostní kontrola 8. 12.)
         if (Verdicts.isCall(key)) return num != null
-        // Senior hlášení do společného seznamu vypnul: rozhodnutí platí jen v tomto telefonu
-        if (!Prefs(ctx).shareReports) return false
+        // Hlášení vypnutá (REPORTING), nebo je senior vypnul: rozhodnutí platí jen v tomto telefonu
+        if (!REPORTING || !Prefs(ctx).shareReports) { p.edit().remove("fronta").apply(); return false }
         val queue = JSONArray(p.getString("fronta", null) ?: "[]")
         num?.let { queue.put(JSONObject().put("t", "n").put("x", it).put("r", if (scam) "s" else "o")) }
         webs.forEach { queue.put(JSONObject().put("t", "w").put("x", it).put("r", if (scam) "s" else "o")) }
@@ -278,7 +285,7 @@ object SharedList {
         thread(name = "seznam-hlaseni") {
             try {
                 val p = prefs(app)
-                if (!Prefs(app).shareReports) { p.edit().remove("fronta").apply(); return@thread }
+                if (!REPORTING || !Prefs(app).shareReports) { p.edit().remove("fronta").apply(); return@thread }
                 val queue = JSONArray(p.getString("fronta", null) ?: "[]")
                 val id = installId(app)
                 var sent = 0
@@ -474,7 +481,7 @@ object SharedList {
         val waiting = JSONArray(p.getString("fronta", null) ?: "[]").length()
         val time = java.text.SimpleDateFormat("d. M. HH:mm", java.util.Locale("cs"))
             .format(java.util.Date(p.getLong("stazeno", 0L)))
-        return "Společný seznam (staženo $time): $nums čísel a $community stránek od rodin, " +
+        return "Seznamy (staženo $time): $nums čísel a $community stránek od rodin, " +
             "$coi rizikových e-shopů podle ČOI, $ph podvodných stránek ze světa. " +
             "Vaše rodina označila $own." + (if (waiting > 0) " Čeká na odeslání: $waiting." else "") +
             (info.optString("pozn").takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
