@@ -202,7 +202,7 @@ object SharedList {
 
     /**
      * Senior po hovoru klepl ANO (chtěl peníze nebo kód). Zapamatuje číslo volajícího, aby ho rodina
-     * mohla potvrdit jako podvod. Vrací klíč otázky pro rodinu, nebo null (skryté číslo, krátké číslo, někdo z rodiny).
+     * mohla potvrdit jako podvod (platí jen v tomto telefonu, do společného seznamu se zatím nehlásí). Vrací klíč otázky pro rodinu, nebo null (skryté číslo, krátké číslo, někdo z rodiny).
      */
     fun rememberCall(ctx: Context, number: String?): String? {
         val n = reportableNumber(number) ?: return null
@@ -234,6 +234,9 @@ object SharedList {
         num?.let { update("rodina_cisla", listOf(it)) }
         update("rodina_weby", webs)
 
+        // Čísla z hovorů zatím jen v tomto telefonu: do společného seznamu až po přechodu z ntfy
+        // na vlastní server (bezpečnostní kontrola 8. 12.)
+        if (Verdicts.isCall(key)) return num != null
         // Senior hlášení do společného seznamu vypnul: rozhodnutí platí jen v tomto telefonu
         if (!Prefs(ctx).shareReports) return false
         val queue = JSONArray(p.getString("fronta", null) ?: "[]")
