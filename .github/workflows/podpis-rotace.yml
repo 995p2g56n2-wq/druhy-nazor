@@ -74,7 +74,7 @@ jobs:
           # Zkušební APK podepsané novým klíčem
           gradle :app:assembleDebug -q
           "$BT/apksigner" sign --ks "$NOVY" --ks-pass env:KS_PASS --ks-key-alias nebojimse-test --key-pass env:KS_PASS \
-            --lineage app/podpis/rotace.lineage --rotation-min-sdk-version 28 --v1-signing-enabled false --v4-signing-enabled false \
+            --lineage app/podpis/rotace.lineage --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false --v4-signing-enabled false \
             --out DruhyNazor-novy-podpis.apk app/build/outputs/apk/debug/app-debug.apk
           rm -f "$NOVY"
           "$BT/apksigner" lineage --in DruhyNazor-novy-podpis.apk --print-certs | tee rodokmen.txt
