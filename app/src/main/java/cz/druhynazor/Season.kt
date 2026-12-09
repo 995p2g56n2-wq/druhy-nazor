@@ -124,6 +124,24 @@ object Season {
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             last = 0L
+            invalidate()
+        }
+
+        // Okno se znovu ukázalo (telefon se odemkl, rozsvítil, zavřela se lišta): sníh se zase rozběhne.
+        // Dřív zůstal stát, když telefon zhasl a odemkl se bez nového spuštění obrazovky.
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            super.onWindowVisibilityChanged(visibility)
+            if (visibility == VISIBLE) restart()
+        }
+
+        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+            super.onWindowFocusChanged(hasWindowFocus)
+            if (hasWindowFocus) restart()
+        }
+
+        override fun onVisibilityAggregated(isVisible: Boolean) {
+            super.onVisibilityAggregated(isVisible)
+            if (isVisible) restart()
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -137,12 +155,13 @@ object Season {
                 if (p.y - p.r > height) { val n = spawn(false); p.x = n.x; p.y = n.y }
                 canvas.drawCircle(p.x + kotlin.math.sin(p.phase + p.y / (60f * density)) * p.drift, p.y, p.r, paint)
             }
-            // Asi 25 snímků za vteřinu stačí na klidné padání a šetří baterii
-            if (isShown) postInvalidateDelayed(40)
+            // Asi 25 snímků za vteřinu stačí na klidné padání a šetří baterii. Další snímek se plánuje, dokud je
+            // vrstva připojená; když okno vidět není, Android onDraw nevolá a sníh se rozběhne při návratu (viz výše).
+            if (isAttachedToWindow) postInvalidateDelayed(40)
         }
 
         /** Znovu rozsněžit (třeba když se senior vrátí na úvodní obrazovku). */
-        fun restart() { last = 0L; invalidate() }
+        fun restart() { last = 0L; postInvalidateOnAnimation() }
     }
 
     const val FIRST_MS = 5_000L
@@ -168,10 +187,14 @@ object Season {
         }
         private fun schedule(ms: Long) { handler.postDelayed(next, ms) }
 
+        /** Je postavička zrovna venku? (aktivita se při návratu ptá, jestli vykukování běží) */
+        val running: Boolean get() = handler.hasCallbacks(next)
+
         private fun show() {
-            // Obrazovka se mezitím celá překreslila (postavička zmizela s ní): začít znovu
-            if (actor?.parent == null) actor = null
-            if (actor != null || !content.isShown || content.width == 0) return
+            // Zbytek po minulé postavičce (třeba se přerušila animace) uklidit, nikdy nesmí zůstat viset
+            actor?.let { it.animate().cancel(); content.removeView(it) }
+            actor = null
+            if (!content.isShown || content.width == 0) return
             // Postupně všechny po řadě (na telefonu vylezl pořád jen čert), začíná se pokaždé jinou
             val i = if (last < 0) Random.nextInt(kind.peekers.size) else (last + 1) % kind.peekers.size
             last = i
@@ -192,46 +215,30 @@ object Season {
             content.addView(box, android.widget.FrameLayout.LayoutParams(size, size))
             actor = box
             val w = content.width.toFloat(); val h = content.height.toFloat()
+            val (fromX, fromY, toX, toY) = when (p.edge) {
+                Edge.RIGHT -> listOf(w, h * 0.42f, w - size * 0.68f, h * 0.42f)
+                Edge.LEFT -> listOf(-size.toFloat(), h * 0.3f, -size * 0.32f, h * 0.3f)
+                else -> listOf((w - size) / 2, h, (w - size) / 2, h - size * 0.78f)
+            }
+            box.translationX = fromX; box.translationY = fromY
             val ease = android.view.animation.AccelerateDecelerateInterpolator()
-            fun done() { content.removeView(box); if (actor === box) actor = null }
-            fun wave() = hand?.let {
-                android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -15f, 14f, -14f, 13f, -12f, 8f, 0f).apply { duration = 2400; start() }
-            }
-            when (p.edge) {
-                Edge.RUN -> {
-                    // Proběhne dole zprava doleva a poskakuje
-                    box.translationY = h - size * 0.95f
-                    box.translationX = w
-                    android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                        duration = 3800
-                        addUpdateListener { a ->
-                            val t = a.animatedValue as Float
-                            box.translationX = w - (w + size) * t
-                            box.translationY = h - size * 0.95f - kotlin.math.abs(kotlin.math.sin(t * Math.PI * 6)).toFloat() * size * 0.12f
-                        }
-                        addListener(object : android.animation.AnimatorListenerAdapter() {
-                            override fun onAnimationEnd(animation: android.animation.Animator) = done()
-                        })
-                        start()
-                    }
-                }
-                else -> {
-                    val (fromX, fromY, toX, toY) = when (p.edge) {
-                        Edge.RIGHT -> listOf(w, h * 0.42f, w - size * 0.68f, h * 0.42f)
-                        Edge.LEFT -> listOf(-size.toFloat(), h * 0.3f, -size * 0.32f, h * 0.3f)
-                        else -> listOf((w - size) / 2, h, (w - size) / 2, h - size * 0.78f)
-                    }
-                    box.translationX = fromX; box.translationY = fromY
-                    box.animate().translationX(toX).translationY(toY).setDuration(700).setInterpolator(ease).withEndAction {
-                        wave()
-                        // Zajíček se rozhlédne: chvíli kouká na druhou stranu
-                        if (p.look) handler.postDelayed({ box.scaleX = -1f }, 900)
-                        if (p.look) handler.postDelayed({ box.scaleX = 1f }, 1900)
-                        box.animate().translationX(fromX).translationY(fromY).setStartDelay(2600).setDuration(700)
-                            .setInterpolator(ease).withEndAction { done() }.start()
-                    }.start()
-                }
-            }
+            // Pevný časový plán přes handler (ne přes konec animace, ten se na telefonu nemusí zavolat):
+            // 0 s vyleze, 0,7 s mává, 3,3 s zaleze, 4,2 s zmizí úplně.
+            box.animate().translationX(toX).translationY(toY).setDuration(700).setInterpolator(ease).start()
+            handler.postDelayed({
+                if (actor !== box) return@postDelayed
+                box.translationX = toX; box.translationY = toY
+                hand?.let { android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -15f, 14f, -14f, 13f, -12f, 8f, 0f).apply { duration = 2400; start() } }
+                if (p.look) { handler.postDelayed({ box.scaleX = -1f }, 900); handler.postDelayed({ box.scaleX = 1f }, 1900) }
+            }, 700)
+            handler.postDelayed({
+                if (actor !== box) return@postDelayed
+                box.animate().translationX(fromX).translationY(fromY).setDuration(700).setInterpolator(ease).start()
+            }, 3300)
+            handler.postDelayed({
+                box.animate().cancel(); content.removeView(box)
+                if (actor === box) actor = null
+            }, 4200)
         }
     }
 }
