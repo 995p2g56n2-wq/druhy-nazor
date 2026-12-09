@@ -20,11 +20,34 @@ import kotlin.random.Random
  * Rodina to může vypnout v Pro rodinu.
  */
 object Season {
-    /** tile = obrázek do rohu dlaždic a ikonky, scene = velký obrázek dole pod dlaždicemi. */
-    enum class Kind(val tile: Int, val scene: Int, val snow: Boolean) {
-        VELIKONOCE(R.drawable.vyzdoba_velikonoce, R.drawable.vyzdoba_velikonoce_scena, false),
-        VANOCE(R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_vanoce_scena, true),
+    /**
+     * tile = obrázek do rohu ikonky na ploše, tiles = obrázky do rohu dlaždic (střídají se),
+     * scene = velký obrázek dole pod dlaždicemi, peekers = kdo občas vykoukne z kraje obrazovky.
+     */
+    enum class Kind(val tile: Int, val tiles: IntArray, val scene: Int, val snow: Boolean, val peekers: List<Peeker>) {
+        VELIKONOCE(R.drawable.vyzdoba_velikonoce,
+            intArrayOf(R.drawable.vyzdoba_vejce0, R.drawable.vyzdoba_vejce1, R.drawable.vyzdoba_vejce2,
+                R.drawable.vyzdoba_vejce3, R.drawable.vyzdoba_vejce4, R.drawable.vyzdoba_vejce5),
+            R.drawable.vyzdoba_velikonoce_scena, false, listOf(
+                Peeker(R.drawable.vyzdoba_zajic1, null, 0f, 0f, Edge.BOTTOM, look = true),
+                Peeker(R.drawable.vyzdoba_zajic2, null, 0f, 0f, Edge.RUN),
+                Peeker(R.drawable.vyzdoba_zajic3_telo, R.drawable.vyzdoba_zajic3_ruka, 112 / 300f, 196 / 300f, Edge.RIGHT),
+            )),
+        VANOCE(R.drawable.vyzdoba_vanoce, intArrayOf(R.drawable.vyzdoba_vanoce),
+            R.drawable.vyzdoba_vanoce_scena, true, listOf(
+                Peeker(R.drawable.vyzdoba_jezisek1_telo, R.drawable.vyzdoba_jezisek1_ruka, 96 / 300f, 162 / 300f, Edge.RIGHT),
+                Peeker(R.drawable.vyzdoba_jezisek2_telo, R.drawable.vyzdoba_jezisek2_ruka, 240 / 300f, 202 / 300f, Edge.BOTTOM),
+                Peeker(R.drawable.vyzdoba_jezisek3_telo, R.drawable.vyzdoba_jezisek3_ruka, 95 / 300f, 182 / 300f, Edge.LEFT),
+            ));
+
+        fun tileFor(index: Int) = tiles[index % tiles.size]
     }
+
+    /** Odkud postavička vykoukne. RUN = proběhne dole přes celou obrazovku. */
+    enum class Edge { RIGHT, LEFT, BOTTOM, RUN }
+
+    /** Ježíšek nebo zajíček: tělo, případně zvlášť ručička (mává kolem zápěstí pivotX/pivotY, zlomek obrázku). */
+    class Peeker(val body: Int, val hand: Int?, val pivotX: Float, val pivotY: Float, val edge: Edge, val look: Boolean = false)
 
     /** Každý obrázek na dlaždici trochu jinak natočený, ať to nevypadá strojově (přání Staňi). */
     fun tilt(index: Int): Float = floatArrayOf(-9f, 7f, -4f, 11f, 3f, -12f, 6f, -6f)[index % 8]
@@ -123,4 +146,92 @@ object Season {
     }
 
     const val RUN_MS = 40_000L
+
+    /**
+     * Občas (poprvé 8 s po otevření úvodní obrazovky, pak nejdřív za 4 minuty) vykoukne z kraje obrazovky
+     * Ježíšek nebo zajíček, usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
+     * tlačítka pod ním fungují dál. Když obrazovka není vidět, nic neplánuje.
+     */
+    class Peek(private val content: android.widget.FrameLayout, private val kind: Kind) {
+        private val ctx = content.context
+        private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        private var last = -1
+        private var actor: android.widget.FrameLayout? = null
+        private val next = Runnable { show(); schedule(4 * 60_000L) }
+
+        fun start() { stop(); schedule(8_000L) }
+        fun stop() {
+            handler.removeCallbacksAndMessages(null)
+            actor?.let { it.animate().cancel(); content.removeView(it) }
+            actor = null
+        }
+        private fun schedule(ms: Long) = handler.postDelayed(next, ms)
+
+        private fun show() {
+            // Obrazovka se mezitím celá překreslila (postavička zmizela s ní): začít znovu
+            if (actor?.parent == null) actor = null
+            if (actor != null || !content.isShown || content.width == 0) return
+            // Pokaždé jiná postavička než minule
+            var i = Random.nextInt(kind.peekers.size)
+            if (i == last && kind.peekers.size > 1) i = (i + 1) % kind.peekers.size
+            last = i
+            val p = kind.peekers[i]
+            val d = ctx.resources.displayMetrics.density
+            val size = (minOf(content.width, content.height) * 0.5f).coerceAtMost(230 * d).toInt()
+            val box = android.widget.FrameLayout(ctx).apply {
+                isClickable = false; isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                if (p.edge == Edge.LEFT) scaleX = -1f
+            }
+            fun img(res: Int) = android.widget.ImageView(ctx).apply { setImageResource(res); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }
+            box.addView(img(p.body), android.widget.FrameLayout.LayoutParams(size, size))
+            val hand = p.hand?.let { h -> img(h).also {
+                box.addView(it, android.widget.FrameLayout.LayoutParams(size, size))
+                it.pivotX = size * p.pivotX; it.pivotY = size * p.pivotY
+            } }
+            content.addView(box, android.widget.FrameLayout.LayoutParams(size, size))
+            actor = box
+            val w = content.width.toFloat(); val h = content.height.toFloat()
+            val ease = android.view.animation.AccelerateDecelerateInterpolator()
+            fun done() { content.removeView(box); if (actor === box) actor = null }
+            fun wave() = hand?.let {
+                android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -22f, 20f, -20f, 18f, -16f, 12f, 0f).apply { duration = 2400; start() }
+            }
+            when (p.edge) {
+                Edge.RUN -> {
+                    // Proběhne dole zprava doleva a poskakuje
+                    box.translationY = h - size * 0.95f
+                    box.translationX = w
+                    android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = 3800
+                        addUpdateListener { a ->
+                            val t = a.animatedValue as Float
+                            box.translationX = w - (w + size) * t
+                            box.translationY = h - size * 0.95f - kotlin.math.abs(kotlin.math.sin(t * Math.PI * 6)).toFloat() * size * 0.12f
+                        }
+                        addListener(object : android.animation.AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: android.animation.Animator) = done()
+                        })
+                        start()
+                    }
+                }
+                else -> {
+                    val (fromX, fromY, toX, toY) = when (p.edge) {
+                        Edge.RIGHT -> listOf(w, h * 0.42f, w - size * 0.68f, h * 0.42f)
+                        Edge.LEFT -> listOf(-size.toFloat(), h * 0.3f, -size * 0.32f, h * 0.3f)
+                        else -> listOf((w - size) / 2, h, (w - size) / 2, h - size * 0.78f)
+                    }
+                    box.translationX = fromX; box.translationY = fromY
+                    box.animate().translationX(toX).translationY(toY).setDuration(700).setInterpolator(ease).withEndAction {
+                        wave()
+                        // Zajíček se rozhlédne: chvíli kouká na druhou stranu
+                        if (p.look) handler.postDelayed({ box.scaleX = -1f }, 900)
+                        if (p.look) handler.postDelayed({ box.scaleX = 1f }, 1900)
+                        box.animate().translationX(fromX).translationY(fromY).setStartDelay(2600).setDuration(700)
+                            .setInterpolator(ease).withEndAction { done() }.start()
+                    }.start()
+                }
+            }
+        }
+    }
 }

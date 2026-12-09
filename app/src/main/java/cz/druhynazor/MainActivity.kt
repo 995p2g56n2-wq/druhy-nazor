@@ -61,6 +61,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         BackGuide.uiVisible = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
@@ -89,6 +90,8 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
+        peek?.stop(); peek = null; peekKind = null
         BackGuide.uiVisible = false
         try { contentResolver.unregisterContentObserver(smsObserver) } catch (_: Exception) { }
         speaker.stop()
@@ -537,8 +540,8 @@ class MainActivity : Activity() {
                     android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(32),
                         android.view.Gravity.TOP))
                 // Sváteční obrázek v levém horním rohu (zvonky o Vánocích, kraslice o Velikonocích)
-                if (season != null) cell.addView(decoImage(season.tile).apply { rotation = Season.tilt(rowIndex * 2 + i) }, android.widget.FrameLayout.LayoutParams(
-                    dp(if (season == Season.Kind.VANOCE) 52 else 42), dp(if (season == Season.Kind.VANOCE) 52 else 42),
+                if (season != null) cell.addView(decoImage(season.tileFor(rowIndex * 2 + i)).apply { rotation = Season.tilt(rowIndex * 2 + i) }, android.widget.FrameLayout.LayoutParams(
+                    dp(52), dp(52),
                     android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(4); marginStart = dp(4) })
                 if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -577,7 +580,22 @@ class MainActivity : Activity() {
      * O Vánocích chvíli sněží přes úvodní obrazovku. Vrstva leží nad obsahem, ale dotyky propouští.
      * Jinde než na úvodní obrazovce (a mimo Vánoce nebo s vypnutou výzdobou) se vrstva odebere.
      */
+    private var peek: Season.Peek? = null
+    private var peekKind: Season.Kind? = null
+
+    /** Ježíšek / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
+    private fun updatePeek() {
+        val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
+        val kind = if (screen == Screen.HOME && resumed) Season.current(this) else null
+        if (kind == peekKind && peek != null) return
+        peek?.stop(); peek = null; peekKind = kind
+        if (kind != null) peek = Season.Peek(content, kind).also { it.start() }
+    }
+
+    private var resumed = false
+
     private fun updateFall() {
+        updatePeek()
         val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
         val old = content.findViewWithTag<Season.SnowView>("vyzdoba")
         val snow = screen == Screen.HOME && Season.current(this)?.snow == true
