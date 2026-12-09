@@ -24,7 +24,8 @@ jobs:
       - name: Zeptat se
         run: |
           q() { echo "== $1"; /usr/bin/time -f "trvalo %es" curl -sS -X POST localhost:8787/web -H 'x-postarano: postarano-dopisy-v1' -H 'content-type: application/json' -d "$1"; echo; }
-          q '{"adresy":["csob.cz","seznam.cz","example.com"]}'
+          q '{"adresy":["csob.cz","seznam.cz","google.com","github.io","nic.top"]}'
+          q '{"adresy":["bit.ly/3OKoqdo","tinyurl.com/yc2uxe8h"]}'
           q '{"adresy":["bit.ly/3wP1xYz","tinyurl.com/2p8a3b4c"]}'
           NEW=$(curl -s "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-NEW-today.txt" | grep -E '^[a-z0-9.-]+\.[a-z]{2,}$' | head -3 | sed 's/.*/"&"/' | paste -sd, -)
           echo "nove podvodne domeny dnes: $NEW"

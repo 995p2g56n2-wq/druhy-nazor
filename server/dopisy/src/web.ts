@@ -45,6 +45,32 @@ async function sCasovacem(url: string, init: RequestInit = {}): Promise<Response
   return fetch(url, { ...init, signal: AbortSignal.timeout(CEKANI_MS) });
 }
 
+const UA = "NebojimSe-kontrola-odkazu/1.0";
+
+let iana: { cas: number; mapa: Map<string, string> } | null = null;
+
+/** Adresa databáze RDAP pro koncovku podle seznamu IANA (data.iana.org/rdap/dns.json), v paměti na den. */
+async function rdapServer(koncovka: string): Promise<string | null> {
+  if (koncovka === "cz") return "https://rdap.nic.cz/";
+  try {
+    if (!iana || Date.now() - iana.cas > 86_400_000) {
+      const r = await sCasovacem("https://data.iana.org/rdap/dns.json", { headers: { "user-agent": UA }, cf: { cacheTtl: 86_400 } } as RequestInit);
+      if (!r.ok) return null;
+      const data = (await r.json()) as { services: [string[], string[]][] };
+      const mapa = new Map<string, string>();
+      for (const [koncovky, adresy] of data.services) {
+        const https = adresy.find((a) => a.startsWith("https://"));
+        if (!https) continue;
+        for (const k of koncovky) mapa.set(k.toLowerCase(), https.endsWith("/") ? https : https + "/");
+      }
+      iana = { cas: Date.now(), mapa };
+    }
+    return iana.mapa.get(koncovka.toLowerCase()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Kolik dní je doména registrovaná, nebo null, když to nejde zjistit. */
 async function stariDni(dom: string): Promise<number | null> {
   const klic = new Request(`https://mezipamet.nebojimse/web/${dom}`);
@@ -59,9 +85,11 @@ async function stariDni(dom: string): Promise<number | null> {
 
   let zalozeno: string | null = null;
   try {
-    // České domény má CZ.NIC, ostatní najde rdap.org (přesměruje na správnou databázi)
-    const url = dom.endsWith(".cz") ? `https://rdap.nic.cz/domain/${dom}` : `https://rdap.org/domain/${dom}`;
-    const r = await sCasovacem(url, { headers: { accept: "application/rdap+json" }, redirect: "follow" });
+    // Správnou databázi pro koncovku (.cz → CZ.NIC, .com → Verisign…) určí veřejný seznam IANA
+    const zaklad = await rdapServer(dom.split(".").pop() ?? "");
+    const url = zaklad ? `${zaklad}domain/${dom}` : `https://rdap.org/domain/${dom}`;
+    const r = await sCasovacem(url, { headers: { accept: "application/rdap+json", "user-agent": UA }, redirect: "follow" });
+    if (!r.ok) console.log(`RDAP ${dom}: ${r.status}`);
     if (r.ok) {
       const data = (await r.json()) as { events?: { eventAction?: string; eventDate?: string }[] };
       const reg = data.events?.find((e) => e.eventAction === "registration")?.eventDate;
@@ -84,7 +112,7 @@ async function cil(adresa: string): Promise<string | null> {
   for (let i = 0; i < 5; i++) {
     let r: Response;
     try {
-      r = await sCasovacem(url, { method: "GET", redirect: "manual", headers: { "user-agent": "Mozilla/5.0 (kontrola odkazu)" } });
+      r = await sCasovacem(url, { method: "GET", redirect: "manual", headers: { "user-agent": UA } });
     } catch {
       return posledni;
     }
@@ -123,7 +151,9 @@ export async function web(req: Request, env: WebEnv): Promise<Response | null> {
   const adresy = Array.isArray(vstup.adresy) ? vstup.adresy : [];
   const platne = adresy
     .filter((a): a is string => typeof a === "string" && a.length <= 300)
-    .map((a) => a.trim().toLowerCase().replace(/^https?:\/\//, ""))
+    // Malými písmeny jen adresa webu: cesta zkráceného odkazu rozlišuje velká a malá písmena (bit.ly/3wP1x)
+    .map((a) => a.trim().replace(/^https?:\/\//i, ""))
+    .map((a) => a.split("/")[0].toLowerCase() + a.slice(a.split("/")[0].length))
     .filter((a) => HOST.test(a.split("/")[0]))
     .slice(0, MAX_ADRES);
   if (platne.length === 0) return json({ ok: false, chyba: "spatny-dotaz" }, 400);
