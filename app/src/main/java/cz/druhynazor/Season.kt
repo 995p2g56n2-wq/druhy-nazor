@@ -21,32 +21,36 @@ import kotlin.random.Random
  */
 object Season {
     /**
-     * tile = obrázek do rohu ikonky na ploše, tiles = obrázky do rohu dlaždic (střídají se),
-     * scene = velký obrázek dole pod dlaždicemi, peekers = kdo občas vykoukne z kraje obrazovky.
+     * tile = obrázek do rohu ikonky na ploše, tiles = co je na dlaždicích popořadě (0 = nic; zvonek jen na dvou,
+     * jinde sníh, vločky nebo nic, „ať to není přeplácané“), scene = velký obrázek dole pod dlaždicemi,
+     * peekers = kdo občas vykoukne z kraje obrazovky.
      */
     enum class Kind(val tile: Int, val tiles: IntArray, val scene: Int, val snow: Boolean, val peekers: List<Peeker>) {
         VELIKONOCE(R.drawable.vyzdoba_velikonoce,
-            intArrayOf(R.drawable.vyzdoba_vejce0, R.drawable.vyzdoba_vejce1, R.drawable.vyzdoba_vejce2,
-                R.drawable.vyzdoba_vejce3, R.drawable.vyzdoba_vejce4, R.drawable.vyzdoba_vejce5),
+            intArrayOf(R.drawable.vyzdoba_vejce0, 0, R.drawable.vyzdoba_vejce2, R.drawable.vyzdoba_vejce1, 0, 0,
+                R.drawable.vyzdoba_vejce4, 0, R.drawable.vyzdoba_vejce3, 0),
             R.drawable.vyzdoba_velikonoce_scena, false, listOf(
                 Peeker(R.drawable.vyzdoba_zajic1, null, 0f, 0f, Edge.BOTTOM, look = true),
-                Peeker(R.drawable.vyzdoba_zajic2, null, 0f, 0f, Edge.RUN),
-                Peeker(R.drawable.vyzdoba_zajic3_telo, R.drawable.vyzdoba_zajic3_ruka, 112 / 300f, 196 / 300f, Edge.RIGHT),
+                Peeker(R.drawable.vyzdoba_zajic3_telo, R.drawable.vyzdoba_zajic3_ruka, 104 / 300f, 192 / 300f, Edge.RIGHT),
+                Peeker(R.drawable.vyzdoba_zajic2_telo, R.drawable.vyzdoba_zajic2_ruka, 104 / 300f, 192 / 300f, Edge.LEFT),
             )),
-        VANOCE(R.drawable.vyzdoba_vanoce, intArrayOf(R.drawable.vyzdoba_vanoce),
+        VANOCE(R.drawable.vyzdoba_vanoce,
+            intArrayOf(R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0,
+                R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0),
             R.drawable.vyzdoba_vanoce_scena, true, listOf(
-                Peeker(R.drawable.vyzdoba_jezisek1_telo, R.drawable.vyzdoba_jezisek1_ruka, 96 / 300f, 162 / 300f, Edge.RIGHT),
-                Peeker(R.drawable.vyzdoba_jezisek2_telo, R.drawable.vyzdoba_jezisek2_ruka, 240 / 300f, 202 / 300f, Edge.BOTTOM),
-                Peeker(R.drawable.vyzdoba_jezisek3_telo, R.drawable.vyzdoba_jezisek3_ruka, 95 / 300f, 182 / 300f, Edge.LEFT),
+                Peeker(R.drawable.vyzdoba_santa_telo, R.drawable.vyzdoba_santa_ruka, 96 / 300f, 166 / 300f, Edge.RIGHT),
+                Peeker(R.drawable.vyzdoba_andilek_telo, R.drawable.vyzdoba_andilek_ruka, 96 / 300f, 162 / 300f, Edge.LEFT),
+                Peeker(R.drawable.vyzdoba_cert_telo, R.drawable.vyzdoba_cert_ruka, 96 / 300f, 166 / 300f, Edge.RIGHT),
             ));
 
-        fun tileFor(index: Int) = tiles[index % tiles.size]
+        /** Co je na dlaždici číslo [index] (0 = nic). Za desátou dlaždicí už nic. */
+        fun tileFor(index: Int): Int = tiles.getOrElse(index) { 0 }
     }
 
     /** Odkud postavička vykoukne. RUN = proběhne dole přes celou obrazovku. */
     enum class Edge { RIGHT, LEFT, BOTTOM, RUN }
 
-    /** Ježíšek nebo zajíček: tělo, případně zvlášť ručička (mává kolem zápěstí pivotX/pivotY, zlomek obrázku). */
+    /** Santa, andělíček, čert nebo zajíček: tělo, případně zvlášť ručička (mává kolem zápěstí pivotX/pivotY, zlomek obrázku). */
     class Peeker(val body: Int, val hand: Int?, val pivotX: Float, val pivotY: Float, val edge: Edge, val look: Boolean = false)
 
     /** Každý obrázek na dlaždici trochu jinak natočený, ať to nevypadá strojově (přání Staňi). */
@@ -149,7 +153,7 @@ object Season {
 
     /**
      * Občas (poprvé 8 s po otevření úvodní obrazovky, pak nejdřív za 4 minuty) vykoukne z kraje obrazovky
-     * Ježíšek nebo zajíček, usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
+     * Santa Claus, andělíček nebo čert (Vánoce) či zajíček (Velikonoce), usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
      * tlačítka pod ním fungují dál. Když obrazovka není vidět, nic neplánuje.
      */
     class Peek(private val content: android.widget.FrameLayout, private val kind: Kind) {

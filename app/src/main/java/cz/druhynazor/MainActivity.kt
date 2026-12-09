@@ -535,14 +535,13 @@ class MainActivity : Activity() {
                 val cell = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
                 cell.addView(tile, android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
-                // Vánoce: na některých dlaždicích (zhruba každé třetí) leží nahoře sněhová čepice. Jen ozdoba, na ťuknutí nic nedělá.
-                if (season?.snow == true && (rowIndex * 2 + i) % 3 == 1) cell.addView(decoImage(R.drawable.vyzdoba_snih).apply { (this as android.widget.ImageView).scaleType = android.widget.ImageView.ScaleType.FIT_XY },
-                    android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(32),
-                        android.view.Gravity.TOP))
-                // Sváteční obrázek v levém horním rohu (zvonky o Vánocích, kraslice o Velikonocích)
-                if (season != null) cell.addView(decoImage(season.tileFor(rowIndex * 2 + i)).apply { rotation = Season.tilt(rowIndex * 2 + i) }, android.widget.FrameLayout.LayoutParams(
-                    dp(52), dp(52),
-                    android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(4); marginStart = dp(4) })
+                // Sváteční ozdoba na dlaždici: na některých zvonek / vajíčko / vločky v levém horním rohu (každý jinak
+                // natočený), na některých sněhová čepice nahoře, některé nic. Jen ozdoba, na ťuknutí nic nedělá.
+                val deco = season?.tileFor(rowIndex * 2 + i) ?: 0
+                if (deco == R.drawable.vyzdoba_snih) cell.addView(decoImage(deco).apply { (this as android.widget.ImageView).scaleType = android.widget.ImageView.ScaleType.FIT_XY },
+                    android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(32), android.view.Gravity.TOP))
+                else if (deco != 0) cell.addView(decoImage(deco).apply { rotation = Season.tilt(rowIndex * 2 + i) },
+                    android.widget.FrameLayout.LayoutParams(dp(52), dp(52), android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(4); marginStart = dp(4) })
                 if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                     android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
@@ -583,7 +582,7 @@ class MainActivity : Activity() {
     private var peek: Season.Peek? = null
     private var peekKind: Season.Kind? = null
 
-    /** Ježíšek / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
+    /** Santa, andělíček, čert / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
     private fun updatePeek() {
         val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
         val kind = if (screen == Screen.HOME && resumed) Season.current(this) else null
