@@ -11,7 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { rodina, RodinnaSchranka } from "./rodina";
 import { oko } from "./oko";
 import { web } from "./web";
-import { prekroceno, nadDennimStropem, DENNI_STROP_DOPIS, Pocitadlo, type Omezovac } from "./limit";
+import { prekroceno, nadDennimStropem, DENNI_STROP_DOPIS, DENNI_LIMIT_SITE_DOPIS, Pocitadlo, type Omezovac } from "./limit";
 
 export { RodinnaSchranka, Pocitadlo };
 
@@ -47,6 +47,11 @@ const UPOZORNENI: Record<string, { nadpis: string; text: string }> = {
     nadpis: "Nebojím se: dnes už moc dopisů",
     text: `Server dnes přečetl přes Claude už ${DENNI_STROP_DOPIS} dopisů a další do půlnoci (UTC) odmítá, dopisy se čtou jen v telefonu. ` +
       "Při běžném používání se to nestane, nejspíš to někdo zkouší zneužít. Kredit u Anthropic je v bezpečí.",
+  },
+  "denni-limit-site": {
+    nadpis: "Nebojím se: moc dopisů z jedné sítě",
+    text: `Z jedné sítě dnes přišlo přes ${DENNI_LIMIT_SITE_DOPIS} dopisů, další z ní server do půlnoci (UTC) odmítá. ` +
+      "Ostatní telefony čtou dál. Při běžném používání se to nestane, nejspíš to někdo zkouší zneužít.",
   },
   nenastaveno: {
     nadpis: "Postaráno: chybí klíč k Claude",
@@ -157,9 +162,6 @@ async function obsluha(req: Request, env: Env): Promise<Response> {
     if (req.method !== "POST" || url.pathname !== "/dopis") return odpoved({ ok: false, chyba: "neznama-adresa" }, 404);
     if (req.headers.get("x-postarano") !== env.POSTARANO_KLIC) return odpoved({ ok: false, chyba: "klic" }, 403);
     if (await prekroceno(env, env.LIMIT_DOPIS, "dopis", 10, req)) return odpoved({ ok: false, chyba: "pretizeno" }, 429);
-    // Celkový denní strop: aplikace dostane stejnou odpověď „přetíženo“ (umí ji ukázat), správce upozornění do ntfy
-    if (await nadDennimStropem(env, "dopis", DENNI_STROP_DOPIS))
-      return odpoved({ ok: false, chyba: "pretizeno", upozorneni: "denni-strop" }, 429);
     if (!env.ANTHROPIC_API_KEY) return odpoved({ ok: false, chyba: "nenastaveno" }, 503);
 
     let vstup: { text?: unknown; rezim?: unknown; dnes?: unknown };
@@ -173,6 +175,12 @@ async function obsluha(req: Request, env: Env): Promise<Response> {
     const dnes = typeof vstup.dnes === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vstup.dnes) ? vstup.dnes : "";
     if (text.length < 30) return odpoved({ ok: false, chyba: "kratky-text" }, 400);
     if (text.length > MAX_ZNAKU) return odpoved({ ok: false, chyba: "dlouhy-text" }, 413);
+    // Denní limity se počítají až u platného dotazu. Aplikace dostane stejnou odpověď „přetíženo“ (umí ji ukázat),
+    // správce upozornění do ntfy. Nejdřív limit jedné sítě, ať jeden útočník nevyčerpá celkový strop všem.
+    if (await nadDennimStropem(env, "dopis", DENNI_LIMIT_SITE_DOPIS, req))
+      return odpoved({ ok: false, chyba: "pretizeno", upozorneni: "denni-limit-site" }, 429);
+    if (await nadDennimStropem(env, "dopis", DENNI_STROP_DOPIS))
+      return odpoved({ ok: false, chyba: "pretizeno", upozorneni: "denni-strop" }, 429);
 
     const model = MODELY[rezim];
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 40_000 });
