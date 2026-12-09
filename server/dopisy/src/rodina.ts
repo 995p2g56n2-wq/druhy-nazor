@@ -103,9 +103,17 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     if (ulozeny === null) {
       if (!zalozit) return false;
       this.setMeta("cteni", klicHash);
+      this.setMeta("telefon", String(Date.now()));
       return true;
     }
-    return ulozeny === klicHash;
+    const ok = ulozeny === klicHash;
+    if (ok) this.setMeta("telefon", String(Date.now()));
+    return ok;
+  }
+
+  /** Kdy se telefon seniora naposledy ozval (0 = nikdy). Po přeinstalaci si založí novou schránku a tahle zůstane opuštěná. */
+  async telefonNaposledy(): Promise<number> {
+    return Number(this.meta("telefon") ?? "0") || 0;
   }
 
   /** Zapsat rodinu (přepíše celý seznam) a oslovení seniora („Babička“). */
@@ -257,7 +265,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior)));
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého"));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -276,7 +284,8 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   }
   if (akce === "/stav" && req.method === "GET") {
     const p = await box.posledni();
-    return json({ ok: true, polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
+    return json({ ok: true, telefon: await box.telefonNaposledy(),
+      polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
   }
   if (akce === "/poslat" && req.method === "POST") {
     const delka = Number(req.headers.get("content-length") ?? "0");
@@ -338,7 +347,7 @@ video.nahled{width:100%;max-height:360px;background:#000}img.nahled{max-width:10
 li{margin:8px 0;list-style:none}ul{padding:0;margin:0}ol{padding-left:22px;margin:6px 0}ol li{list-style:decimal;margin:4px 0}
 summary{cursor:pointer;font-size:19px}
 .srdce{border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card))}.srdce b{font-size:22px}.srdce p{margin:4px 0}
-li .srd{color:var(--bad);font-weight:700}
+li .srd{color:var(--bad);font-weight:700}#ticho p b{font-size:inherit}
 [hidden]{display:none!important}.meric{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px;border-radius:14px;background:var(--bg);border:2px solid var(--bad)}
 .meric canvas{flex:1 1 0;min-width:0;height:56px;display:block}.meric b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:20px;color:var(--bad)}
 .tecka{flex:none;width:16px;height:16px;border-radius:50%;background:var(--bad);animation:blik 1s infinite}
@@ -357,6 +366,9 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <h1>{{NADPIS}}</h1>
+<div class="card srdce" id="ticho" hidden><b>⚠️ Telefon {{GEN_TEL}} se už <span id="tichoDny"></span> nepřipojil.</b>
+<p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
+<p>Na tom telefonu otevřete <b>Pro rodinu</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
 <div class="card" id="uvodBox">{{CO_SE_DEJE}}</div>
 <button class="odkaz" id="uvodZpet" hidden>ⓘ Jak to funguje</button>
@@ -705,6 +717,10 @@ async function nacist() {
       }
     }
     box.hidden = !srdce.length;
+    // Telefon seniora se dlouho neozval (víc než 2 dny): nejspíš přeinstalace, tahle schránka je opuštěná
+    const ticho = j.telefon ? Date.now() - j.telefon : 0;
+    if (ticho > 2 * 864e5) { const d = Math.floor(ticho / 864e5); $("tichoDny").textContent = d + (d < 5 ? " dny" : " dní"); }
+    $("ticho").hidden = !(ticho > 2 * 864e5);
     if (!j.polozky.length) { ul.innerHTML = '<li class="muted">Zatím nic.</li>'; return; }
     for (const p of j.polozky) {
       const li = document.createElement("li");
