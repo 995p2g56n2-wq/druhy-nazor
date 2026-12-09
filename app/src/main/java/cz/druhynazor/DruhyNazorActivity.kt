@@ -97,10 +97,10 @@ class DruhyNazorActivity : SeniorActivity() {
             "Pak tady ťukněte na „Dát na plochu ikonku“ a v okénku na Přidat.", 17f, color = Ui.WARN))
         root.addView(icons)
 
-        // ---- Výzdoba podle ročního období (kvítek, beruška, javorový list, sníh, zvonky, kraslice) ----
+        // ---- Sváteční výzdoba: Vánoce a Velikonoce ----
         val deco = Ui.card(this)
-        deco.addView(Ui.title(this, "Výzdoba podle ročního období",
-            "Na úvodní obrazovce a na ikonce je malý obrázek podle ročního období a chvíli po otevření jemně padá sníh, listí nebo lístky. Mění se to samo podle data."))
+        deco.addView(Ui.title(this, "Sváteční výzdoba",
+            "O Vánocích jsou na dlaždicích a na ikonce zlaté zvonky, na některých dlaždicích leží sníh a chvíli po otevření jemně sněží. O Velikonocích jsou tam kraslice. Mění se to samo podle data, jindy je vzhled obyčejný."))
         deco.addView(Ui.onOff(this, "Výzdoba", Season.enabled(this)) { on -> Season.setEnabled(this, on); render() })
         root.addView(deco)
 

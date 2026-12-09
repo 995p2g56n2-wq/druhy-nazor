@@ -64,8 +64,8 @@ class MainActivity : Activity() {
         BackGuide.uiVisible = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
-        // Po návratu na úvodní obrazovku zase chvíli padá sníh (pak se zastaví kvůli baterii)
-        findViewById<View>(android.R.id.content)?.findViewWithTag<Season.FallView>("vyzdoba")?.restart()
+        // O Vánocích po návratu na úvodní obrazovku zase chvíli sněží (pak se zastaví kvůli baterii)
+        findViewById<View>(android.R.id.content)?.findViewWithTag<Season.SnowView>("vyzdoba")?.restart()
         Badges.refresh(this)
         // Přijde SMS, zatímco babička kouká na úvodní obrazovku: hned ukázat číslo na dlaždici Zprávy
         try { contentResolver.registerContentObserver(android.provider.Telephony.Sms.CONTENT_URI, true, smsObserver) } catch (_: Exception) { }
@@ -493,7 +493,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, LinkaActivity::class.java))
         }
         // Další hotoví pomocníci sem přibydou sami.
-        tiles.chunked(2).forEach { pair ->
+        tiles.chunked(2).forEachIndexed { rowIndex, pair ->
             // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním
             // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
@@ -532,9 +532,13 @@ class MainActivity : Activity() {
                 val cell = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
                 cell.addView(tile, android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
-                // Sezónní obrázek v levém horním rohu (kvítek, beruška, javorový list, vločka, zvonky, kraslice)
+                // Vánoce: na některých dlaždicích (zhruba každé třetí) leží nahoře sněhová čepice. Jen ozdoba, na ťuknutí nic nedělá.
+                if (season?.snow == true && (rowIndex * 2 + i) % 3 == 1) cell.addView(decoImage(R.drawable.vyzdoba_snih).apply { (this as android.widget.ImageView).scaleType = android.widget.ImageView.ScaleType.FIT_XY },
+                    android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(32),
+                        android.view.Gravity.TOP))
+                // Sváteční obrázek v levém horním rohu (zvonky o Vánocích, kraslice o Velikonocích)
                 if (season != null) cell.addView(decoImage(season.tile), android.widget.FrameLayout.LayoutParams(
-                    dp(if (season == Season.Kind.VANOCE) 52 else 40), dp(if (season == Season.Kind.VANOCE) 52 else 40),
+                    dp(if (season == Season.Kind.VANOCE) 52 else 42), dp(if (season == Season.Kind.VANOCE) 52 else 42),
                     android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(4); marginStart = dp(4) })
                 if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -563,17 +567,16 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Padající sníh / listí / lístky přes úvodní obrazovku. Vrstva leží nad obsahem, ale dotyky propouští.
-     * Jinde než na úvodní obrazovce (a když je výzdoba vypnutá nebo je léto) se vrstva odebere.
+     * O Vánocích chvíli sněží přes úvodní obrazovku. Vrstva leží nad obsahem, ale dotyky propouští.
+     * Jinde než na úvodní obrazovce (a mimo Vánoce nebo s vypnutou výzdobou) se vrstva odebere.
      */
     private fun updateFall() {
         val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
-        val old = content.findViewWithTag<Season.FallView>("vyzdoba")
-        val fall = if (screen == Screen.HOME) Season.current(this)?.fall else null
-        if (fall == null || fall == Season.Fall.NONE) { old?.let { content.removeView(it) }; return }
-        if (old != null && old.getTag(R.id.vyzdoba_druh) == fall) { old.bringToFront(); return }
-        old?.let { content.removeView(it) }
-        content.addView(Season.FallView(this, fall).apply { tag = "vyzdoba"; setTag(R.id.vyzdoba_druh, fall) },
+        val old = content.findViewWithTag<Season.SnowView>("vyzdoba")
+        val snow = screen == Screen.HOME && Season.current(this)?.snow == true
+        if (!snow) { old?.let { content.removeView(it) }; return }
+        if (old != null) { old.bringToFront(); return }
+        content.addView(Season.SnowView(this).apply { tag = "vyzdoba" },
             android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
