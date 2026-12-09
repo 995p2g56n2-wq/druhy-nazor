@@ -582,7 +582,7 @@ class MainActivity : Activity() {
     private var peek: Season.Peek? = null
     private var peekKind: Season.Kind? = null
 
-    /** Santa, andělíček, čert / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
+    /** Mikuláš, andělíček, čert / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
     private fun updatePeek() {
         val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
         val kind = if (screen == Screen.HOME && resumed) Season.current(this) else null

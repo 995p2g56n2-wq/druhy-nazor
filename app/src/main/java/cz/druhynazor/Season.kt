@@ -38,9 +38,10 @@ object Season {
             intArrayOf(R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0,
                 R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0),
             R.drawable.vyzdoba_vanoce_scena, true, listOf(
-                Peeker(R.drawable.vyzdoba_santa_telo, R.drawable.vyzdoba_santa_ruka, 102 / 300f, 190 / 300f, Edge.RIGHT),
-                Peeker(R.drawable.vyzdoba_andilek_telo, R.drawable.vyzdoba_andilek_ruka, 100 / 300f, 166 / 300f, Edge.LEFT),
-                Peeker(R.drawable.vyzdoba_cert_telo, R.drawable.vyzdoba_cert_ruka, 102 / 300f, 195 / 300f, Edge.RIGHT),
+                // Staňovy obrázky (celé postavy): Mikuláš zprava, andělíček zleva, čert zespodu
+                Peeker(R.drawable.vyzdoba_mikulas, null, 0f, 0f, Edge.RIGHT, figure = true),
+                Peeker(R.drawable.vyzdoba_andilek, null, 0f, 0f, Edge.LEFT, figure = true),
+                Peeker(R.drawable.vyzdoba_cert, null, 0f, 0f, Edge.BOTTOM, figure = true),
             ));
 
         /** Co je na dlaždici číslo [index] (0 = nic). Za desátou dlaždicí už nic. */
@@ -50,8 +51,9 @@ object Season {
     /** Odkud postavička vykoukne. RUN = proběhne dole přes celou obrazovku. */
     enum class Edge { RIGHT, LEFT, BOTTOM, RUN }
 
-    /** Santa, andělíček, čert nebo zajíček: tělo, případně zvlášť ručička (mává kolem zápěstí pivotX/pivotY, zlomek obrázku). */
-    class Peeker(val body: Int, val hand: Int?, val pivotX: Float, val pivotY: Float, val edge: Edge, val look: Boolean = false)
+    /** Mikuláš, andělíček, čert nebo zajíček: tělo, případně zvlášť ručička (mává kolem zápěstí pivotX/pivotY, zlomek obrázku).
+     *  figure = celá postava (výška větší než šířka): vykoukne, nakloní se a pozdraví kývnutím, nezrcadlí se. */
+    class Peeker(val body: Int, val hand: Int?, val pivotX: Float, val pivotY: Float, val edge: Edge, val look: Boolean = false, val figure: Boolean = false)
 
     /** Každý obrázek na dlaždici trochu jinak natočený, ať to nevypadá strojově (přání Staňi). */
     fun tilt(index: Int): Float = floatArrayOf(-9f, 7f, -4f, 11f, 3f, -12f, 6f, -6f)[index % 8]
@@ -169,14 +171,14 @@ object Season {
 
     /**
      * Občas (poprvé 5 s po otevření úvodní obrazovky, pak každých 40 s, postupně všechny) vykoukne z kraje obrazovky
-     * Santa Claus, andělíček nebo čert (Vánoce) či zajíček (Velikonoce), usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
+     * Mikuláš, andělíček nebo čert (Vánoce) či zajíček (Velikonoce), usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
      * tlačítka pod ním fungují dál. Když obrazovka není vidět, nic neplánuje.
      */
     class Peek(private val content: android.widget.FrameLayout, private val kind: Kind) {
         private val ctx = content.context
         private val handler = android.os.Handler(android.os.Looper.getMainLooper())
         private var last = -1
-        private var actor: android.widget.FrameLayout? = null
+        private var actor: View? = null
         private val next = Runnable { show(); schedule(GAP_MS) }
 
         fun start() { stop(); schedule(FIRST_MS) }
@@ -199,6 +201,7 @@ object Season {
             val i = if (last < 0) Random.nextInt(kind.peekers.size) else (last + 1) % kind.peekers.size
             last = i
             val p = kind.peekers[i]
+            if (p.figure) { showFigure(p); return }
             val d = ctx.resources.displayMetrics.density
             val size = (minOf(content.width, content.height) * 0.5f).coerceAtMost(230 * d).toInt()
             val box = android.widget.FrameLayout(ctx).apply {
@@ -239,6 +242,51 @@ object Season {
                 box.animate().cancel(); content.removeView(box)
                 if (actor === box) actor = null
             }, 4200)
+        }
+
+        /** Celá postava (Staňovy obrázky): vykoukne z kraje, nakloní se k důchodci, dvakrát kývne na pozdrav a zase zaleze. */
+        private fun showFigure(p: Peeker) {
+            val dr = ctx.getDrawable(p.body) ?: return
+            val ratio = dr.intrinsicWidth.toFloat() / dr.intrinsicHeight
+            val d = ctx.resources.displayMetrics.density
+            val w = content.width.toFloat(); val h = content.height.toFloat()
+            val bh = (h * 0.5f).coerceAtMost(380 * d)
+            val bw = bh * ratio
+            val img = android.widget.ImageView(ctx).apply {
+                setImageDrawable(dr); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                isClickable = false; isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                pivotX = bw / 2; pivotY = bh
+            }
+            content.addView(img, android.widget.FrameLayout.LayoutParams(bw.toInt(), bh.toInt()))
+            actor = img
+            // Kde začne (schovaný za krajem) a kam vykoukne; lean = náklon do obrazovky
+            val (fromX, fromY, toX, toY) = when (p.edge) {
+                Edge.RIGHT -> listOf(w, h * 0.36f, w - bw * 0.88f, h * 0.36f)
+                Edge.LEFT -> listOf(-bw, h * 0.3f, -bw * 0.22f, h * 0.3f)
+                else -> listOf(w * 0.55f - bw / 2, h, w * 0.55f - bw / 2, h - bh * 0.62f)
+            }
+            val lean = when (p.edge) { Edge.RIGHT -> -7f; Edge.LEFT -> 7f; else -> 0f }
+            img.translationX = fromX; img.translationY = fromY
+            val ease = android.view.animation.AccelerateDecelerateInterpolator()
+            // Stejný pevný plán jako u ostatních: 0 s vyleze, 0,8 s kývá, 3,4 s zaleze, 4,4 s zmizí
+            img.animate().translationX(toX).translationY(toY).rotation(lean).setDuration(800).setInterpolator(ease).start()
+            handler.postDelayed({
+                if (actor !== img) return@postDelayed
+                img.translationX = toX; img.translationY = toY; img.rotation = lean
+                val nod = if (lean == 0f) 5f else lean * 0.6f
+                android.animation.ObjectAnimator.ofFloat(img, View.ROTATION, lean, lean + nod, lean, lean + nod, lean).apply {
+                    duration = 2400; interpolator = ease; start()
+                }
+            }, 800)
+            handler.postDelayed({
+                if (actor !== img) return@postDelayed
+                img.animate().translationX(fromX).translationY(fromY).rotation(0f).setDuration(800).setInterpolator(ease).start()
+            }, 3400)
+            handler.postDelayed({
+                img.animate().cancel(); content.removeView(img)
+                if (actor === img) actor = null
+            }, 4400)
         }
     }
 }
