@@ -165,7 +165,7 @@ object Season {
             actor?.let { it.animate().cancel(); content.removeView(it) }
             actor = null
         }
-        private fun schedule(ms: Long) = handler.postDelayed(next, ms)
+        private fun schedule(ms: Long) { handler.postDelayed(next, ms) }
 
         private fun show() {
             // Obrazovka se mezitím celá překreslila (postavička zmizela s ní): začít znovu
