@@ -327,8 +327,9 @@ class MainActivity : Activity() {
                 root.addView(card)
                 spacer(root, 16)
                 root.addView(Ui.button(this, "Dokončit zkoušku později", Ui.BG, Ui.MUTED, sp = 16f) { leaveDone() })
-                // Odpověď přijde SMS: obrazovku každé 3 vteřiny obnovit, ať ✅ vyskočí samo
-                if (!donePoll) { donePoll = true; root.postDelayed({ donePoll = false; if (screen == Screen.DONE && !isFinishing) render() }, 3000) }
+                // Odpověď přijde SMS: každé 3 vteřiny se potichu podívat, jestli už přišla, a překreslit
+                // jen když ano (dřív se překreslovalo pořád a obrazovka problikávala, Staňa 8. 12.)
+                if (!donePoll) { donePoll = true; root.postDelayed(::pollDone, 3000) }
             }
             else -> {
                 card.addView(Ui.button(this, "Poslat zkoušku", Ui.OK) { sendTest() })
@@ -342,6 +343,13 @@ class MainActivity : Activity() {
     }
 
     private var donePoll = false
+
+    private fun pollDone() {
+        if (screen != Screen.DONE || isFinishing) { donePoll = false; return }
+        val asked = Verdicts.testAskedAt(this)
+        if (asked == 0L || Verdicts.testPassedAt(this) >= asked) { donePoll = false; render(); return }
+        window.decorView.postDelayed(::pollDone, 3000)
+    }
 
     private fun sendTest() {
         Toast.makeText(this, "Posílám zkušební SMS…", Toast.LENGTH_SHORT).show()
@@ -604,8 +612,9 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (FamilyUi.onResult(this, requestCode, resultCode, data)) {
-            if (screen == Screen.FAMILY && Prefs(this).familyContacts.isNotEmpty()) screen = Screen.CALL
+        // Kontakt se uloží až po potvrzení v okénku, teprve pak jde průvodce dál
+        FamilyUi.onResult(this, requestCode, resultCode, data) {
+            if (screen == Screen.FAMILY && Prefs(this).familyContacts.isNotEmpty()) go(Screen.CALL) else render()
         }
         render()
     }

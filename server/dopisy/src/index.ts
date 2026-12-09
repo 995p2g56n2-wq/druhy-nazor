@@ -10,8 +10,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { rodina, RodinnaSchranka } from "./rodina";
 import { oko } from "./oko";
+import { prekroceno, Pocitadlo, type Omezovac } from "./limit";
 
-export { RodinnaSchranka };
+export { RodinnaSchranka, Pocitadlo };
 
 export interface Env {
   /** Tajná proměnná v Cloudflare (Settings → Variables and Secrets). */
@@ -22,6 +23,11 @@ export interface Env {
   NTFY_TEMA?: string;
   /** Schránky Od rodiny (fotky a vzkazy od rodiny), viz rodina.ts. */
   SCHRANKY: DurableObjectNamespace<RodinnaSchranka>;
+  /** Omezení počtu dotazů z jedné adresy (wrangler.jsonc, „ratelimits“). Když chybí, nic se neomezuje. */
+  LIMIT_DOPIS?: Omezovac;
+  LIMIT_OKO?: Omezovac;
+  /** Přesná počítadla dotazů z jedné adresy (limit.ts). */
+  POCITADLA?: DurableObjectNamespace<Pocitadlo>;
 }
 
 /** Upozornění správci do aplikace ntfy, nejvýš jednou za 6 hodin. */
@@ -140,6 +146,7 @@ async function obsluha(req: Request, env: Env): Promise<Response> {
     if (req.method === "GET" && url.pathname === "/") return odpoved({ ok: true, sluzba: "postarano-dopisy" });
     if (req.method !== "POST" || url.pathname !== "/dopis") return odpoved({ ok: false, chyba: "neznama-adresa" }, 404);
     if (req.headers.get("x-postarano") !== env.POSTARANO_KLIC) return odpoved({ ok: false, chyba: "klic" }, 403);
+    if (await prekroceno(env, env.LIMIT_DOPIS, "dopis", 10, req)) return odpoved({ ok: false, chyba: "pretizeno" }, 429);
     if (!env.ANTHROPIC_API_KEY) return odpoved({ ok: false, chyba: "nenastaveno" }, 503);
 
     let vstup: { text?: unknown; rezim?: unknown; dnes?: unknown };

@@ -64,6 +64,8 @@ Oznámení o zvýšení důchodu od ledna 2027. Váš starobní důchod činí 2
 Upomínka. Dlužná částka 3 990 Kč. Uhraďte do 25.11.2026 na účet 123456789/0800, jinak předáme exekutorovi.""")
         assertTrue(l.level != ScamCheck.Level.OK)
         assertEquals(LetterReader.Kind.DEBT, l.kind)
+        // Upomínka od neznámé firmy zůstává opatrná
+        assertEquals("Nejsem si jistá, jestli to není podvod.", LetterReader.verdict(l))
     }
 
     /** Stanislav 26. 11.: faktura Dobré energie se tvářila jako zdravotní pojišťovna („rozpis“ obsahuje „ozp“). */
@@ -261,5 +263,118 @@ Datum splatnosti
     @Test fun ucetKontrola() {
         assertTrue(LetterReader.accountValid("35", "4544250227").let { true }) // jen nespadne
         assertTrue(LetterReader.ibanValid("DE89370400440532013000"))
+    }
+    /** Staňa 8. 12.: pravá faktura FreeSat vyšla jako „možná podvod“, protože FreeSat nebyl v seznamu. */
+    @Test fun fakturaFreeSat() {
+        val l = show("""FreeSat
+Faktura - daňový doklad č. 2026112345
+Zákaznické číslo 1234567
+Období: 1. 12. 2026 - 31. 12. 2026
+Předplatné programové nabídky FreeSat
+Celkem k úhradě 299,00 Kč
+Datum splatnosti 15.12.2026
+Číslo účtu 19-2000145399/0800
+Variabilní symbol 2026112345
+Vyúčtování najdete také v internetové samoobsluze na www.freesat.cz""")
+        assertEquals(ScamCheck.Level.OK, l.level)
+        assertEquals("FreeSat", l.sender)
+        assertEquals("satelitní televizi", l.what)
+        assertEquals("Zaplaťte do 15. prosince.", LetterReader.todo(l, today))
+    }
+
+    /** Firma, kterou neznám, ale na faktuře k sobě sedí jméno, web, IČO i účet. */
+    @Test fun neznamaFirmaSeProkaze() {
+        val l = show("""Vodárna Kocourkov s.r.o., IČO 25596641
+Faktura za servis kotle
+Celkem k úhradě 1 450,00 Kč
+Splatnost 10.12.2026
+Účet 19-2000145399/0800, VS 55501
+www.vodarnakocourkov.cz""")
+        assertEquals(ScamCheck.Level.OK, l.level)
+        assertTrue(l.selfVerified)
+        assertEquals("Vodárna Kocourkov", l.sender)
+    }
+
+    /** Neznámá firma bez znaků podvodu: není to „možná podvod“, jen ať se rodina podívá. */
+    @Test fun neznamaFirmaNeniPodvod() {
+        val l = show("""Servis Novák s.r.o.
+Faktura za opravu pračky
+Celkem k úhradě 1 450,00 Kč
+Splatnost 10.12.2026
+Účet 19-2000145399/0800""")
+        assertEquals(ScamCheck.Level.WARN, l.level)
+        assertTrue(l.onlyUnknown)
+        assertEquals("Podvod jsem nenašla, jen tuhle firmu neznám.", LetterReader.verdict(l))
+        assertEquals("Než zaplatíte, ukažte to rodině.", LetterReader.todo(l, today))
+    }
+
+    @Test fun icoKontrola() {
+        assertTrue(LetterReader.icoValid("25596641"))
+        assertTrue(!LetterReader.icoValid("25596642"))
+    }
+
+    /** Jak telefon přečte skutečnou fakturu FreeSat (tabulky po sloupcích, částky bez „Kč“, inkaso). Jméno zákazníka smyšlené. */
+    @Test fun fakturaFreeSatJakoZFotky() {
+        val l = show("""freeSAT
+FAKTURA - DAŇOVÝ DOKLAD
+Číslo zákazníka
+Číslo faktury
+Datum vystavení
+Datum zdanitelného plnění
+Plátce DPH (DIČ)
+201800000
+703200000
+02.12.2026
+02.12.2026
+NE
+Dodavatel
+Zákazník
+Canal+ Luxembourg S. à r.l.
+Rue Albert Borschette, 4
+L-1246 Luxembourg
+JANA NOVÁKOVÁ
+HLAVNÍ 1
+691 46 LADNÁ
+Vážený zákazníku,
+aktivujte si internetovou televizi Skylink Live TV. Máte ji zdarma v rámci svého balíčku.
+Návod, jak můžete začít sledovat Skylink Live TV, najdete na našem webu www.freesat.cz/live-tv/.
+Váš freeSAT
+ÚDAJE PRO PLATBU
+Částka k úhradě (Kč)
+Číslo účtu
+Variabilní symbol
+Forma úhrady
+Datum splatnosti
+Doporučené datum úhrady
+466,00
+2068500318/2600
+703200000
+Inkaso z účtu
+24.12.2026
+21.12.2026
+Souhrn položek na Vašem účtu freeSAT (Kč)
+Celkem k úhradě za minulé období 442,00
+Platba inkasem 13.11.2026 -442,00
+Vyúčtování za běžné období (viz tabulka vlevo) 466,00
+Výsledná částka 466,00
+CELKEM (nejedná se o částku k úhradě) 386,00 80,00 466,00""", )
+        assertEquals("FreeSat", l.sender)
+        assertEquals(ScamCheck.Level.OK, l.level)
+        assertTrue(l.directDebit)
+        assertEquals(46600L, l.amount)
+        // Staňa 8. 12.: nesmí říct „za internet a telefon“, je to satelitní televize
+        assertEquals("satelitní televizi", l.what)
+        assertEquals("Nevypadá to jako podvod.", LetterReader.verdict(l))
+        assertEquals("Nic neplaťte, peníze si firma strhne z účtu sama.", LetterReader.todo(l, today))
+        assertTrue(!LetterReader.needsFamily(l))
+    }
+
+    /** Neznámá firma: „zákaznický telefon“ a „internetová televize“ neznamenají fakturu za telefon a internet. */
+    @Test fun oborSeNehadaZVolnychSlov() {
+        val l = show("""Satelit Plus s.r.o.
+Faktura za předplatné, k úhradě 299 Kč, splatnost 15.12.2026.
+Aktivujte si internetovou televizi zdarma. Zákaznický telefon 800 123 456.
+Účet 19-2000145399/0800""")
+        assertEquals(null, l.what)
     }
 }
