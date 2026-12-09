@@ -207,6 +207,18 @@ object SharedList {
         prefs(ctx).edit().putString("subj_$key", o.toString()).apply()
     }
 
+    /**
+     * Senior po hovoru klepl ANO (chtěl peníze nebo kód). Zapamatuje číslo volajícího, aby ho rodina
+     * mohla potvrdit jako podvod (platí jen v tomto telefonu, do společného seznamu se zatím nehlásí). Vrací klíč otázky pro rodinu, nebo null (skryté číslo, krátké číslo, někdo z rodiny).
+     */
+    fun rememberCall(ctx: Context, number: String?): String? {
+        val n = reportableNumber(number) ?: return null
+        if (Prefs(ctx).familyByNumber(number) != null) return null
+        val key = Verdicts.keyForCall(n)
+        prefs(ctx).edit().putString("subj_$key", JSONObject().put("n", n).toString()).apply()
+        return key
+    }
+
     /** Rodina rozhodla: zapamatovat si to v telefonu a nahlásit do společného seznamu. Vrací true, když bylo co hlásit. */
     fun onVerdict(ctx: Context, key: String, scam: Boolean): Boolean {
         val p = prefs(ctx)
@@ -229,6 +241,9 @@ object SharedList {
         num?.let { update("rodina_cisla", listOf(it)) }
         update("rodina_weby", webs)
 
+        // Čísla z hovorů zatím jen v tomto telefonu: do společného seznamu až po přechodu z ntfy
+        // na vlastní server (bezpečnostní kontrola 8. 12.)
+        if (Verdicts.isCall(key)) return num != null
         // Hlášení vypnutá (REPORTING), nebo je senior vypnul: rozhodnutí platí jen v tomto telefonu
         if (!REPORTING || !Prefs(ctx).shareReports) { p.edit().remove("fronta").apply(); return false }
         val queue = JSONArray(p.getString("fronta", null) ?: "[]")
