@@ -33,6 +33,10 @@ class AppIconWidget : AppWidgetProvider() {
                     setOnClickPendingIntent(R.id.ikona, tap)
                     setTextViewText(R.id.cislo, Badges.label(n))
                     setViewVisibility(R.id.cislo, if (n > 0) View.VISIBLE else View.GONE)
+                    // Výzdoba podle data: obnoví se při každém otevření aplikace, nové SMS i kontrole Od rodiny
+                    val season = Season.current(ctx)
+                    if (season != null) setImageViewResource(R.id.vyzdoba, season.tile)
+                    setViewVisibility(R.id.vyzdoba, if (season != null) View.VISIBLE else View.GONE)
                 }
                 for (id in ids) m.updateAppWidget(id, views)
             } catch (_: Exception) { }
