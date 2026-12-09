@@ -19,6 +19,7 @@ import java.util.Date
 class DruhyNazorActivity : SeniorActivity() {
 
     private val onlyMessages get() = intent?.getBooleanExtra(EXTRA_ONLY_MESSAGES, false) == true
+    private val blockedOnly get() = intent?.getBooleanExtra(EXTRA_BLOCKED, false) == true
     private var testShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +45,17 @@ class DruhyNazorActivity : SeniorActivity() {
         val root = Ui.column(this, 16, 16).apply { setBackgroundColor(Ui.BG) }
         val permOk = DnSetupActivity.permsGranted(this)
 
+        if (onlyMessages && blockedOnly) {
+            // Složka Zablokované: podvodné zprávy, které aplikace zastavila (nic se nemaže)
+            root.addView(Ui.text(this, "Zablokované", 32f, bold = true))
+            root.addView(Ui.text(this, "Podvodné zprávy, které jsem zastavil. Na nic v nich neklikejte. " +
+                "Když je některá v pořádku, ${prefs.familyName} ji vrátí.", 18f, color = Ui.MUTED))
+            val items = Blocked.items(this)
+            if (items.isEmpty()) root.addView(Ui.text(this, "Zatím nic.", 19f, color = Ui.MUTED))
+            for (item in items) root.addView(blockedRow(item))
+            show(root); return
+        }
+
         if (onlyMessages) {
             root.addView(Ui.text(this, "Zprávy", 32f, bold = true))
             if (!permOk) {
@@ -51,9 +63,15 @@ class DruhyNazorActivity : SeniorActivity() {
             } else {
                 // Staňa 8. 12.: nová SMS šla napsat jen přes Kontakty, pro seniora moc složité
                 root.addView(Ui.button(this, "✏️  Napsat novou zprávu", sp = 22f) { FamilyUi.pick(this, FamilyUi.REQ_PICK_SMS) })
-                val list = SmsStore.latest(this)
+                val blockedIds = Blocked.items(this).map { it.smsId }.toSet()
+                val list = SmsStore.latest(this).filter { it.id !in blockedIds }
                 if (list.isEmpty()) root.addView(Ui.text(this, "Zatím žádné zprávy.", 19f, color = Ui.MUTED))
                 for (sms in list) root.addView(messageRow(sms))
+                val blocked = Blocked.count(this)
+                if (blocked > 0) root.addView(Ui.button(this, "🛡️  Zablokované podvody ($blocked)", Ui.CARD, Ui.MUTED, sp = 18f) {
+                    startActivity(Intent(this, DruhyNazorActivity::class.java)
+                        .putExtra(EXTRA_ONLY_MESSAGES, true).putExtra(EXTRA_BLOCKED, true))
+                })
             }
             show(root); return
         }
@@ -264,7 +282,7 @@ class DruhyNazorActivity : SeniorActivity() {
     }
 
     @Deprecated("Activity API")
-    override fun onBackPressed() { backHome() }
+    override fun onBackPressed() { if (blockedOnly) finish() else backHome() }
 
     private fun show(root: View) {
         // Po zapnutí či vypnutí pomocníka zůstat na stejném místě, ne skočit nahoru
@@ -312,7 +330,33 @@ class DruhyNazorActivity : SeniorActivity() {
         return row
     }
 
+    private fun blockedRow(item: Blocked.Item): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = Ui.rounded(Ui.CARD, 16, this@DruhyNazorActivity)
+            setPadding(0, dp(12), dp(14), dp(12))
+            setOnClickListener {
+                startActivity(Intent(this@DruhyNazorActivity, MessageActivity::class.java).apply {
+                    putExtra(MessageActivity.EXTRA_ID, item.smsId)
+                    putExtra(MessageActivity.EXTRA_ADDRESS, item.from)
+                    putExtra(MessageActivity.EXTRA_BODY, item.body)
+                    putExtra(MessageActivity.EXTRA_KEY, item.key)
+                    if (item.app != null) putExtra(MessageActivity.EXTRA_CHAT, true)
+                })
+            }
+        }
+        row.addView(View(this).apply { background = Ui.rounded(Ui.BAD, 4, this@DruhyNazorActivity) },
+            LinearLayout.LayoutParams(dp(8), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(12) })
+        val col = Ui.column(this, 0, 4)
+        col.addView(Ui.text(this, "🛡️ ZABLOKOVÁNO · " + item.from, 17f, bold = true, color = Ui.BAD))
+        col.addView(Ui.text(this, item.body.take(120) + if (item.body.length > 120) "…" else "", 16f).apply { maxLines = 3 })
+        col.addView(Ui.text(this, DateFormat.format("d. M. HH:mm", Date(item.time)), 13f, color = Ui.MUTED))
+        row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        return row
+    }
+
     companion object {
         const val EXTRA_ONLY_MESSAGES = "only_messages"
+        const val EXTRA_BLOCKED = "blocked"
     }
 }

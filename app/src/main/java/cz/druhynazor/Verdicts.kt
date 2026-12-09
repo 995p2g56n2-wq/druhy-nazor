@@ -71,13 +71,19 @@ object Verdicts {
             ?.let { TrustedSenders.learn(ctx, it.address, it.body) }
         // Společný seznam: podvod nahlásit (aby varoval i ostatní), „v pořádku“ hlášení oslabí
         SharedList.onVerdict(ctx, key, scam = !ok)
+        // Zablokované zprávy: ANO = vrátit mezi Zprávy a odblokovat číslo, NE u SMS = zablokovat
+        val blockedBefore = Blocked.isBlocked(ctx, key)
+        if (ok) Blocked.release(ctx, key)
+        else if (key.startsWith("s")) key.drop(1).toLongOrNull()?.let { SmsStore.byId(ctx, it) }
+            ?.let { Blocked.add(ctx, key, it.id, it.address, it.body) }
         val who = byName ?: prefsMain.familyName
         val tap = Intent(ctx, DruhyNazorActivity::class.java)
             .putExtra(DruhyNazorActivity.EXTRA_ONLY_MESSAGES, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         Notify.show(ctx, 7000 + (key.hashCode() and 0xFFF), if (ok) Notify.CH_MSG else Notify.CH_WARN,
             if (ok) "✅ $who: zpráva je v pořádku" else "⛔ $who: je to podvod",
-            if (ok) "Zpráva je v pořádku, můžete ji otevřít." else "Na nic neklikejte, nic neplaťte a na zprávu neodpovídejte.",
+            if (ok && blockedBefore) "Zpráva je zpátky mezi Zprávami, můžete ji otevřít."
+            else if (ok) "Zpráva je v pořádku, můžete ji otevřít." else "Na nic neklikejte, nic neplaťte a na zprávu neodpovídejte.",
             tap, if (ok) Ui.OK else Color.RED)
 
         // Tomu, kdo odpověděl, už nic neposíláme (každá SMS stojí kredit). Ostatním z rodiny jen krátce, ať to neřeší dvakrát.

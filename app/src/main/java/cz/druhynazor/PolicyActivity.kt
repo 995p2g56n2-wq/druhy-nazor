@@ -88,7 +88,15 @@ class PolicyActivity : SeniorActivity() {
                 "telefon si příchozí číslo porovná sám. Adresy podvodných webů jsou v seznamu čitelně.\n" +
                 "Právní důvod: oprávněný zájem na ochraně lidí před podvody (čl. 6 odst. 1 písm. f) GDPR).\n\n" +
                 "Hlášení můžete vypnout v části Pro rodinu, vypínač Hlásit podvodníky do společného seznamu.\n\n" +
-                "Jednou za hodinu si telefon seznam stahuje z GitHubu. GitHub přitom vidí IP adresu telefonu.",
+                "Jednou za hodinu si telefon seznam stahuje z GitHubu. GitHub přitom vidí IP adresu telefonu.\n\n" +
+                "Ověření odkazu: když v cizí zprávě je odkaz na neznámý web, telefon pošle jen adresu toho webu " +
+                "(u zkráceného odkazu jako bit.ly celý odkaz) na náš server u Cloudflare (Cloudflare Inc., USA). Server zjistí " +
+                "ve veřejné databázi domén (CZ.NIC, rdap.org), jak je web starý, a u zkráceného odkazu, kam vede. Text zprávy, " +
+                "odesílatel ani vaše číslo se neposílají. Server si nic neukládá, jen stáří webu si pamatuje jeden den. " +
+                "Právní důvod: oprávněný zájem na ochraně lidí před podvody (čl. 6 odst. 1 písm. f) GDPR).\n\n" +
+                "Zablokované zprávy: podvodnou zprávu s jasným důkazem (falešná adresa webu, čerstvě založený web, světový seznam " +
+                "podvodných webů nebo rozhodnutí rodiny) aplikace přesune do složky Zablokované a číslo odesílatele si zapamatuje. " +
+                "Nic se nemaže a nic se kvůli tomu nikam neposílá. Rodina zprávu vrátí odpovědí ANO.",
 
             "6. Fotky a vzkazy od rodiny, počasí" to
                 "Co: fotky, krátká videa, hlasové a psané vzkazy, které vám pošle rodina přes svůj odkaz, jméno toho, kdo je poslal, " +

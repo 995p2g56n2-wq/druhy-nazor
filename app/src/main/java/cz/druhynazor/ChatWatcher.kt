@@ -66,6 +66,15 @@ class ChatWatcher : NotificationListenerService() {
         if (!seen.add(fingerprint)) return
         if (seen.size > 200) seen.remove(seen.first())
 
+        // Neznámý odkaz: nejdřív rychle ověřit na serveru (stáří webu, kam vede bit.ly), mimo hlavní vlákno
+        if (WebCheck.needed(this, text)) {
+            Thread { WebCheck.verify(this, text); checkChat(sbn, app, title, text, fingerprint) }.start()
+        } else {
+            checkChat(sbn, app, title, text, fingerprint)
+        }
+    }
+
+    private fun checkChat(sbn: StatusBarNotification, app: String, title: String, text: String, fingerprint: Int) {
         val result = SharedList.check(this, text, null)
         if (result.level == ScamCheck.Level.OK) return
 
@@ -82,7 +91,15 @@ class ChatWatcher : NotificationListenerService() {
         // U chatů se hlásí jen odkazy (jméno v chatu není číslo)
         SharedList.rememberSubject(this, key, null, text)
 
-        if (result.level == ScamCheck.Level.SCAM) {
+        if (result.level == ScamCheck.Level.SCAM && result.hard) {
+            // Tvrdý důkaz: upozornění chatu schovat (zprávu v cizí aplikaci smazat nejde), senior dostane klidné oznámení
+            try { cancelNotification(sbn.key) } catch (e: Exception) { Log.w("DruhyNazor", "Oznámení nejde schovat", e) }
+            Blocked.add(this, key, -1L, "$title ($app)", text, app)
+            Blocked.notifySenior(this, id, "$title ($app)", key, null, text, chat = true)
+            Family.notify(this, "${prefs.seniorName}: zablokovana podvodna zprava na $app",
+                SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text),
+                reviewKey = key)
+        } else if (result.level == ScamCheck.Level.SCAM) {
             Notify.show(this, id, Notify.CH_WARN, "⚠️ Pozor, podvod na $app",
                 "Od: $title. Na nic neklikejte a nic neposílejte. ${prefs.familyName} už o tom ví.", tap, Color.RED)
             Family.notify(this, "${prefs.seniorName}: podvodná zpráva na $app",
