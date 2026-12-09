@@ -1,6 +1,6 @@
 name: Jednorázově vyrobit nový klíč a rotaci podpisu
 
-# Dočasné, po sloučení PR 72 se smaže. (spuštěno 9. 12.) Klíč nikdo nikdy nevidí:
+# Dočasné, po sloučení PR 72 se smaže. (spuštěno 9. 12., verze 0.82) Klíč nikdo nikdy nevidí:
 # 1. vyrobí nový tajný podpisový klíč a heslo přímo tady (nikde se nevypisují),
 # 2. uloží je do GitHub Secrets (TEST_KEYSTORE_BASE64, TEST_KEYSTORE_PASSWORD) přes jednorázový
 #    přístupový klíč SPRAVCE_KLICE, který Staňa vytvoří a pak smaže,
