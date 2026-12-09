@@ -45,6 +45,24 @@ class OriginalyTest {
         blocked("Vodafone", "Vase body vyprsi dnes! Uplatnete na vodafone-odmeny.com")
     }
 
+    @Test fun cisloHnedJenUNejsilnejsihoDukazu() {
+        // Falešná adresa napodobující originál = číslo se zapamatuje hned
+        assertTrue(check("CSOB", "Vas ucet byl docasne omezen. Overte svou identitu: csob-overeni.com").strong)
+        // Odkaz jinam je tvrdý důkaz (zpráva se zablokuje), ale číslo až po druhé takové zprávě
+        val r = check("+420733111222", "CSOB: neobvykla aktivita na Vasem uctu. Overte: https://secure-bank-login.com")
+        assertTrue(r.hard)
+        assertFalse(r.strong)
+    }
+
+    @Test fun novyWebSamNeblokuje() {
+        // Jen odkaz (případně spěch nebo balík): nový web jen varuje
+        assertFalse(ScamCheck.otherScamSign(check("+420733111222", "Ahoj, mrkni na https://novy-obchod.cz").signs))
+        assertFalse(ScamCheck.otherScamSign(listOf("Odkaz", "Spěchá", "Jako doručení")))
+        // Chce peníze, kódy nebo se tváří jako banka: s novým webem blokovat
+        assertTrue(ScamCheck.otherScamSign(check("+420733111222", "Vas balik ceka, doplatte 39 Kc na https://novy-obchod.cz").signs))
+        assertTrue(ScamCheck.otherScamSign(check("+420733111222", "Z banky: overte svuj ucet na https://novy-obchod.cz").signs))
+    }
+
     @Test fun schovanyOdkazJePodvodAleBlokujeAzServer() {
         val r = check("+420733111222", "Spořitelna: Váš účet bude zablokován, potvrďte údaje na bit.ly/3abc")
         assertEquals(ScamCheck.Level.SCAM, r.level)

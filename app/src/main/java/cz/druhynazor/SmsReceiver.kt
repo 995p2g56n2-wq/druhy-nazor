@@ -60,7 +60,7 @@ class SmsReceiver : BroadcastReceiver() {
         // Podvod s tvrdým důkazem: zablokovat (do složky Zablokované), senior dostane jen klidné oznámení
         if (result.level == ScamCheck.Level.SCAM && result.hard) {
             val again = Blocked.isNumber(context, address)
-            Blocked.add(context, key, id ?: -1L, address, body)
+            Blocked.add(context, key, id ?: -1L, address, body, strong = result.strong)
             Blocked.notifySenior(context, notifId, address, key, id, body, chat = false)
             // Další SMS od už zablokovaného čísla rodině znovu nehlásíme (každá SMS rodině stojí kredit)
             if (!again) Family.notify(context, "${prefs.seniorName}: zablokovana podvodna SMS",

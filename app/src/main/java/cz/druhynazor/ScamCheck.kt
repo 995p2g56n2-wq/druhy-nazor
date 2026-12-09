@@ -15,10 +15,14 @@ object ScamCheck {
     /**
      * promo = reklama nebo informace od ověřeného odesílatele (důvod se ukáže v zelené kartě).
      * hard = podvod s tvrdým důkazem (falešná adresa, odkaz jinam než na originál, seznam podvodných webů,
-     * čerstvě založený web, rozhodnutí rodiny). Jen takovou zprávu aplikace zablokuje, nikdy jen podle slov.
+     * čerstvě založený web s dalším znakem podvodu, rozhodnutí rodiny). Jen takovou zprávu aplikace zablokuje,
+     * nikdy jen podle slov.
+     * strong = nejsilnější důkaz (falešná adresa napodobující originál, světový seznam podvodných webů, rodina NE):
+     * číslo odesílatele si aplikace zapamatuje hned. U ostatních tvrdých důkazů až po druhé takové zprávě
+     * (číslo odesílatele SMS jde podvrhnout, Blocked.add).
      */
     data class Result(val level: Level, val reason: String, val signs: List<String>, val promo: Boolean = false,
-                      val hard: Boolean = false)
+                      val hard: Boolean = false, val strong: Boolean = false)
 
     /** danger = znak, kvůli kterému zprávu nikdy nebereme jako reklamu, ať je od kohokoli. */
     /**
@@ -305,7 +309,7 @@ object ScamCheck {
             val o = Originaly.lookalike(h) ?: continue
             return Result(Level.SCAM,
                 "Falešná adresa: $h se jen tváří jako ${o.name}. Pravý web je ${o.official.first()}.",
-                listOf("Falešná adresa") + other, hard = true)
+                listOf("Falešná adresa") + other, hard = true, strong = true)
         }
         val key = sender?.let { norm(it) } ?: ""
         val senderOriginal = if (isServiceSender(sender) && key.length >= 2) Originaly.all.firstOrNull { o ->
@@ -330,6 +334,12 @@ object ScamCheck {
             "Tváří se jako ${o.name}, ale odkaz vede na cizí stránku $h. Pravý web je ${o.official.first()}.",
             listOf("Odkaz jinam") + other, hard = true)
     }
+
+    /** Znaky, které samy o sobě nejsou znakem podvodu (k „novému webu“ musí být ještě jiný, aby se blokovalo). */
+    private val notScamSigns = setOf(LINK_SIGN, "Reklama", "Schváleno", "Kód", "Spěchá", "Jako doručení", "Nový web")
+
+    /** Je ve zprávě ještě jiný znak podvodu než odkaz (chce peníze, kódy, přihlášení, tváří se jako banka…)? */
+    fun otherScamSign(signs: List<String>) = signs.any { it !in notScamSigns }
 
     fun headline(level: Level) = when (level) {
         Level.SCAM -> "PODVOD"

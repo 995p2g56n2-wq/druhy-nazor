@@ -9,11 +9,14 @@ import org.json.JSONObject
  * Zablokované podvodné zprávy (Staňa 9. 12.: podvod okamžitě zablokovat).
  *
  * Blokuje se jen zpráva s tvrdým důkazem (ScamCheck.Result.hard): falešná adresa, odkaz jinam než na originál,
- * čerstvě založený web, světový seznam podvodných webů nebo rodina odpověděla NE. Nikdy jen podle slov.
+ * čerstvě založený web s dalším znakem podvodu, světový seznam podvodných webů nebo rodina odpověděla NE.
+ * Nikdy jen podle slov.
  *
- * Zablokovaná SMS zmizí ze Zpráv do složky Zablokované (nesmaže se), senior dostane jen klidné
- * oznámení a číslo odesílatele si aplikace zapamatuje: další SMS od něj jde rovnou sem a při hovoru
- * z něj se ukáže varování. Rodina odpovědí ANO zprávu vrátí a číslo odblokuje.
+ * Zablokovaná SMS zmizí ze Zpráv do složky Zablokované (nesmaže se), senior dostane jen klidné oznámení.
+ * Číslo odesílatele si aplikace zapamatuje (další SMS od něj jde rovnou sem, při hovoru z něj varování)
+ * hned jen u nejsilnějšího důkazu (ScamCheck.Result.strong), jinak až po 2. zprávě s tvrdým důkazem.
+ * Číslo odesílatele SMS jde podvrhnout, jedna zpráva by tak mohla zablokovat nevinné číslo (Staňa 9. 12.).
+ * Rodina odpovědí ANO zprávu vrátí a číslo odblokuje.
  */
 object Blocked {
     data class Item(val key: String, val smsId: Long, val from: String, val body: String, val time: Long, val app: String?)
@@ -52,22 +55,36 @@ object Blocked {
         return n in numbers(ctx)
     }
 
+    /** Kolik zpráv s tvrdým důkazem už od čísla přišlo (klíče zpráv, ať se jedna nepočítá dvakrát). */
+    private fun hits(ctx: Context, n: String): Set<String> = prefs(ctx).getStringSet("stopy_$n", null) ?: emptySet()
+
     /**
      * Zablokovat zprávu. smsId = id uložené SMS (u chatů -1), app = název aplikace u chatů.
+     * strong = nejsilnější důkaz: číslo se zapamatuje hned, jinak až po 2. zprávě s tvrdým důkazem.
      * Vrací true, když je zpráva nově zablokovaná.
      */
-    fun add(ctx: Context, key: String, smsId: Long, from: String, body: String, app: String? = null): Boolean {
+    fun add(ctx: Context, key: String, smsId: Long, from: String, body: String, app: String? = null,
+            strong: Boolean = false): Boolean {
         val list = items(ctx)
-        if (list.any { it.key == key }) return false
-        save(ctx, listOf(Item(key, smsId, from, body, System.currentTimeMillis(), app)) + list)
-        if (smsId >= 0) SmsStore.markRead(ctx, smsId)
+        val already = list.any { it.key == key }
+        // Už zablokovaná zpráva: jen když teď přišel nejsilnější důkaz (rodina NE), zapamatovat i číslo
+        if (already && !strong) return false
+        if (!already) {
+            save(ctx, listOf(Item(key, smsId, from, body, System.currentTimeMillis(), app)) + list)
+            if (smsId >= 0) SmsStore.markRead(ctx, smsId)
+        }
         if (app == null && Prefs(ctx).familyByNumber(from) == null) {
             SharedList.reportableNumber(from)?.let { n ->
-                prefs(ctx).edit().putStringSet("cisla", numbers(ctx) + n).apply()
+                val seen = hits(ctx, n) + key
+                if (strong || seen.size >= 2) {
+                    prefs(ctx).edit().putStringSet("cisla", numbers(ctx) + n).remove("stopy_$n").apply()
+                } else {
+                    prefs(ctx).edit().putStringSet("stopy_$n", seen).apply()
+                }
             }
         }
         Badges.refresh(ctx)
-        return true
+        return !already
     }
 
     /** Rodina řekla ANO (nebo senior ťukl na Vrátit): zprávu vrátit mezi Zprávy a číslo odblokovat. */
@@ -76,7 +93,7 @@ object Blocked {
         val item = list.firstOrNull { it.key == key } ?: return
         save(ctx, list.filter { it.key != key })
         SharedList.reportableNumber(item.from)?.let { n ->
-            prefs(ctx).edit().putStringSet("cisla", numbers(ctx) - n).apply()
+            prefs(ctx).edit().putStringSet("cisla", numbers(ctx) - n).remove("stopy_$n").apply()
         }
         Badges.refresh(ctx)
     }
