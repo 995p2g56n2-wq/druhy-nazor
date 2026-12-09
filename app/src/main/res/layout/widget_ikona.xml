@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ikonka Nebojím se na ploše: Staňův obrázek s rukama, pod ním název, vpravo nahoře červené číslo nových zpráv. -->
+<!-- Ikonka na ploše (Nebojím se s rukama nebo obálka Zprávy): obrázek, pod ním název, vpravo nahoře červené číslo nových zpráv. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ikona"
     android:layout_width="match_parent"
@@ -12,6 +12,7 @@
         android:orientation="vertical">
 
         <ImageView
+            android:id="@+id/obrazek"
             android:layout_width="58dp"
             android:layout_height="58dp"
             android:contentDescription="Nebojím se"
@@ -19,6 +20,7 @@
             android:src="@drawable/ikona_plocha" />
 
         <TextView
+            android:id="@+id/nazev"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
