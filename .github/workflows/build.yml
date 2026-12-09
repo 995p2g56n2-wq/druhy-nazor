@@ -33,8 +33,35 @@ jobs:
       - name: Sestavit APK
         run: gradle :app:assembleDebug --stacktrace
 
-      - name: Pojmenovat soubor
-        run: cp app/build/outputs/apk/debug/app-debug.apk DruhyNazor.apk
+      # Podpis novým tajným klíčem (jen v GitHub Secrets) s „rotací“: soubor app/podpis/rotace.lineage
+      # je podepsané potvrzení starého klíče, že nový klíč je jeho nástupce. Díky němu telefony
+      # (Android 9 a novější) přijmou novou verzi jako běžnou aktualizaci, bez přeinstalace a se
+      # zachovaným nastavením. Aktualizaci podepsanou jen starým (veřejným) klíčem pak odmítnou.
+      - name: Podepsat novým klíčem
+        env:
+          KEYSTORE_B64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          if [ -z "$KEYSTORE_B64" ]; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::Chybí tajný klíč TEST_KEYSTORE_BASE64, návrh se podepíše jen zkušebním klíčem."
+              cp "$APK" DruhyNazor.apk; exit 0
+            fi
+            echo "::error::Chybí tajný klíč TEST_KEYSTORE_BASE64, nic se nezveřejní."; exit 1
+          fi
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          KS="$RUNNER_TEMP/nebojimse-test.p12"
+          echo "$KEYSTORE_B64" | base64 -d > "$KS"
+          "$BT/apksigner" sign --ks "$KS" --ks-pass env:KS_PASS --ks-key-alias nebojimse-test --key-pass env:KS_PASS \
+            --lineage app/podpis/rotace.lineage --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false --v4-signing-enabled false \
+            --out DruhyNazor.apk "$APK"
+          rm -f "$KS"
+          "$BT/apksigner" verify --min-sdk-version 29 --print-certs -v DruhyNazor.apk | tee podpis.txt
+          # Pojistka: v historii podpisu musí být starý klíč, jinak by telefony aktualizaci odmítly
+          "$BT/apksigner" lineage --in DruhyNazor.apk --print-certs | tee rodokmen.txt
+          grep -qi "3fdc4dc2f342a61e6f0e4ebb77e43335899a4bb0437ede17978f0dfb4aa6ded9" rodokmen.txt \
+            || { echo "::error::V podpisu chybí návaznost na starý klíč."; exit 1; }
 
       - name: Ulozit sestaveni navrhu
         if: github.event_name == 'pull_request'

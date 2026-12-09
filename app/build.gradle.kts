@@ -11,17 +11,13 @@ android {
         applicationId = "cz.druhynazor.test"
         minSdk = 29
         targetSdk = 36
-        versionCode = 82
-        versionName = "0.82-zkusebni"
+        versionCode = 83
+        versionName = "0.83-zkusebni"
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = rootProject.file("zkusebni.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
+        // Zkušební verzi podepisuje až GitHub novým tajným klíčem (build.yml, „Podepsat novým klíčem“).
+        // Starý klíč zkusebni.keystore byl veřejný, proto už v repozitáři není.
         // Klíč pro Google Play. Soubor ani hesla nejsou v repozitáři, dodá je GitHub
         // z tajných hodnot (Settings → Secrets). Bez nich se verze pro Google Play nesestaví.
         create("play") {
