@@ -65,7 +65,7 @@ class MainActivity : Activity() {
         BackGuide.uiVisible = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
-        // O Vánocích po návratu na úvodní obrazovku zase chvíli sněží (pak se zastaví kvůli baterii)
+        // O Vánocích po návratu na úvodní obrazovku zase sněží
         findViewById<View>(android.R.id.content)?.findViewWithTag<Season.SnowView>("vyzdoba")?.restart()
         Badges.refresh(this)
         // Přijde SMS, zatímco babička kouká na úvodní obrazovku: hned ukázat číslo na dlaždici Zprávy
