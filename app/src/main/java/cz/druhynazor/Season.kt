@@ -13,16 +13,21 @@ import kotlin.random.Random
 /**
  * Sváteční výzdoba (přání Staňi 9. 12. 2026). Mění se úplně sama podle data v telefonu,
  * nikdo nic nepřeinstalovává ani nenastavuje. Jen Vánoce a Velikonoce, jinak klasický vzhled
- * („ať to není přeplácané“). Malý obrázek v levém horním rohu dlaždic a na ikonce na ploše;
+ * („ať to není přeplácané“). Malý obrázek v levém horním rohu dlaždic a na ikonce na ploše, dole pod dlaždicemi
+ * velký obrázek (stromeček s dárky / košík s kraslicemi, „ať se důchodce cítí dobře“);
  * o Vánocích navíc sněhová čepice na některých dlaždicích a chvíli jemně sněží.
  * Obrázky jsou vlastní (ne Josef Lada, ten je chráněný autorským právem do konce roku 2027).
  * Rodina to může vypnout v Pro rodinu.
  */
 object Season {
-    enum class Kind(val tile: Int, val snow: Boolean) {
-        VELIKONOCE(R.drawable.vyzdoba_velikonoce, false),
-        VANOCE(R.drawable.vyzdoba_vanoce, true),
+    /** tile = obrázek do rohu dlaždic a ikonky, scene = velký obrázek dole pod dlaždicemi. */
+    enum class Kind(val tile: Int, val scene: Int, val snow: Boolean) {
+        VELIKONOCE(R.drawable.vyzdoba_velikonoce, R.drawable.vyzdoba_velikonoce_scena, false),
+        VANOCE(R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_vanoce_scena, true),
     }
+
+    /** Každý obrázek na dlaždici trochu jinak natočený, ať to nevypadá strojově (přání Staňi). */
+    fun tilt(index: Int): Float = floatArrayOf(-9f, 7f, -4f, 11f, 3f, -12f, 6f, -6f)[index % 8]
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("vyzdoba", Context.MODE_PRIVATE)
     fun enabled(ctx: Context) = prefs(ctx).getBoolean("zapnuto", true)

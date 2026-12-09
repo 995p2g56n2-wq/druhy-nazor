@@ -537,7 +537,7 @@ class MainActivity : Activity() {
                     android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(32),
                         android.view.Gravity.TOP))
                 // Sváteční obrázek v levém horním rohu (zvonky o Vánocích, kraslice o Velikonocích)
-                if (season != null) cell.addView(decoImage(season.tile), android.widget.FrameLayout.LayoutParams(
+                if (season != null) cell.addView(decoImage(season.tile).apply { rotation = Season.tilt(rowIndex * 2 + i) }, android.widget.FrameLayout.LayoutParams(
                     dp(if (season == Season.Kind.VANOCE) 52 else 42), dp(if (season == Season.Kind.VANOCE) 52 else 42),
                     android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(4); marginStart = dp(4) })
                 if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
@@ -552,6 +552,13 @@ class MainActivity : Activity() {
             root.addView(row)
         }
 
+        // Vánoce: stromeček s dárky, Velikonoce: košík s kraslicemi, kočičky a pomlázka. Jen obrázek, na ťuknutí nic nedělá.
+        if (season != null) root.addView(android.widget.ImageView(this).apply {
+            setImageResource(season.scene)
+            adjustViewBounds = true
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
         spacer(root, 24)
         root.addView(Ui.button(this, "Pro rodinu", Ui.BG, Ui.MUTED, sp = 16f) {
             startActivity(Intent(this, DruhyNazorActivity::class.java))
