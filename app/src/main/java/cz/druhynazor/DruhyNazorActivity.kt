@@ -195,12 +195,12 @@ class DruhyNazorActivity : SeniorActivity() {
             root.addView(letters)
         }
 
-        // ---- Společný seznam podvodníků ----
+        // ---- Podvodníci, které označila rodina (společný seznam je zatím vypnutý, SharedList.REPORTING) ----
         val share = Ui.card(this)
-        share.addView(Ui.title(this, "Společný seznam podvodníků",
-            "Když rodina označí zprávu jako podvod, pošleme číslo podvodníka a adresu podvodného webu do společného seznamu, " +
-                "aby varoval i ostatní. Neposílá se jméno, číslo tohoto telefonu ani text zprávy."))
-        share.addView(android.widget.CheckBox(this).apply {
+        share.addView(Ui.title(this, "Podvodníci, které označila rodina",
+            "Číslo nebo stránku, kterou rodina označí jako podvod, si telefon zapamatuje a příště hned varuje. " +
+                "Nikam se to neposílá. Telefon navíc zná seznamy podvodných stránek a rizikových e-shopů (ČOI)."))
+        if (SharedList.REPORTING) share.addView(android.widget.CheckBox(this).apply {
             text = "Hlásit podvodníky do společného seznamu"
             textSize = 18f
             setTextColor(Ui.INK)
@@ -221,7 +221,7 @@ class DruhyNazorActivity : SeniorActivity() {
         cfg.addView(Ui.text(this, "Nastavení pro zkoušení", 22f, bold = true))
 
         cfg.addView(Ui.text(this, SharedList.status(this), 16f, color = Ui.MUTED))
-        cfg.addView(Ui.button(this, "Stáhnout společný seznam teď", Ui.CARD, Ui.ACCENT, sp = 17f) {
+        cfg.addView(Ui.button(this, "Stáhnout seznamy podvodů teď", Ui.CARD, Ui.ACCENT, sp = 17f) {
             Toast.makeText(this, "Stahuji…", Toast.LENGTH_SHORT).show()
             SharedList.refresh(this, force = true) { ok ->
                 Toast.makeText(this, if (ok) "Staženo" else "Nepodařilo se, zkontrolujte internet", Toast.LENGTH_SHORT).show()

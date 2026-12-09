@@ -2,7 +2,8 @@
 Společný seznam podvodů pro Postaráno.
 
 Spouští ho GitHub každých 15 minut (.github/workflows/seznam.yml). Udělá tohle:
-1. Přečte nová hlášení od telefonů ze schránky ntfy.sh (číslo nebo stránka + verdikt rodiny).
+1. (Vypnuto 9. 12. 2026) Dřív četl hlášení od telefonů ze schránky ntfy.sh. Teď se nečtou,
+   takže společná čísla a stránky od rodin postupně vyprší (seznam byl v té době prázdný).
 2. Započítá je. Do seznamu se dostane jen to, co jako podvod nahlásí aspoň 3 různé telefony
    a výrazně víc telefonů říká „podvod“ než „v pořádku“.
 3. Jednou denně stáhne veřejné seznamy: rizikové e-shopy České obchodní inspekce
@@ -334,11 +335,11 @@ def main():
         if it.get("t") == "n" and len(x) == 9 and x.isdigit():
             it["x"] = otisk(x)
 
-    try:
-        counted = apply_reports(state, read_reports(state.get("od") or "12h"), now)
-    except Exception as e:  # noqa: BLE001
-        counted = 0
-        notes.append(f"Hlášení se nepodařilo přečíst: {e}")
+    # Hlášení z veřejné schránky ntfy se od 9. 12. 2026 nečtou (kdokoli do ní mohl psát falešná
+    # hlášení, aplikace od této změny nic nehlásí). Zůstává jen zkouška bez internetu (SEZNAM_HLASENI).
+    counted = 0
+    if os.environ.get("SEZNAM_HLASENI"):
+        counted = apply_reports(state, read_reports(""), now)
     update_public(state, folder, now, notes)
 
     nums, community = listed(state)
