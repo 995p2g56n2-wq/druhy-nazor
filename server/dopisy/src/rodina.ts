@@ -212,7 +212,7 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
   async prihlasit(klic: string, endpoint: string): Promise<boolean> {
     let u: URL;
     try { u = new URL(endpoint); } catch { return false; }
-    if (u.protocol !== "https:" || endpoint.length > 1000) return false;
+    if (u.protocol !== "https:" || endpoint.length > 1000 || !pushSluzba(u.hostname)) return false;
     this.sql.exec(`INSERT OR REPLACE INTO push (endpoint, klic, cas) VALUES (?, ?, ?)`, endpoint, klic, Date.now());
     this.sql.exec(`DELETE FROM push WHERE endpoint NOT IN (SELECT endpoint FROM push ORDER BY cas DESC LIMIT 20)`);
     return true;
@@ -234,6 +234,8 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     const { pub, priv } = await this.vapid();
     for (const { endpoint } of adresy) {
       try {
+        // Dřív uložená adresa mimo push služby: nic neposílat a smazat
+        if (!pushSluzba(new URL(endpoint).hostname)) { this.sql.exec(`DELETE FROM push WHERE endpoint = ?`, endpoint); continue; }
         const aud = new URL(endpoint).origin;
         const hlava = b64url(new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
         const telo = b64url(new TextEncoder().encode(JSON.stringify({
@@ -878,3 +880,10 @@ nacist();
 setInterval(() => { if (!document.hidden) nacist(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) nacist(); });
 </script></body></html>`;
+
+/** Upozornění se posílají jen skutečným push službám prohlížečů (Chrome, Firefox, Safari, Edge), nikam jinam. */
+export function pushSluzba(host: string): boolean {
+  const h = host.toLowerCase();
+  return h === "fcm.googleapis.com" || h === "updates.push.services.mozilla.com" || h === "web.push.apple.com" ||
+    h.endsWith(".push.apple.com") || h.endsWith(".notify.windows.com");
+}
