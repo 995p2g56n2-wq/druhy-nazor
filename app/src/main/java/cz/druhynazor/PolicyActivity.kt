@@ -76,19 +76,14 @@ class PolicyActivity : SeniorActivity() {
                 "Právní důvod: váš výslovný souhlas (čl. 6 odst. 1 písm. a) a čl. 9 odst. 2 písm. a) GDPR).\n\n" +
                 "Souhlas můžete kdykoli odvolat v části Pro rodinu, Čtení dopisů, volba Jen v telefonu.",
 
-            "5. Společný seznam podvodníků" to
-                "Co: když rodina označí zprávu jako podvod, pošle se číslo, ze kterého přišla, adresy podvodných webů " +
-                "a náhodné označení vašeho telefonu. Vaše jméno, vaše číslo ani text zprávy se neposílají. " +
-                "Čísla lidí z vaší rodiny se nikdy nehlásí.\n" +
-                "Komu: hlášení jde přes schránku na ntfy.sh (ntfy LLC, USA), kde leží 12 hodin, a pak na GitHub " +
-                "(GitHub Inc., skupina Microsoft, USA), kde se z hlášení skládá veřejný seznam.\n" +
-                "Proč: aby varování chránilo i ostatní lidi.\n" +
-                "Jak dlouho: 90 dní od posledního hlášení. Do seznamu se číslo dostane, až když ho nahlásí aspoň 3 různé telefony. " +
-                "Telefonní čísla se nikdy nezveřejňují čitelně, ani pak: v seznamu je jen jejich zakódovaný otisk, " +
-                "telefon si příchozí číslo porovná sám. Adresy podvodných webů jsou v seznamu čitelně.\n" +
-                "Právní důvod: oprávněný zájem na ochraně lidí před podvody (čl. 6 odst. 1 písm. f) GDPR).\n\n" +
-                "Hlášení můžete vypnout v části Pro rodinu, vypínač Hlásit podvodníky do společného seznamu.\n\n" +
-                "Jednou za hodinu si telefon seznam stahuje z GitHubu. GitHub přitom vidí IP adresu telefonu.",
+            "5. Seznamy podvodů" to
+                "Číslo nebo stránku, kterou rodina označí jako podvod, si telefon pamatuje sám a nikam ji neposílá.\n" +
+                "Jednou za hodinu si telefon stahuje z GitHubu (GitHub Inc., skupina Microsoft, USA) veřejné seznamy " +
+                "podvodných stránek a rizikových e-shopů České obchodní inspekce. GitHub přitom vidí IP adresu telefonu. " +
+                "Nic o vás se tam neposílá.\n\n" +
+                "Hlášení do společného seznamu podvodníků jsou od 9. 12. 2026 vypnutá. Starší verze aplikace je mohou ještě posílat " +
+                "do schránky ntfy.sh (ntfy LLC, USA): jen číslo podvodníka, adresu webu a náhodné označení telefonu. " +
+                "Tam po 12 hodinách zmizí a nikdo je už nečte.",
 
             "6. Fotky a vzkazy od rodiny, počasí" to
                 "Co: fotky, krátká videa, hlasové a psané vzkazy, které vám pošle rodina přes svůj odkaz, jméno toho, kdo je poslal, " +
@@ -115,9 +110,8 @@ class PolicyActivity : SeniorActivity() {
                 "a jak vám říkají. Shrnutí dopisů a fotky se nezálohují.",
 
             "9. Předání mimo Evropskou unii" to
-                "ntfy.sh, GitHub, Cloudflare i Anthropic sídlí v USA. U GitHubu a Cloudflare spoléháme na rozhodnutí Evropské komise " +
-                "o odpovídající ochraně (EU–US Data Privacy Framework, čl. 45 GDPR). U ntfy.sh a Anthropic [doplníme po ověření]. " +
-                "Do společného seznamu se posílá jen číslo podvodníka, adresa webu a náhodné označení telefonu. " +
+                "GitHub, Cloudflare i Anthropic sídlí v USA. U GitHubu a Cloudflare spoléháme na rozhodnutí Evropské komise " +
+                "o odpovídající ochraně (EU–US Data Privacy Framework, čl. 45 GDPR). U Anthropic [doplníme po ověření]. " +
                 "Text dopisu jen se souhlasem podle bodu 4.",
 
             "10. Co neděláme" to
@@ -131,7 +125,7 @@ class PolicyActivity : SeniorActivity() {
                 "údajů, Pplk. Sochora 27, 170 00 Praha 7, www.uoou.gov.cz (čl. 77 GDPR).",
 
             "12. Bezpečnost a odpovědnost" to
-                "Údaje v telefonu chrání Android. Spojení s ntfy.sh, GitHubem, Cloudflare i Anthropic je šifrované (HTTPS).\n\n" +
+                "Údaje v telefonu chrání Android. Spojení s GitHubem, Cloudflare i Anthropic je šifrované (HTTPS).\n\n" +
                 "Varování je pomůcka. Nezaručí, že „Nebojím se“ pozná každý podvod, a může se splést i opačně. " +
                 "Při pochybnostech vždy zavolejte někomu z rodiny nebo přímo bance či policii.",
 
