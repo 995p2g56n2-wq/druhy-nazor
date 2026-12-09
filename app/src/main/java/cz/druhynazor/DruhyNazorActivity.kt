@@ -97,6 +97,13 @@ class DruhyNazorActivity : SeniorActivity() {
             "Pak tady ťukněte na „Dát na plochu ikonku“ a v okénku na Přidat.", 17f, color = Ui.WARN))
         root.addView(icons)
 
+        // ---- Sváteční výzdoba: Vánoce a Velikonoce ----
+        val deco = Ui.card(this)
+        deco.addView(Ui.title(this, "Sváteční výzdoba",
+            "O Vánocích zvonky, stromeček s dárky, sníh a občas vykoukne Santa, andělíček nebo čert. O Velikonocích kraslice, košík a občas vykoukne zajíček. Mění se to samo podle data, jindy je vzhled obyčejný."))
+        deco.addView(Ui.onOff(this, "Výzdoba", Season.enabled(this)) { on -> Season.setEnabled(this, on); render() })
+        root.addView(deco)
+
         // ---- Schovat původní Zprávy (nepovinné, dělá rodina) ----
         if (!prefs.uklidDone) {
             val hide = Ui.card(this)

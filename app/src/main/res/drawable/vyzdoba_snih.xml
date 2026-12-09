@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sněhová čepice nahoře na dlaždici (Vánoce). Roztáhne se na šířku dlaždice. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="30dp"
+    android:viewportWidth="200"
+    android:viewportHeight="30">
+    <path
+        android:fillColor="#DCE8F7"
+        android:pathData="M8,20 C8,11 18,7 30,8 C42,2 56,4 66,7 C82,2 100,3 115,7 C130,2 150,4 162,8 C178,6 192,11 192,20 C186,24 178,23 172,25 C168,26 166,30 162,29 C158,28 160,25 150,25 C130,26 120,24 100,25 C92,25 90,30 86,30 C82,30 82,25 74,25 C55,26 40,24 30,25 C22,26 14,25 8,20 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#B7CCE8"
+        android:strokeWidth="1.2"
+        android:pathData="M8,18 C8,9 18,5 30,6 C42,0 56,2 66,5 C82,0 100,1 115,5 C130,0 150,2 162,6 C178,4 192,9 192,18 C186,22 178,21 172,23 C168,24 166,28 162,27 C158,26 160,23 150,23 C130,24 120,22 100,23 C92,23 90,28 86,28 C82,28 82,23 74,23 C55,24 40,22 30,23 C22,24 14,23 8,18 Z" />
+</vector>

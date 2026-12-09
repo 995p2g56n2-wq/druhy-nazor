@@ -31,6 +31,17 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <!-- Výzdoba podle ročního období (kvítek, beruška, list, vločka, zvonky, kraslice) v levém horním rohu -->
+    <ImageView
+        android:id="@+id/vyzdoba"
+        android:rotation="-10"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="top|start"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/cislo"
         android:layout_width="wrap_content"
