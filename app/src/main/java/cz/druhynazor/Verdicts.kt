@@ -75,6 +75,11 @@ object Verdicts {
             ?.let { TrustedSenders.learn(ctx, it.address, it.body) }
         // Zapamatovat si verdikt rodiny (hlášení do společného seznamu jsou zatím vypnutá, SharedList.REPORTING)
         SharedList.onVerdict(ctx, key, scam = !ok)
+        // Zablokované zprávy: ANO = vrátit mezi Zprávy a odblokovat číslo, NE u SMS = zablokovat
+        val blockedBefore = Blocked.isBlocked(ctx, key)
+        if (ok) Blocked.release(ctx, key)
+        else if (key.startsWith("s")) key.drop(1).toLongOrNull()?.let { SmsStore.byId(ctx, it) }
+            ?.let { Blocked.add(ctx, key, it.id, it.address, it.body) }
         val who = byName ?: prefsMain.familyName
         val call = isCall(key)
         val tap = Intent(ctx, DruhyNazorActivity::class.java)
@@ -90,6 +95,7 @@ object Verdicts {
             call && ok -> "Telefon ho nebude hlásit jako podvodníka."
             call -> if (prefsMain.blockScamCalls) "Číslo ${key.drop(1)} je zablokované. Když zavolá znovu, telefon nezazvoní."
                     else "Když číslo ${key.drop(1)} zavolá znovu, objeví se velké červené varování. Neberte to."
+            ok && blockedBefore -> "Zpráva je zpátky mezi Zprávami, můžete ji otevřít."
             ok -> "Zpráva je v pořádku, můžete ji otevřít."
             else -> "Na nic neklikejte, nic neplaťte a na zprávu neodpovídejte."
         }

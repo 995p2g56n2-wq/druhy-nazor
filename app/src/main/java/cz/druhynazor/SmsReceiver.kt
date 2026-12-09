@@ -15,6 +15,7 @@ class SmsReceiver : BroadcastReceiver() {
 
         // Dlouhá SMS přichází po částech, poskládáme ji podle odesílatele
         val grouped = parts.groupBy { it.displayOriginatingAddress ?: "" }
+        val todo = mutableListOf<Triple<String, String, Long?>>()
         for ((address, msgs) in grouped) {
             val body = msgs.joinToString("") { it.displayMessageBody ?: "" }
             // Odpověď rodiny „ANO 2“ / „NE 2“: zpracovat a neukazovat jako běžnou zprávu
@@ -22,8 +23,22 @@ class SmsReceiver : BroadcastReceiver() {
             val sentAt = msgs.first().timestampMillis
             val id = SmsStore.saveIncoming(context, address, body, sentAt)
             Badges.refresh(context)
-            handle(context, address, body, id)
+            todo += Triple(address, body, id)
         }
+        if (todo.isEmpty()) return
+        // Neznámý odkaz: nejdřív ho rychle ověřit na serveru (stáří webu, kam vede bit.ly), nejvýš pár vteřin
+        val prefs = Prefs(context)
+        val ask = todo.any { (address, body, _) -> prefs.familyByNumber(address) == null && WebCheck.needed(context, body) }
+        if (!ask) { todo.forEach { (a, b, id) -> handle(context, a, b, id) }; return }
+        val pending = goAsync()
+        Thread {
+            try {
+                todo.forEach { (a, b, _) -> if (prefs.familyByNumber(a) == null) WebCheck.verify(context, b) }
+                todo.forEach { (a, b, id) -> handle(context, a, b, id) }
+            } finally {
+                pending.finish()
+            }
+        }.start()
     }
 
     private fun handle(context: Context, address: String, body: String, id: Long?) {
@@ -42,6 +57,17 @@ class SmsReceiver : BroadcastReceiver() {
         val notifId = 1000 + ((id ?: System.currentTimeMillis()) % 100_000).toInt()
 
         if (result.level != ScamCheck.Level.OK) SharedList.rememberSubject(context, key, address, body)
+        // Podvod s tvrdým důkazem: zablokovat (do složky Zablokované), senior dostane jen klidné oznámení
+        if (result.level == ScamCheck.Level.SCAM && result.hard) {
+            val again = Blocked.isNumber(context, address)
+            Blocked.add(context, key, id ?: -1L, address, body)
+            Blocked.notifySenior(context, notifId, address, key, id, body, chat = false)
+            // Další SMS od už zablokovaného čísla rodině znovu nehlásíme (každá SMS rodině stojí kredit)
+            if (!again) Family.notify(context, "${prefs.seniorName}: zablokovana podvodna SMS",
+                SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body),
+                reviewKey = key)
+            return
+        }
         when (result.level) {
             ScamCheck.Level.SCAM -> {
                 Notify.show(context, notifId, Notify.CH_WARN, "⚠️ Pozor, podvod",

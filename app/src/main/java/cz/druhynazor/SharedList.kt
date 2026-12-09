@@ -40,7 +40,7 @@ object SharedList {
     private const val HOUR = 3600_000L
     private const val DAY = 24 * HOUR
 
-    enum class Source { FAMILY, COMMUNITY, COI, PHISH }
+    enum class Source { FAMILY, COMMUNITY, COI, PHISH, BLOCKED }
 
     data class Hit(val source: Source, val what: String)
 
@@ -87,6 +87,7 @@ object SharedList {
     fun numberHit(ctx: Context, number: String?): Hit? {
         val n = reportableNumber(number) ?: return null
         if (n in familyNumbers(ctx)) return Hit(Source.FAMILY, n)
+        if (Blocked.isNumber(ctx, n)) return Hit(Source.BLOCKED, n)
         if (Otisk.cisla(n) in loadNumbers(ctx)) return Hit(Source.COMMUNITY, n)
         return null
     }
@@ -138,12 +139,23 @@ object SharedList {
      * od známého odesílatele“ (jméno odesílatele se dá napodobit).
      */
     fun check(ctx: Context, text: String, sender: String?): ScamCheck.Result {
-        val base = if (sender != null) TrustedSenders.check(ctx, text, sender) else ScamCheck.check(text)
+        // Výsledky z ověření na serveru (WebCheck): kam vedou zkrácené odkazy a jak starý je web
+        val learned = sender?.let { TrustedSenders.learned(ctx, it) }
+        val found = WebCheck.found(ctx, text, learned)
+        val full = if (found.targets.isEmpty()) text else text + "\n" + found.targets.joinToString("\n") { "https://$it/" }
+        val local = if (sender != null) TrustedSenders.check(ctx, full, sender) else ScamCheck.check(full)
+        val base = found.young?.takeIf { !(local.level == ScamCheck.Level.SCAM && local.hard) }?.let { (site, days) ->
+            val ago = when (days) { 0 -> "dnes"; 1 -> "včera"; else -> "před $days dny" }
+            ScamCheck.Result(ScamCheck.Level.SCAM, "Stránka $site vznikla teprve $ago. Podvodníci si zakládají úplně nové weby.",
+                listOf("Nový web") + local.signs.filter { it != "Reklama" }, hard = true)
+        } ?: local
         val num = numberHit(ctx, sender)
-        val web = webHit(ctx, text)
+        val web = webHit(ctx, full)
         val (level, sign, reason) = when {
             num?.source == Source.FAMILY -> Triple(ScamCheck.Level.SCAM, "Nahlášené číslo",
                 "Toto číslo už rodina jednou označila jako podvod.")
+            num?.source == Source.BLOCKED -> Triple(ScamCheck.Level.SCAM, "Zablokované číslo",
+                "Od tohoto čísla už přišla podvodná zpráva.")
             num != null -> Triple(ScamCheck.Level.SCAM, "Nahlášené číslo",
                 "Toto číslo už jako podvod nahlásilo několik rodin.")
             web == null -> return base
@@ -156,7 +168,10 @@ object SharedList {
             else -> Triple(if (base.level == ScamCheck.Level.SCAM) ScamCheck.Level.SCAM else ScamCheck.Level.WARN,
                 "Rizikový e-shop", "Před stránkou ${web.what} varuje Česká obchodní inspekce. Může jít o podvodný obchod.")
         }
-        return ScamCheck.Result(level, reason, listOf(sign) + base.signs.filter { it != "Reklama" })
+        // Tvrdý důkaz (zprávu jde zablokovat): rodina, dřív zablokované číslo, světový seznam podvodných webů
+        val hard = num?.source == Source.FAMILY || num?.source == Source.BLOCKED ||
+            web?.source == Source.FAMILY || web?.source == Source.PHISH || (base.hard && level == ScamCheck.Level.SCAM)
+        return ScamCheck.Result(level, reason, listOf(sign) + base.signs.filter { it != "Reklama" }, hard = hard)
     }
 
     // ---------- Hlášení ----------

@@ -10,6 +10,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { rodina, RodinnaSchranka } from "./rodina";
 import { oko } from "./oko";
+import { web } from "./web";
 import { prekroceno, Pocitadlo, type Omezovac } from "./limit";
 
 export { RodinnaSchranka, Pocitadlo };
@@ -130,6 +131,9 @@ export default {
     // Od rodiny: fotky a vzkazy od rodiny (nic společného s Claude)
     const r = await rodina(req, env);
     if (r) return r;
+    // Ověření odkazu ze zprávy: stáří webu a cíl zkráceného odkazu (adresa /web), bez Claude
+    const w = await web(req, env);
+    if (w) return w;
     // Zvědavé oko: rozpoznání fotky pro webovou aplikaci (adresa /oko), dopisů se netýká
     const res = (await oko(req, env)) ?? (await obsluha(req, env));
     if (res.status >= 400) {

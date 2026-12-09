@@ -12,8 +12,13 @@ object ScamCheck {
 
     enum class Level { OK, WARN, SCAM }
 
-    /** promo = reklama nebo informace od ověřeného odesílatele (důvod se ukáže v zelené kartě). */
-    data class Result(val level: Level, val reason: String, val signs: List<String>, val promo: Boolean = false)
+    /**
+     * promo = reklama nebo informace od ověřeného odesílatele (důvod se ukáže v zelené kartě).
+     * hard = podvod s tvrdým důkazem (falešná adresa, odkaz jinam než na originál, seznam podvodných webů,
+     * čerstvě založený web, rozhodnutí rodiny). Jen takovou zprávu aplikace zablokuje, nikdy jen podle slov.
+     */
+    data class Result(val level: Level, val reason: String, val signs: List<String>, val promo: Boolean = false,
+                      val hard: Boolean = false)
 
     /** danger = znak, kvůli kterému zprávu nikdy nebereme jako reklamu, ať je od kohokoli. */
     /**
@@ -167,7 +172,8 @@ object ScamCheck {
             .filter { m ->
                 // „ceny.To je…“ není odkaz: krátké koncovky, které jsou i běžná slova, bereme jen s „/“, „http“ nebo „www“
                 val tld = m.groupValues[1].substringAfterLast('.').lowercase()
-                tld !in wordTlds || '/' in m.value || m.value.startsWith("http", true) || m.value.startsWith("www.", true)
+                tld !in wordTlds || '/' in m.value || m.value.startsWith("http", true) || m.value.startsWith("www.", true) ||
+                    '-' in m.groupValues[1] // „edalnice-cz.info“: pomlčka v běžném slově za tečkou nebývá
             }
             .map { siteOf(it.groupValues[1]) }
             .filter { s -> s.substringBefore('.').any { it.isLetter() } }
@@ -181,7 +187,8 @@ object ScamCheck {
         linkRegex.findAll(text)
             .filter { m ->
                 val tld = m.groupValues[1].substringAfterLast('.').lowercase()
-                tld !in wordTlds || '/' in m.value || m.value.startsWith("http", true) || m.value.startsWith("www.", true)
+                tld !in wordTlds || '/' in m.value || m.value.startsWith("http", true) || m.value.startsWith("www.", true) ||
+                    '-' in m.groupValues[1] // „edalnice-cz.info“: pomlčka v běžném slově za tečkou nebývá
             }
             .map { m ->
                 val host = m.groupValues[1].lowercase().trimEnd('.').removePrefix("www.")
@@ -222,6 +229,13 @@ object ScamCheck {
             score += linkRule.weight
             hits += linkRule
         }
+        // „Mami, mám nové číslo, napiš mi na WhatsApp“ nebo „…pošli peníze“: klasický podvod, vždycky PODVOD
+        if (hits.any { it.sign == "Nové číslo" } && hits.any { it.sign in setOf("Jinam psát", "Chce peníze", "Chce půjčit") }) {
+            score = maxOf(score, 6)
+        }
+
+        // Seznam originálů: falešná adresa banky, pošty, úřadu… je podvod s tvrdým důkazem
+        originals(text, sender, learned, hits.map { it.sign })?.let { return it }
 
         // Odesílatel se jménem, nebo kdokoli, jehož zprávu rodina už jednou schválila
         if (isServiceSender(sender) || (!sender.isNullOrBlank() && !learned.isNullOrEmpty())) {
@@ -265,13 +279,56 @@ object ScamCheck {
         }
 
         hits.sortByDescending { it.weight }
+        val hard = hits.any { it.sign == "Odkaz jinam" }
         val level = when {
             score >= 6 -> Level.SCAM
             score >= 3 -> Level.WARN
             else -> Level.OK
         }
         val reason = hits.firstOrNull()?.reason ?: "Nikdo nechce peníze, kódy ani kliknutí na odkaz."
-        return Result(level, reason, hits.map { it.sign })
+        return Result(level, reason, hits.map { it.sign }, hard = hard && level == Level.SCAM)
+    }
+
+    /**
+     * Kontrola proti seznamu originálů (Originaly.kt):
+     * 1. adresa v sobě schovává jméno firmy, ale není to její web (csob-overeni.com) → PODVOD,
+     * 2. zpráva mluví jménem banky, pošty nebo úřadu (v textu nebo jménem odesílatele) a odkaz vede jinam → PODVOD.
+     * Krátké odkazy (bit.ly) tady nerozhodují: kam vedou, zjistí server (WebCheck) a zpráva se zkontroluje znovu.
+     */
+    private fun originals(text: String, sender: String?, learned: Set<String>?, signs: List<String>): Result? {
+        val hosts = links(text).map { it.host }.distinct()
+        if (hosts.isEmpty()) return null
+        val approved = learned ?: emptySet()
+        val other = signs.filter { it != LINK_SIGN }
+        for (h in hosts) {
+            if (siteOf(h) in approved) continue
+            val o = Originaly.lookalike(h) ?: continue
+            return Result(Level.SCAM,
+                "Falešná adresa: $h se jen tváří jako ${o.name}. Pravý web je ${o.official.first()}.",
+                listOf("Falešná adresa") + other, hard = true)
+        }
+        val key = sender?.let { norm(it) } ?: ""
+        val senderOriginal = if (isServiceSender(sender) && key.length >= 2) Originaly.all.firstOrNull { o ->
+            o.tokens.any { t -> val tk = norm(t); tk == key || (tk.length >= 5 && key.startsWith(tk)) }
+        } else null
+        val named = (Originaly.mentioned(text) + listOfNotNull(senderOriginal)).distinct()
+        if (named.isEmpty()) return null
+        val senderSites = knownSenders[key]?.second ?: emptySet()
+        val foreign = hosts.filter { h ->
+            val site = siteOf(h)
+            !Originaly.isAnyOfficial(h) && !Originaly.isNeutral(h) && h !in Originaly.shorteners &&
+                site !in approved && !(isServiceSender(sender) && siteBelongs(key, site, senderSites))
+        }
+        val o = named.first()
+        val h = foreign.firstOrNull() ?: run {
+            // Banka, pošta ani úřad neschovávají odkaz za zkracovač. Kam vede, zjistí server, pak to může být tvrdý důkaz.
+            val short = hosts.firstOrNull { it in Originaly.shorteners } ?: return null
+            return Result(Level.SCAM, "Tváří se jako ${o.name}, ale odkaz je schovaný ($short). Pravý web je ${o.official.first()}.",
+                listOf("Schovaný odkaz") + other)
+        }
+        return Result(Level.SCAM,
+            "Tváří se jako ${o.name}, ale odkaz vede na cizí stránku $h. Pravý web je ${o.official.first()}.",
+            listOf("Odkaz jinam") + other, hard = true)
     }
 
     fun headline(level: Level) = when (level) {
