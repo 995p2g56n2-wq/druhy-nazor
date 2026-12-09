@@ -54,7 +54,7 @@ jobs:
           KS="$RUNNER_TEMP/nebojimse-test.p12"
           echo "$KEYSTORE_B64" | base64 -d > "$KS"
           "$BT/apksigner" sign --ks "$KS" --ks-pass env:KS_PASS --ks-key-alias nebojimse-test --key-pass env:KS_PASS \
-            --lineage app/podpis/rotace.lineage --rotation-min-sdk-version 28 --v4-signing-enabled false \
+            --lineage app/podpis/rotace.lineage --rotation-min-sdk-version 28 --v1-signing-enabled false --v4-signing-enabled false \
             --out DruhyNazor.apk "$APK"
           rm -f "$KS"
           "$BT/apksigner" verify --min-sdk-version 29 --print-certs -v DruhyNazor.apk | tee podpis.txt
