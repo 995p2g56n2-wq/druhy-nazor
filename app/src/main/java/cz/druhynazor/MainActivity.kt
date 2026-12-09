@@ -593,6 +593,15 @@ class MainActivity : Activity() {
 
     private var resumed = false
 
+    // Telefon se odemkl / rozsvítil a úvodní obrazovka je zase vidět: sníh i vykukování znovu rozběhnout
+    // (dřív po zhasnutí a odemčení zůstaly stát, protože se onResume nezavolalo znovu).
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !resumed || screen != Screen.HOME) return
+        findViewById<View>(android.R.id.content)?.findViewWithTag<Season.SnowView>("vyzdoba")?.restart()
+        if (peek?.running != true) { peek?.stop(); peek = null; peekKind = null; updatePeek() }
+    }
+
     private fun updateFall() {
         updatePeek()
         val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
