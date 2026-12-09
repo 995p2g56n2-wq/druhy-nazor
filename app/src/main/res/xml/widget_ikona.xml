@@ -5,7 +5,7 @@
     android:targetCellWidth="1"
     android:targetCellHeight="1"
     android:resizeMode="none"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="43200000"
     android:initialLayout="@layout/widget_ikona"
     android:previewImage="@drawable/ikona_plocha"
     android:widgetCategory="home_screen" />

@@ -42,6 +42,10 @@ object Verdicts {
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("verdikty", Context.MODE_PRIVATE)
 
     fun keyForSms(id: Long) = "s$id"
+    /** Hovor z neznámého čísla, po kterém senior řekl, že chtěl peníze nebo kód. */
+    fun keyForCall(number: String) = "h$number"
+    fun isCall(key: String) = key.startsWith("h")
+
     fun keyForText(from: String, text: String) = "c" + (from + text).hashCode().toUInt().toString(16)
 
     fun get(ctx: Context, key: String): Verdict? = when (prefs(ctx).getString("v_$key", null)) {
@@ -69,16 +73,28 @@ object Verdicts {
         // Rodina schválila SMS od odesílatele se jménem: příště už jeho reklamu nehlásit
         if (ok && key.startsWith("s")) key.drop(1).toLongOrNull()?.let { SmsStore.byId(ctx, it) }
             ?.let { TrustedSenders.learn(ctx, it.address, it.body) }
-        // Společný seznam: podvod nahlásit (aby varoval i ostatní), „v pořádku“ hlášení oslabí
+        // Zapamatovat si verdikt rodiny (hlášení do společného seznamu jsou zatím vypnutá, SharedList.REPORTING)
         SharedList.onVerdict(ctx, key, scam = !ok)
         val who = byName ?: prefsMain.familyName
+        val call = isCall(key)
         val tap = Intent(ctx, DruhyNazorActivity::class.java)
-            .putExtra(DruhyNazorActivity.EXTRA_ONLY_MESSAGES, true)
+            .apply { if (!call) putExtra(DruhyNazorActivity.EXTRA_ONLY_MESSAGES, true) }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val title = when {
+            call && ok -> "✅ $who: číslo ${key.drop(1)} je v pořádku"
+            call -> "⛔ $who: volal podvodník"
+            ok -> "✅ $who: zpráva je v pořádku"
+            else -> "⛔ $who: je to podvod"
+        }
+        val text = when {
+            call && ok -> "Telefon ho nebude hlásit jako podvodníka."
+            call -> if (prefsMain.blockScamCalls) "Číslo ${key.drop(1)} je zablokované. Když zavolá znovu, telefon nezazvoní."
+                    else "Když číslo ${key.drop(1)} zavolá znovu, objeví se velké červené varování. Neberte to."
+            ok -> "Zpráva je v pořádku, můžete ji otevřít."
+            else -> "Na nic neklikejte, nic neplaťte a na zprávu neodpovídejte."
+        }
         Notify.show(ctx, 7000 + (key.hashCode() and 0xFFF), if (ok) Notify.CH_MSG else Notify.CH_WARN,
-            if (ok) "✅ $who: zpráva je v pořádku" else "⛔ $who: je to podvod",
-            if (ok) "Zpráva je v pořádku, můžete ji otevřít." else "Na nic neklikejte, nic neplaťte a na zprávu neodpovídejte.",
-            tap, if (ok) Ui.OK else Color.RED)
+            title, text, tap, if (ok) Ui.OK else Color.RED)
 
         // Tomu, kdo odpověděl, už nic neposíláme (každá SMS stojí kredit). Ostatním z rodiny jen krátce, ať to neřeší dvakrát.
         if (byNumber != null && prefsMain.familyContacts.size > 1) {

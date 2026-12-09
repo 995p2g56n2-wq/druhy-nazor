@@ -61,9 +61,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         BackGuide.uiVisible = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
+        // O Vánocích po návratu na úvodní obrazovku zase chvíli sněží (pak se zastaví kvůli baterii)
+        findViewById<View>(android.R.id.content)?.findViewWithTag<Season.SnowView>("vyzdoba")?.restart()
         Badges.refresh(this)
         // Přijde SMS, zatímco babička kouká na úvodní obrazovku: hned ukázat číslo na dlaždici Zprávy
         try { contentResolver.registerContentObserver(android.provider.Telephony.Sms.CONTENT_URI, true, smsObserver) } catch (_: Exception) { }
@@ -87,6 +90,8 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
+        peek?.stop(); peek = null; peekKind = null
         BackGuide.uiVisible = false
         try { contentResolver.unregisterContentObserver(smsObserver) } catch (_: Exception) { }
         speaker.stop()
@@ -127,6 +132,7 @@ class MainActivity : Activity() {
         // Stejná obrazovka jen obnovená: zůstat na místě, kam senior posunul
         Ui.show(this, root, keep = screen == shownScreen)
         shownScreen = screen
+        updateFall()
     }
 
     private var shownScreen: Screen? = null
@@ -197,7 +203,7 @@ class MainActivity : Activity() {
                 "Dopis přečte umělá inteligence, jen když s tím u dopisu souhlasíte. " +
                 "Léky, odpověď na Jak se máte a místo, kde jste, když zmáčknete Pomoc, dostane jen rodina v SMS. " +
                 "Fotky a vzkazy od rodiny leží 30 dní na našem serveru, pro počasí se posílá jen přibližné místo. " +
-                "Hlášení do společného seznamu a každého pomocníka jde vypnout v části Pro rodinu.",
+                "Každého pomocníka jde vypnout v části Pro rodinu.",
             16f, center = true, color = Ui.MUTED))
     }
 
@@ -414,7 +420,15 @@ class MainActivity : Activity() {
             status.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
             status.addView(Ui.button(this, "Dokončit zapnutí", Ui.WARN, sp = 24f) { startSetup() })
         }
-        root.addView(status)
+        val season = Season.current(this)
+        if (season == Season.Kind.VANOCE) {
+            // O Vánocích stromeček v pravém horním rohu velké zelené karty
+            val frame = android.widget.FrameLayout(this)
+            frame.addView(status)
+            frame.addView(decoImage(R.drawable.vyzdoba_strom), android.widget.FrameLayout.LayoutParams(dp(46), dp(46),
+                android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(14); marginEnd = dp(10) })
+            root.addView(frame)
+        } else root.addView(status)
 
         // Rodina poslala fotku nebo video přes WhatsApp: velký mávající pruh, ťuknutí otevře ten chat
         WhatsAppNews.current(this)?.let { news ->
@@ -482,7 +496,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, LinkaActivity::class.java))
         }
         // Další hotoví pomocníci sem přibydou sami.
-        tiles.chunked(2).forEach { pair ->
+        tiles.chunked(2).forEachIndexed { rowIndex, pair ->
             // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním
             // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
@@ -521,6 +535,13 @@ class MainActivity : Activity() {
                 val cell = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
                 cell.addView(tile, android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+                // Sváteční ozdoba na dlaždici: na některých zvonek / vajíčko / vločky v levém horním rohu (každý jinak
+                // natočený), na některých sněhová čepice nahoře, některé nic. Jen ozdoba, na ťuknutí nic nedělá.
+                val deco = season?.tileFor(rowIndex * 2 + i) ?: 0
+                if (deco == R.drawable.vyzdoba_snih) cell.addView(decoImage(deco).apply { (this as android.widget.ImageView).scaleType = android.widget.ImageView.ScaleType.FIT_XY },
+                    android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(32), android.view.Gravity.TOP))
+                else if (deco != 0) cell.addView(decoImage(deco).apply { rotation = Season.tilt(rowIndex * 2 + i) },
+                    android.widget.FrameLayout.LayoutParams(dp(52), dp(52), android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(4); marginStart = dp(4) })
                 if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                     android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
@@ -533,10 +554,54 @@ class MainActivity : Activity() {
             root.addView(row)
         }
 
+        // Vánoce: stromeček s dárky, Velikonoce: košík s kraslicemi, kočičky a pomlázka. Jen obrázek, na ťuknutí nic nedělá.
+        if (season != null) root.addView(android.widget.ImageView(this).apply {
+            setImageResource(season.scene)
+            adjustViewBounds = true
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
         spacer(root, 24)
         root.addView(Ui.button(this, "Pro rodinu", Ui.BG, Ui.MUTED, sp = 16f) {
             startActivity(Intent(this, DruhyNazorActivity::class.java))
         })
+    }
+
+    /** Malý ozdobný obrázek: na dotyk nereaguje a čtečka obrazovky ho přeskočí. */
+    private fun decoImage(res: Int): View = android.widget.ImageView(this).apply {
+        setImageResource(res)
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        isClickable = false
+    }
+
+    /**
+     * O Vánocích chvíli sněží přes úvodní obrazovku. Vrstva leží nad obsahem, ale dotyky propouští.
+     * Jinde než na úvodní obrazovce (a mimo Vánoce nebo s vypnutou výzdobou) se vrstva odebere.
+     */
+    private var peek: Season.Peek? = null
+    private var peekKind: Season.Kind? = null
+
+    /** Santa, andělíček, čert / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
+    private fun updatePeek() {
+        val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
+        val kind = if (screen == Screen.HOME && resumed) Season.current(this) else null
+        if (kind == peekKind && peek != null) return
+        peek?.stop(); peek = null; peekKind = kind
+        if (kind != null) peek = Season.Peek(content, kind).also { it.start() }
+    }
+
+    private var resumed = false
+
+    private fun updateFall() {
+        updatePeek()
+        val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
+        val old = content.findViewWithTag<Season.SnowView>("vyzdoba")
+        val snow = screen == Screen.HOME && Season.current(this)?.snow == true
+        if (!snow) { old?.let { content.removeView(it) }; return }
+        if (old != null) { old.bringToFront(); return }
+        content.addView(Season.SnowView(this).apply { tag = "vyzdoba" },
+            android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
     /** „1 nová zpráva“, „3 nové zprávy“, „5 nových zpráv“. */

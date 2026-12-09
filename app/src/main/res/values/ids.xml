@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Výzdoba podle ročního období: jaký druh padání už na obrazovce je -->
+    <item name="vyzdoba_druh" type="id" />
+</resources>
