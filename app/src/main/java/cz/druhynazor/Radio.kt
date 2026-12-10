@@ -225,7 +225,7 @@ class RadioService : Service() {
     private fun foreground(s: Radio.Station) {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Rádio", NotificationManager.IMPORTANCE_LOW))
-        val tap = Notify.pending(this, Intent(this, RadioActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), 6262)
+        val tap = Notify.tapIntent(this, Intent(this, RadioActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), 6262)
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("📻 Hraje rádio: ${s.name}")

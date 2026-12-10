@@ -337,7 +337,9 @@ object FamilyMail {
             first.isVideo -> "Nové video: posílá ${first.from}"
             else -> "Nový vzkaz: posílá ${first.from}"
         }
-        val i = Intent(ctx, FamilyMailActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        // Ťuknutí otevře rovnou tu novou věc (ne album ani úvodní obrazovku)
+        val i = Intent(ctx, FamilyMailActivity::class.java).putExtra(FamilyMailActivity.EXTRA_ID, first.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         Notify.show(ctx, NOTIF, Notify.CH_QUESTION, "📷 Od rodiny", "$what. Ťukněte sem.", i)
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         if (h in 8..20) try { ctx.startActivity(i) } catch (e: Exception) { Log.w("DruhyNazor", "Od rodiny: obrazovka nejde otevřít", e) }
@@ -354,7 +356,8 @@ class FamilyMailReceiver : BroadcastReceiver() {
         val app = ctx.applicationContext
         Thread {
             try {
-                if (FamilyMail.sync(app) > 0) Handler(Looper.getMainLooper()).post { FamilyMail.announce(app) }
+                // Oznámit ještě před finish(): jinak může Android proces ukončit dřív, než se oznámení ukáže
+                if (FamilyMail.sync(app) > 0) FamilyMail.announce(app)
             } catch (e: Exception) {
                 Log.w("DruhyNazor", "Od rodiny: kontrola selhala", e)
             } finally { result.finish() }
