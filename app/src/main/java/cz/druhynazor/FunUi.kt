@@ -16,7 +16,6 @@ object FunUi {
         into.addView(quiz(a, onChanged))
         into.addView(weather(a, onChanged))
         into.addView(radio(a, onChanged))
-        into.addView(benefits(a, onChanged))
         into.addView(linka(a, onChanged))
     }
 
@@ -214,21 +213,6 @@ object FunUi {
         for (s in Radio.REGIONS) option("${s.about}\n${s.name}", !auto && s.id == now?.id) { Radio.setRegion(a, s) }
         option("Žádná krajská stanice", !auto && now == null) { Radio.setNoRegion(a) }
         d.show()
-    }
-
-    // ---------- Na co mám nárok ----------
-
-    private fun benefits(a: Activity, onChanged: () -> Unit): View {
-        val card = Ui.card(a)
-        card.addView(Ui.title(a, "💰  Na co mám nárok",
-            "Pár otázek ano / ne o bydlení a o pomoci druhého člověka. Pak řekne „možná máte nárok“ na superdávku " +
-                "nebo příspěvek na péči a pošle vám SMS s odkazem na kalkulačku MPSV. Je to jen nápověda, rozhoduje Úřad práce."))
-        card.addView(toggle(a, MainActivity.BENEFITS, "Ukázat na úvodní obrazovce", onChanged))
-        if (!Care.enabled(a, MainActivity.BENEFITS)) return card
-        card.addView(Ui.button(a, "Vyzkoušet", Ui.CARD, Ui.ACCENT, sp = 16f) {
-            a.startActivity(Intent(a, BenefitsActivity::class.java))
-        })
-        return card
     }
 
     // ---------- Popovídat si (Linka seniorů) ----------

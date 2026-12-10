@@ -104,7 +104,7 @@ class PolicyActivity : SeniorActivity() {
                 "Vypnout jde v části Pro rodinu, vypínač Zapnout Od rodiny." +
                 "\n\nPočasí: pro předpověď se posílá jen přibližné místo (zaokrouhlené asi na 1 km) nebo název obce, " +
                 "kterou zadala rodina, službě Open-Meteo. Jméno ani číslo se neposílá. Vypnout jde vypínačem Hlásit počasí.\n" +
-                "Hádanka dne a Na co mám nárok nic nikam neposílají (Na co mám nárok pošle rodině SMS, jen když ťuknete na Poslat rodině). " +
+                "Hádanka dne nic nikam neposílá. " +
                 "Rádio hraje přímo ze serverů Českého rozhlasu (rozhlas.stream). Ty přitom jako každý web vidí adresu vašeho připojení " +
                 "a název naší aplikace, nic jiného jim neposíláme.",
 
