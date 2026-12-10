@@ -81,6 +81,7 @@ class FamilyMailActivity : SeniorActivity() {
         speaker.stop()
         player?.pause()
         video?.pause()
+        Playback.stopped()
     }
 
     override fun onDestroy() {
@@ -101,6 +102,7 @@ class FamilyMailActivity : SeniorActivity() {
     private fun stopPlayer() {
         player?.release(); player = null
         video?.release(); video = null
+        Playback.stopped()
     }
 
     private fun render(speak: Boolean, keep: Boolean = false) {
@@ -160,6 +162,12 @@ class FamilyMailActivity : SeniorActivity() {
                     repeatMode = Player.REPEAT_MODE_OFF
                     addListener(object : Player.Listener {
                         override fun onVideoSizeChanged(size: VideoSize) = fit(frame, surface, size)
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            if (isPlaying) {
+                                val left = if (duration > 0) duration - currentPosition else 3 * 60_000L
+                                Playback.playing(left + 5_000L)
+                            } else Playback.stopped()
+                        }
                         override fun onPlayerError(error: PlaybackException) {
                             speaker.say("Video se nepodařilo přehrát.")
                         }
@@ -218,6 +226,8 @@ class FamilyMailActivity : SeniorActivity() {
                 else -> "Vzkaz. Posílá ${item.from}. ${item.caption}"
             }
             speaker.say(what)
+            // Během ohlášení před vzkazem nebo videem už připomínky taky počkají
+            if (item.isVoice || item.isVideo) Playback.playing(15_000L + item.caption.length * 60L)
             // Hlas rodiny pustit až po krátkém ohlášení
             if (item.isVoice) window.decorView.postDelayed({ if (!isFinishing && currentId == item.id && !album) play(item) }, 3000)
             if (item.isVideo) window.decorView.postDelayed({
@@ -266,10 +276,13 @@ class FamilyMailActivity : SeniorActivity() {
         try {
             player = MediaPlayer().apply {
                 setDataSource(f.path)
+                setOnCompletionListener { Playback.stopped() }
                 prepare()
                 start()
+                Playback.playing(duration.toLong() + 5_000L)
             }
         } catch (e: Exception) {
+            Playback.stopped()
             android.util.Log.w("DruhyNazor", "Od rodiny: vzkaz nejde přehrát", e)
             speaker.say("Vzkaz se nepodařilo přehrát.")
         }
