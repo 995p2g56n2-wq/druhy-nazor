@@ -485,9 +485,6 @@ class MainActivity : Activity() {
             startActivity(Intent(this, WeatherActivity::class.java))
         }
         if (Radio.enabled(this)) tiles += Tile(if (Radio.playing) "📻\nRádio hraje" else "📻\nRádio") { Radio.open(this) }
-        if (Care.enabled(this, BENEFITS)) tiles += Tile("💰\nNa co mám nárok") {
-            startActivity(Intent(this, BenefitsActivity::class.java))
-        }
         if (Care.enabled(this, Care.POMOC)) tiles += Tile("🆘\nPomoc", red = true) {
             startActivity(Intent(this, HelpActivity::class.java))
         }
@@ -697,8 +694,6 @@ class MainActivity : Activity() {
         private const val REQ_DN_SETUP = 20
         /** Zvýšit, když se změní, co se posílá ven. Senior pak souhlasí znovu. */
         const val CONSENT_VERSION = 5
-        /** Na co mám nárok (zapnuto / vypnuto přes Care.enabled). */
-        const val BENEFITS = "na"
         private const val DAY = 24L * 3600 * 1000
     }
 }
