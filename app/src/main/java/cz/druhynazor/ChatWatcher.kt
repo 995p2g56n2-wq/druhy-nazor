@@ -156,7 +156,11 @@ class ChatWatcher : NotificationListenerService() {
         Log.i("DruhyNazor", "Hovor přes $app z neznámého čísla $title")
 
         if (SharedList.isScamNumber(this, title)) {
-            val tap = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // Ťuknutí otevře velké červené varování (dřív jen úvodní obrazovku)
+            val tap = Intent(this, ScamCallActivity::class.java)
+                .putExtra(ScamCallActivity.EXTRA_NUMBER, title)
+                .putExtra(ScamCallActivity.EXTRA_APP, app)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             Notify.show(this, Notify.ID_CALL_WARN, Notify.CH_WARN, "⚠️ POZOR, PODVODNÍK",
                 "Přes $app volá číslo nahlášené jako podvod: $title.", tap, Color.RED)
             ScamCallActivity.show(this, title, app)

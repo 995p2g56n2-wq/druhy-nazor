@@ -579,7 +579,12 @@ self.addEventListener("notificationclick", (e) => {
   e.waitUntil((async () => {
     const okna = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const cil = ZAKLAD + (e.notification.data && e.notification.data.zed ? "#zed" : "");
-    for (const o of okna) if (o.url.includes(ZAKLAD)) { if (cil !== ZAKLAD && o.navigate) o.navigate(cil).catch(() => {}); return o.focus(); }
+    // Stránka už je otevřená (třeba na obrazovce Fotka): přepnout ji rovnou tam, kam upozornění patří.
+    // Srdíčko = úvod (srdíčka jsou nahoře), Mezi námi = #zed. Stránka to udělá sama podle zprávy.
+    for (const o of okna) if (o.url.includes(ZAKLAD)) {
+      try { o.postMessage({ jdi: cil.slice(ZAKLAD.length) }); } catch (x) {}
+      return o.focus();
+    }
     return self.clients.openWindow(cil);
   })());
 });
@@ -791,6 +796,15 @@ function ukazat() {
 }
 function zpet() { if (zDomu) history.back(); else { history.replaceState(null, "", location.pathname); ukazat(); } }
 window.addEventListener("hashchange", ukazat);
+// Ťuknutí na upozornění, když už je stránka otevřená: rovnou na správnou obrazovku (#zed, nebo úvod se srdíčky)
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => {
+  const jdi = e.data && typeof e.data.jdi === "string" ? e.data.jdi : null;
+  if (jdi === null) return;
+  if (jdi.startsWith("#")) { if (location.hash !== jdi) { zDomu = false; history.replaceState(null, "", location.pathname + jdi); } }
+  else history.replaceState(null, "", location.pathname);
+  ukazat();
+  if (!jdi && typeof nacist === "function") nacist();
+});
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a.dl"); if (a) zDomu = true;
   if (e.target.closest && e.target.closest("button.zpet")) zpet();
