@@ -30,6 +30,24 @@ const MAX_SCHRANKA = 300_000_000;
 const KUS = 1_900_000;
 const MAX_TEXT = 300;
 const ID = /^[A-Za-z0-9_-]{16,64}$/;
+/** Nástěnka: nejvýš 300 vzkazů, 200 za den, jeden zašifrovaný vzkaz nejvýš 8 000 znaků (asi 2 000 písmen textu). */
+const MAX_ZED = 300;
+const MAX_ZED_ZA_DEN = 200;
+const MAX_SIFRA = 8000;
+const MAX_ZARIZENI = 30;
+/** Veřejný klíč zařízení: bod na křivce P-256 (65 bajtů) v base64url. */
+const VEREJNY = /^[A-Za-z0-9_-]{87}$/;
+/** Zabalený klíč nástěnky: veřejný klíč (87) . iv (16) . zašifrovaný klíč (64) */
+const ZABALENY = /^[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{40,80}$/;
+const SIFRA = /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{20,8000}$/;
+const OTISK = /^[0-9a-f]{32}$/;
+
+export type ZedStav = {
+  otisk: string | null;
+  zpravy: { seq: number; id: string; od: string; druh: string; sifra: string; cas: number; moje: boolean }[];
+  cekaji: { id: string; od: string; popis: string; verejny: string }[];
+  muj: string | null;
+};
 
 const POVOLENE: Record<string, string[]> = {
   foto: ["image/jpeg", "image/png", "image/webp"],
@@ -78,6 +96,14 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kus (id TEXT, n INTEGER, data BLOB, PRIMARY KEY (id, n))`);
     // Upozornění na telefon rodiny (Web Push): adresa, kam prohlížeč upozornění doručí, a čí je
     this.sql.exec(`CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, klic TEXT, cas INTEGER)`);
+    // Rodinná nástěnka „Mezi námi“: vzkazy mezi lidmi z rodiny. Server má jen zašifrovaný text (sifra),
+    // klíč k němu je jen v telefonech rodiny. Řádky druh = zalozeno/zarizeni jsou nezašifrované záznamy,
+    // kdo nástěnku založil a které zařízení dostalo klíč (ať rodina vidí, kdo všechno může číst).
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS zed (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE, klic TEXT, od TEXT, druh TEXT, sifra TEXT, cas INTEGER)`);
+    // Zařízení (prohlížeč) člověka z rodiny: veřejná část jeho klíče a klíč nástěnky zabalený jen pro něj
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS zarizeni (
+      id TEXT PRIMARY KEY, klic TEXT, od TEXT, popis TEXT, verejny TEXT, zabaleny TEXT, cas INTEGER)`);
     // Starší schránky (0.41) sloupec velikost ještě nemají
     try { this.sql.exec(`ALTER TABLE polozka ADD COLUMN velikost INTEGER DEFAULT 0`); } catch { /* už je */ }
   }
@@ -189,6 +215,85 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     if (uz.length && !uz[0].srdce) this.ctx.waitUntil(this.rozeslat().catch(() => {}));
   }
 
+
+  // ---------- Rodinná nástěnka „Mezi námi“ (jen rodina, senior ji nevidí) ----------
+
+  private uklidZed() {
+    this.sql.exec(`DELETE FROM zed WHERE cas < ?`, Date.now() - UCHOVAT);
+    this.sql.exec(`DELETE FROM zed WHERE seq NOT IN (SELECT seq FROM zed ORDER BY seq DESC LIMIT ?)`, MAX_ZED);
+    // Zařízení, které klíč nedostalo do 30 dnů, už nečeká
+    this.sql.exec(`DELETE FROM zarizeni WHERE zabaleny IS NULL AND cas < ?`, Date.now() - UCHOVAT);
+    this.sql.exec(`DELETE FROM zarizeni WHERE id NOT IN (SELECT id FROM zarizeni ORDER BY cas DESC LIMIT ?)`, MAX_ZARIZENI);
+  }
+
+  private zapis(klic: string, od: string, druh: string, sifra: string): string {
+    const id = nahodne();
+    this.sql.exec(`INSERT INTO zed (id, klic, od, druh, sifra, cas) VALUES (?, ?, ?, ?, ?, ?)`, id, klic, od, druh, sifra, Date.now());
+    return id;
+  }
+
+  async zed(klic: string, po: number, zarizeni: string): Promise<ZedStav> {
+    this.uklidZed();
+    const zpravy = this.sql.exec<{ seq: number; id: string; klic: string; od: string; druh: string; sifra: string; cas: number }>(
+      `SELECT seq, id, klic, od, druh, sifra, cas FROM zed WHERE seq > ? ORDER BY seq DESC LIMIT 100`, po).toArray().reverse();
+    const cekaji = this.sql.exec<{ id: string; od: string; popis: string; verejny: string }>(
+      `SELECT id, od, popis, verejny FROM zarizeni WHERE zabaleny IS NULL ORDER BY cas`).toArray();
+    const muj = zarizeni ? this.sql.exec<{ zabaleny: string | null }>(
+      `SELECT zabaleny FROM zarizeni WHERE id = ? AND klic = ?`, zarizeni, klic).toArray() : [];
+    return {
+      otisk: this.meta("zed_otisk"),
+      zpravy: zpravy.map(({ klic: k, ...z }) => ({ ...z, moje: k === klic })),
+      cekaji,
+      // null = zařízení server nezná (smazané nebo nástěnka založená znovu), "" = čeká na klíč
+      muj: muj.length ? (muj[0].zabaleny ?? "") : null,
+    };
+  }
+
+  /** Založit nástěnku (první zařízení vymyslí klíč a pošle jen jeho otisk). znovu = smazat starou i se všemi klíči. */
+  async zedZalozit(klic: string, od: string, otisk: string, zarizeni: string, znovu: boolean): Promise<boolean> {
+    if (this.meta("zed_otisk") && !znovu) return false;
+    if (znovu) { this.sql.exec(`DELETE FROM zed`); this.sql.exec(`DELETE FROM zarizeni WHERE id != ?`, zarizeni); }
+    this.setMeta("zed_otisk", otisk);
+    // Zařízení, které nástěnku založilo, klíč má (zabaleny = "vlastni")
+    this.sql.exec(`UPDATE zarizeni SET zabaleny = 'vlastni' WHERE id = ? AND klic = ?`, zarizeni, klic);
+    this.zapis(klic, od, "zalozeno", "");
+    return true;
+  }
+
+  async zedZarizeni(klic: string, od: string, popis: string, verejny: string): Promise<string> {
+    this.uklidZed();
+    const id = nahodne();
+    this.sql.exec(`INSERT INTO zarizeni (id, klic, od, popis, verejny, zabaleny, cas) VALUES (?, ?, ?, ?, ?, NULL, ?)`,
+      id, klic, od, popis, verejny, Date.now());
+    return id;
+  }
+
+  /** Někdo z rodiny, kdo klíč má, ho zabalil pro čekající zařízení (zabalený klíč přečte jen to zařízení). */
+  async zedOdemknout(klic: string, od: string, id: string, zabaleny: string): Promise<boolean> {
+    const r = this.sql.exec<{ od: string; popis: string; zabaleny: string | null }>(
+      `SELECT od, popis, zabaleny FROM zarizeni WHERE id = ?`, id).toArray();
+    if (!r.length || r[0].zabaleny !== null) return false;
+    this.sql.exec(`UPDATE zarizeni SET zabaleny = ? WHERE id = ?`, zabaleny, id);
+    this.zapis(klic, r[0].od, "zarizeni", JSON.stringify({ popis: r[0].popis, odemkl: od }));
+    return true;
+  }
+
+  async zedPoslat(klic: string, od: string, sifra: string): Promise<string> {
+    this.uklidZed();
+    const zaDen = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM zed WHERE cas > ? AND druh = 'text'`, Date.now() - DEN).one().n;
+    if (zaDen >= MAX_ZED_ZA_DEN) return "";
+    const id = this.zapis(klic, od, "text", sifra);
+    this.ctx.waitUntil(this.rozeslat(klic).catch(() => {}));
+    return id;
+  }
+
+  /** Nové vzkazy na nástěnce od ostatních od chvíle, kdy tenhle člověk naposledy otevřel stránku. */
+  async noveZed(klic: string): Promise<{ n: number; od: string }> {
+    const kdy = Number(this.meta("otevreno_" + klic) ?? "0") || 0;
+    const r = this.sql.exec<{ od: string }>(`SELECT od FROM zed WHERE cas > ? AND druh = 'text' AND klic != ? ORDER BY seq DESC`, kdy, klic).toArray();
+    return { n: r.length, od: r.length ? r[0].od : "" };
+  }
+
   // ---------- Upozornění (Web Push bez obsahu: telefon si pak sám stáhne /stav) ----------
 
   /** Klíče VAPID: každá schránka má svůj pár, vznikne při prvním zapnutí upozornění. */
@@ -228,8 +333,9 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     return this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM polozka WHERE srdce > ?`, od).one().n;
   }
 
-  private async rozeslat(): Promise<void> {
-    const adresy = this.sql.exec<{ endpoint: string }>(`SELECT endpoint FROM push`).toArray();
+  /** Cinknout rodině. bez = klíč člověka, který to sám napsal (tomu se necinká). */
+  private async rozeslat(bez = ""): Promise<void> {
+    const adresy = this.sql.exec<{ endpoint: string }>(`SELECT endpoint FROM push WHERE klic != ?`, bez).toArray();
     if (!adresy.length) return;
     const { pub, priv } = await this.vapid();
     for (const { endpoint } of adresy) {
@@ -329,13 +435,14 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const muz = zajmeno === "mu";
     const coSeDeje = `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
       `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
-      `<li class="krok-ulozit">Uložte si tuhle stránku na plochu. Návod je hned níž.</li>` +
+      `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
-      `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li></ol>` +
+      `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
+      `<li>Na dlaždici <b>💬 Mezi námi</b> si můžete psát jen mezi sebou v rodině, zašifrovaně.</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého"));
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -369,10 +476,40 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     return json({ ok }, ok ? 200 : 400);
   }
   if (akce === "/stav" && req.method === "GET") {
+    const zed = await box.noveZed(klic);
     if (url.searchParams.get("otevreno") === "1") await box.otevreno(klic);
     const p = await box.posledni();
-    return json({ ok: true, telefon: await box.telefonNaposledy(), nove: await box.noveSrdce(klic),
+    return json({ ok: true, telefon: await box.telefonNaposledy(), nove: await box.noveSrdce(klic), zed: zed.n, zedOd: zed.od,
       polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
+  }
+  if (akce === "/zed" && req.method === "GET") {
+    const z = url.searchParams.get("z") ?? "";
+    return json({ ok: true, ...(await box.zed(klic, Number(url.searchParams.get("po") ?? "0") || 0, ID.test(z) ? z : "")) });
+  }
+  if (akce?.startsWith("/zed") && req.method === "POST") {
+    if (Number(req.headers.get("content-length") ?? "0") > 20_000) return json({ ok: false, chyba: "velke" }, 413);
+    const v = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const txt = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
+    if (akce === "/zedzarizeni") {
+      if (!VEREJNY.test(txt("verejny"))) return json({ ok: false, chyba: "klic" }, 400);
+      return json({ ok: true, id: await box.zedZarizeni(klic, kdo.jmeno, txt("popis").slice(0, 40), txt("verejny")) });
+    }
+    if (akce === "/zedzalozit") {
+      if (!OTISK.test(txt("otisk")) || !ID.test(txt("zarizeni"))) return json({ ok: false, chyba: "otisk" }, 400);
+      const ok = await box.zedZalozit(klic, kdo.jmeno, txt("otisk"), txt("zarizeni"), v.znovu === true);
+      return json({ ok }, ok ? 200 : 409);
+    }
+    if (akce === "/zedodemknout") {
+      if (!ID.test(txt("id")) || !ZABALENY.test(txt("zabaleny"))) return json({ ok: false, chyba: "klic" }, 400);
+      const ok = await box.zedOdemknout(klic, kdo.jmeno, txt("id"), txt("zabaleny"));
+      return json({ ok }, ok ? 200 : 409);
+    }
+    if (akce === "/zedposlat") {
+      const sifra = txt("sifra");
+      if (sifra.length > MAX_SIFRA || !SIFRA.test(sifra)) return json({ ok: false, chyba: "velke" }, 400);
+      const id = await box.zedPoslat(klic, kdo.jmeno, sifra);
+      return id ? json({ ok: true, id }) : json({ ok: false, chyba: "moc" }, 429);
+    }
   }
   if (akce === "/poslat" && req.method === "POST") {
     const delka = Number(req.headers.get("content-length") ?? "0");
@@ -425,17 +562,25 @@ const SW = `const ZAKLAD = {{ZAKLAD}}, TEXT = {{TEXT}}, NAZEV = {{NAZEV}};
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (e) => e.waitUntil((async () => {
-  let n = 1;
-  try { const j = await (await fetch(ZAKLAD + "/stav", { cache: "no-store" })).json(); n = j.nove || 1; } catch (x) {}
+  let n = 1, zed = 0, od = "", srdce = 0;
+  try {
+    const j = await (await fetch(ZAKLAD + "/stav", { cache: "no-store" })).json();
+    srdce = j.nove || 0; zed = j.zed || 0; od = j.zedOd || ""; n = srdce + zed || 1;
+  } catch (x) {}
   try { if (navigator.setAppBadge) await navigator.setAppBadge(n); } catch (x) {}
-  await self.registration.showNotification(NAZEV, { body: TEXT, icon: "/ikona/jsme-tu-192.png?v=4", tag: "jsmetu-srdce" });
+  // Text vzkazu se do upozornění nedává: je zašifrovaný a server ho nezná
+  const radky = [];
+  if (zed) radky.push("💬 " + (zed === 1 ? od + " napsal(a) do Mezi námi" : zed + " nové vzkazy v Mezi námi"));
+  if (srdce || !zed) radky.push(TEXT);
+  await self.registration.showNotification(NAZEV, { body: radky.join("\\n"), icon: "/ikona/jsme-tu-192.png?v=4", tag: "jsmetu-srdce", data: { zed: zed > 0 } });
 })()));
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil((async () => {
     const okna = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const o of okna) if (o.url.includes(ZAKLAD)) return o.focus();
-    return self.clients.openWindow(ZAKLAD);
+    const cil = ZAKLAD + (e.notification.data && e.notification.data.zed ? "#zed" : "");
+    for (const o of okna) if (o.url.includes(ZAKLAD)) { if (cil !== ZAKLAD && o.navigate) o.navigate(cil).catch(() => {}); return o.focus(); }
+    return self.clients.openWindow(cil);
   })());
 });
 `;
@@ -460,7 +605,15 @@ li .srd{color:var(--bad);font-weight:700}#ticho p b{font-size:inherit}
 .tecka{flex:none;width:16px;height:16px;border-radius:50%;background:var(--bad);animation:blik 1s infinite}
 @keyframes blik{50%{opacity:.2}}button.rec.bezi{animation:pulz 1.2s infinite}
 @keyframes pulz{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--bad) 30%,transparent)}}details[open] summary{margin-bottom:8px}button.maly{font-size:17px;padding:10px;margin-top:12px}
-button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,sans-serif;padding:6px 0;margin:0 0 4px;text-align:left;width:auto;text-decoration:underline}input[type=file]{display:none}`;
+button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,sans-serif;padding:6px 0;margin:0 0 4px;text-align:left;width:auto;text-decoration:underline}input[type=file]{display:none}
+#zedSeznam{max-height:60vh;overflow-y:auto;margin:10px 0}#zedSeznam li.zm{background:var(--bg);border-radius:14px;padding:8px 12px;margin:8px 40px 8px 0}
+#zedSeznam li.moje{margin:8px 0 8px 40px;background:color-mix(in srgb,var(--accent) 12%,var(--card))}#zedSeznam li small{display:block;color:var(--muted);font-size:14px}
+#zedSeznam li.zs{font-size:14px;text-align:center}#zedSeznam li div{white-space:pre-wrap;overflow-wrap:anywhere}
+.dlazdice{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+a.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
+a.dl:active{background:var(--line)}a.dl .ik{font-size:40px;line-height:1.15}a.dl b{font-size:22px;line-height:1.2}a.dl small{font-size:15px;color:var(--muted)}
+a.dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}.obr .card h2{margin:0 0 8px}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -472,19 +625,111 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="{{IKONA}}"><meta name="application-name" content="{{IKONA}}"><meta name="theme-color" content="#0136AE">
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
+<div id="domu">
 <h1>{{NADPIS}}</h1>
 <div class="card srdce" id="ticho" hidden><b>⚠️ Telefon {{GEN_TEL}} se už <span id="tichoDny"></span> nepřipojil.</b>
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
 <p>Na tom telefonu otevřete <b>Pro rodinu</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
-<div class="card" id="zvonek" hidden><b>🔔 Chcete vědět, když vám {{KDO_JE}} pošle srdíčko?</b>
-<p class="muted">Na ikonce na ploše se pak ukáže červené číslo a telefon vám to krátce oznámí.</p>
-<button id="zvonekZapnout">Zapnout upozornění</button><p class="stav" id="zvonekStav"></p></div>
-<div class="card" id="uvodBox">{{CO_SE_DEJE}}</div>
+<div class="dlazdice">
+  <a class="dl" href="#foto"><span class="ik">📷</span><b>Fotka</b></a>
+  <a class="dl" href="#video"><span class="ik">🎬</span><b>Video</b></a>
+  <a class="dl" href="#hlas"><span class="ik">🎤</span><b>Hlasový vzkaz</b></a>
+  <a class="dl" href="#text"><span class="ik">✍️</span><b>Napsat vzkaz</b></a>
+  <a class="dl" href="#zed" id="dlZed"><span class="ik">💬</span><b>Mezi námi</b><small>jen rodina</small><span class="pocet" id="zedPocet" hidden></span></a>
+  <a class="dl" href="#seznam"><span class="ik">📋</span><b>Co odešlo</b></a>
+  <a class="dl" href="#ulozit" id="dlUlozit"><span class="ik">📌</span><b>Uložit na plochu</b></a>
+  <a class="dl" href="#zvonek" id="dlZvonek" hidden><span class="ik">🔔</span><b>Upozornění</b></a>
+</div>
 <button class="odkaz" id="uvodZpet" hidden>ⓘ Jak to funguje</button>
-
-<details class="card" id="ulozit" open>
-  <summary><b>📌 Nejdřív si tuhle stránku uložte na plochu</b></summary>
+<div class="card" id="uvodBox">{{CO_SE_DEJE}}</div>
+<p class="muted">Fotky a vzkazy se samy smažou po 30 dnech. Odkaz je jen pro vás, nikomu ho neposílejte.</p>
+</div>
+<section class="obr" id="o-foto" hidden>
+<button class="zpet">⬅ Zpět</button>
+<p class="muted">{{UVOD}}</p>
+<div class="card">
+  <h2>📷 Fotka</h2>
+  <label class="btn" for="foto">Vyfotit nebo vybrat fotku</label>
+  <input type="file" id="foto" accept="image/*">
+  <img id="nahled" class="nahled" alt="" hidden>
+  <p class="muted">Můžete připsat pár slov, přečtou se nahlas:</p>
+  <input type="text" id="fotoPopis" maxlength="300" placeholder="Třeba: Tady je Anička na výletě">
+  <button id="fotoPoslat" disabled>Poslat fotku</button>
+  <p id="fotoStav" class="stav"></p>
+</div>
+</section>
+<section class="obr" id="o-video" hidden>
+<button class="zpet">⬅ Zpět</button>
+<p class="muted">{{UVOD}}</p>
+<div class="card">
+  <h2>🎬 Video</h2>
+  <p class="muted">Krátké video, nejvýš 1 minuta. Delší video se pošle jen jeho první minuta.</p>
+  <label class="btn" for="video">Natočit nebo vybrat video</label>
+  <input type="file" id="video" accept="video/*">
+  <video id="videoNahled" class="nahled" controls playsinline hidden></video>
+  <input type="text" id="videoPopis" maxlength="300" placeholder="Můžete připsat pár slov">
+  <button id="videoPoslat" disabled>Poslat video</button>
+  <p id="videoStav" class="stav"></p>
+</div>
+</section>
+<section class="obr" id="o-hlas" hidden>
+<button class="zpet">⬅ Zpět</button>
+<p class="muted">{{UVOD}}</p>
+<div class="card">
+  <h2>🎤 Hlasový vzkaz</h2>
+  <p class="muted">Nejvýš 1 minuta.</p>
+  <button id="nahrat" class="rec">● Začít nahrávat</button>
+  <div class="meric" id="meric" hidden><span class="tecka"></span><canvas id="vlny" height="56"></canvas><b id="cas">0:00</b></div>
+  <audio id="poslech" controls hidden></audio>
+  <button id="hlasPoslat" disabled>Poslat vzkaz</button>
+  <p id="hlasStav" class="stav"></p>
+</div>
+</section>
+<section class="obr" id="o-text" hidden>
+<button class="zpet">⬅ Zpět</button>
+<p class="muted">{{UVOD}}</p>
+<div class="card">
+  <h2>✍️ Napsat vzkaz</h2>
+  <textarea id="text" rows="3" maxlength="300" placeholder="Třeba: Ahoj, v neděli přijedeme na oběd."></textarea>
+  <button id="textPoslat">Poslat vzkaz</button>
+  <p id="textStav" class="stav"></p>
+</div>
+</section>
+<section class="obr" id="o-zed" hidden>
+<button class="zpet">⬅ Zpět</button>
+<div class="card zed">
+  <h2>💬 Mezi námi</h2>
+  <p class="muted">Rychlé vzkazy jen pro rodinu. {{KDO_JE_VELKE}} je nevidí. 🔒 Jsou zašifrované, přečtou je jen telefony rodiny, server ne.</p>
+  <div id="zedZamceno" hidden>
+    <p class="stav" id="zedZamcenoText"></p>
+    <button class="sec" id="zedTady" hidden>Chci nástěnku tady v prohlížeči</button>
+  </div>
+  <ul id="zedSeznam"></ul>
+  <div id="zedPsat" hidden>
+    <textarea id="zedText" rows="2" maxlength="2000" placeholder="Napište vzkaz pro rodinu"></textarea>
+    <button id="zedPoslat">Poslat rodině</button>
+    <p id="zedStav" class="stav"></p>
+  </div>
+  <details class="zedInfo"><summary class="muted">ⓘ Jak je to zabezpečené</summary>
+    <p class="muted">Každý telefon (prohlížeč) má svůj tajný klíč, který nikdy neopustí telefon. Společný klíč nástěnky si telefony rodiny předávají jen zašifrovaný. Na server jde jen nečitelný text. Kdo z rodiny si nástěnku otevře v novém telefonu nebo prohlížeči, dostane klíč, až si stránku otevře někdo, kdo ho už má. V nástěnce je pak vidět, které zařízení klíč dostalo.</p>
+    <p class="muted">Vzkazy se samy smažou po 30 dnech.</p>
+    <button class="sec maly" id="zedZnovu">Založit nástěnku znovu (staré vzkazy zmizí)</button>
+  </details>
+</div>
+</section>
+<section class="obr" id="o-seznam" hidden>
+<button class="zpet">⬅ Zpět</button>
+<div class="card">
+  <h2>Co už odešlo</h2>
+  <ul id="seznam"><li class="muted">Načítám…</li></ul>
+  <button class="sec" id="obnovit">Obnovit</button>
+</div>
+</section>
+<section class="obr" id="o-ulozit" hidden>
+<button class="zpet">⬅ Zpět</button>
+<div class="card" id="ulozit">
+  <h2>📌 Uložit na plochu</h2>
   <p class="muted">Ať ji příště nemusíte hledat v SMS. Stačí jednou, zabere to chvilku.</p>
   <div class="navod" data-pro="android">
   <p><b>Android (Chrome):</b></p>
@@ -521,59 +766,35 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   </div>
   <button class="sec" id="jineNavody" hidden>Mám jiný telefon nebo prohlížeč</button>
   <p class="muted">Když to nejde, uložte si SMS s odkazem nebo si stránku dejte do záložek. Odkaz je jen váš, neposílejte ho dál.</p>
-</details>
-
-<p>{{UVOD}}</p>
-
-<div class="card">
-  <h2>📷 Fotka</h2>
-  <label class="btn" for="foto">Vyfotit nebo vybrat fotku</label>
-  <input type="file" id="foto" accept="image/*">
-  <img id="nahled" class="nahled" alt="" hidden>
-  <p class="muted">Můžete připsat pár slov, přečtou se nahlas:</p>
-  <input type="text" id="fotoPopis" maxlength="300" placeholder="Třeba: Tady je Anička na výletě">
-  <button id="fotoPoslat" disabled>Poslat fotku</button>
-  <p id="fotoStav" class="stav"></p>
 </div>
-
-<div class="card">
-  <h2>🎬 Video</h2>
-  <p class="muted">Krátké video, nejvýš 1 minuta. Delší video se pošle jen jeho první minuta.</p>
-  <label class="btn" for="video">Natočit nebo vybrat video</label>
-  <input type="file" id="video" accept="video/*">
-  <video id="videoNahled" class="nahled" controls playsinline hidden></video>
-  <input type="text" id="videoPopis" maxlength="300" placeholder="Můžete připsat pár slov">
-  <button id="videoPoslat" disabled>Poslat video</button>
-  <p id="videoStav" class="stav"></p>
-</div>
-
-<div class="card">
-  <h2>🎤 Hlasový vzkaz</h2>
-  <p class="muted">Nejvýš 1 minuta.</p>
-  <button id="nahrat" class="rec">● Začít nahrávat</button>
-  <div class="meric" id="meric" hidden><span class="tecka"></span><canvas id="vlny" height="56"></canvas><b id="cas">0:00</b></div>
-  <audio id="poslech" controls hidden></audio>
-  <button id="hlasPoslat" disabled>Poslat vzkaz</button>
-  <p id="hlasStav" class="stav"></p>
-</div>
-
-<div class="card">
-  <h2>✍️ Napsat vzkaz</h2>
-  <textarea id="text" rows="3" maxlength="300" placeholder="Třeba: Ahoj, v neděli přijedeme na oběd."></textarea>
-  <button id="textPoslat">Poslat vzkaz</button>
-  <p id="textStav" class="stav"></p>
-</div>
-
-<div class="card">
-  <h2>Co už odešlo</h2>
-  <ul id="seznam"><li class="muted">Načítám…</li></ul>
-  <button class="sec" id="obnovit">Obnovit</button>
-</div>
-<p class="muted">Fotky a vzkazy se samy smažou po 30 dnech. Odkaz je jen pro vás, nikomu ho neposílejte.</p>
+</section>
+<section class="obr" id="o-zvonek" hidden>
+<button class="zpet">⬅ Zpět</button>
+<div class="card" id="zvonek"><h2>🔔 Upozornění</h2><p>Chcete vědět, když vám {{KDO_JE}} pošle srdíčko nebo vám někdo napíše do Mezi námi?</p>
+<p class="muted">Na ikonce na ploše se pak ukáže červené číslo a telefon vám to krátce oznámí.</p>
+<button id="zvonekZapnout">Zapnout upozornění</button><p class="stav" id="zvonekStav"></p></div>
+</section>
 </main>
 <script>
 const zaklad = location.pathname.replace(/\\/$/, "");
 const $ = (id) => document.getElementById(id);
+// Obrazovky jako v aplikaci u babičky: úvod s dlaždicemi, každá dlaždice otevře svou obrazovku s velkým Zpět.
+// Adresa #foto, #zed… ať funguje i tlačítko Zpět v telefonu.
+let zDomu = false;
+function ukazat() {
+  const id = location.hash.slice(1);
+  const o = id && document.getElementById("o-" + id);
+  document.querySelectorAll(".obr").forEach((x) => { x.hidden = x !== o; });
+  $("domu").hidden = !!o;
+  if (o) { window.scrollTo(0, 0); if (id === "zed") { $("zedPocet").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
+  if (!o) zDomu = false;
+}
+function zpet() { if (zDomu) history.back(); else { history.replaceState(null, "", location.pathname); ukazat(); } }
+window.addEventListener("hashchange", ukazat);
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a.dl"); if (a) zDomu = true;
+  if (e.target.closest && e.target.closest("button.zpet")) zpet();
+});
 function stav(el, text, ok) { el.textContent = text; el.className = "stav " + (ok ? "ok" : "chyba"); }
 async function poslat(fd, el, tlacitko, zprava) {
   tlacitko.disabled = true; stav(el, zprava || "Posílám…", true);
@@ -590,12 +811,11 @@ async function poslat(fd, el, tlacitko, zprava) {
 // Návod k uložení: na začátku otevřený. Když je stránka už spuštěná z plochy, jen zavřený nadpis.
 // Spuštěná z plochy: krok a návod „uložte na plochu“ vůbec neukazovat (Staňa 7. 12.: už to na ploše mám).
 const zPlochy = !!(window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
-if (zPlochy) { $("ulozit").hidden = true; document.querySelectorAll(".krok-ulozit").forEach((li) => { li.hidden = true; }); }
+if (zPlochy) { $("dlUlozit").hidden = true; document.querySelectorAll(".krok-ulozit").forEach((li) => { li.hidden = true; }); }
 // Úvodní kartu jde schovat; zůstane jen malý odkaz „Jak to funguje“, kterým se zase ukáže.
 const KLIC_UVOD = "jsmetu-uvod-schovano";
 function uvodSchovany(ano) {
   $("uvodBox").hidden = ano; $("uvodZpet").hidden = !ano;
-  if (!zPlochy) $("ulozit").hidden = ano;
   try { ano ? localStorage.setItem(KLIC_UVOD, "1") : localStorage.removeItem(KLIC_UVOD); } catch (e) {}
 }
 $("uvodSchovat").onclick = () => uvodSchovany(true);
@@ -829,6 +1049,8 @@ async function nacist() {
       }
     }
     box.hidden = !srdce.length;
+    $("zedPocet").hidden = !j.zed || location.hash === "#zed";
+    $("zedPocet").textContent = j.zed > 9 ? "9+" : String(j.zed || "");
     // Telefon seniora se dlouho neozval (víc než 2 dny): nejspíš přeinstalace, tahle schránka je opuštěná
     const ticho = j.telefon ? Date.now() - j.telefon : 0;
     if (ticho > 2 * 864e5) { const d = Math.floor(ticho / 864e5); $("tichoDny").textContent = d + (d < 5 ? " dny" : " dní"); }
@@ -862,14 +1084,14 @@ async function prihlasit() {
 if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
   navigator.serviceWorker.register(zaklad + "/sw", { scope: zaklad }).then(() => {
     if (Notification.permission === "granted") prihlasit().catch(() => {});
-    else if (Notification.permission === "default") $("zvonek").hidden = false;
+    else if (Notification.permission === "default") $("dlZvonek").hidden = false;
   }).catch(() => {});
   $("zvonekZapnout").addEventListener("click", async () => {
     $("zvonekZapnout").disabled = true;
     try {
       const p = await Notification.requestPermission();
       if (p !== "granted") { stav($("zvonekStav"), "Upozornění nejsou povolená. Zapnout je jde v Nastavení telefonu.", false); return; }
-      if (await prihlasit()) { stav($("zvonekStav"), "✓ Upozornění zapnutá.", true); setTimeout(() => { $("zvonek").hidden = true; }, 4000); }
+      if (await prihlasit()) { stav($("zvonekStav"), "✓ Upozornění zapnutá.", true); $("dlZvonek").hidden = true; setTimeout(() => { if (location.hash === "#zvonek") zpet(); }, 2500); }
       else stav($("zvonekStav"), "Nepodařilo se, zkuste to znovu.", false);
     } catch (e) { stav($("zvonekStav"), "Nepodařilo se, zkuste to znovu.", false); }
     $("zvonekZapnout").disabled = false;
@@ -879,6 +1101,170 @@ nacist();
 // Když je stránka otevřená, každou minutu se podívat, jestli nepřišlo srdíčko
 setInterval(() => { if (!document.hidden) nacist(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) nacist(); });
+
+// ---------- Mezi námi: rodinná nástěnka se šifrováním jen v telefonech rodiny ----------
+// Každé zařízení má pár klíčů ECDH P-256 (soukromý nejde z prohlížeče vytáhnout). Společný klíč nástěnky (AES-GCM)
+// vymyslí první zařízení a ostatním ho předává zabalený jejich veřejným klíčem. Server vidí jen zašifrované vzkazy.
+const SCHRANKA = zaklad.split("/")[2] || "";
+const TE = new TextEncoder(), TD = new TextDecoder();
+const b64 = (b) => { let s = ""; new Uint8Array(b).forEach((x) => { s += String.fromCharCode(x); }); return btoa(s).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, ""); };
+const zb64 = (s) => klicZ(s);
+function idb(co, klic, hodnota) {
+  return new Promise((ok, chyba) => {
+    const o = indexedDB.open("jsmetu", 1);
+    o.onupgradeneeded = () => o.result.createObjectStore("klice");
+    o.onerror = () => chyba(o.error);
+    o.onsuccess = () => {
+      const t = o.result.transaction("klice", co === "get" ? "readonly" : "readwrite"), st = t.objectStore("klice");
+      const r = co === "get" ? st.get(klic) : co === "del" ? st.delete(klic) : st.put(hodnota, klic);
+      r.onsuccess = () => ok(r.result); r.onerror = () => chyba(r.error);
+    };
+  });
+}
+const K_ZAR = zaklad + ":zarizeni", K_ROD = zaklad + ":rodina";
+let zarizeni = null, rodKlic = null, zedPo = 0, zedBezi = false, zedOtisk = null;
+async function otisk(k) {
+  const raw = await crypto.subtle.exportKey("raw", k);
+  const h = await crypto.subtle.digest("SHA-256", new Uint8Array([...TE.encode("jsmetu-otisk-v1:"), ...new Uint8Array(raw)]));
+  return [...new Uint8Array(h)].slice(0, 16).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function sdilenyKlic(soukromy, verejnyRaw, pouziti) {
+  const ver = await crypto.subtle.importKey("raw", verejnyRaw, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const bity = await crypto.subtle.deriveBits({ name: "ECDH", public: ver }, soukromy, 256);
+  const hk = await crypto.subtle.importKey("raw", bity, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: TE.encode(SCHRANKA), info: TE.encode("jsmetu-zabaleni-v1") },
+    hk, { name: "AES-GCM", length: 256 }, false, [pouziti]);
+}
+async function zabalit(verejny) {
+  const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const k = await sdilenyKlic(eph.privateKey, zb64(verejny), "encrypt");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, await crypto.subtle.exportKey("raw", rodKlic));
+  return b64(await crypto.subtle.exportKey("raw", eph.publicKey)) + "." + b64(iv) + "." + b64(c);
+}
+async function rozbalit(zabaleny) {
+  const [e, iv, c] = zabaleny.split(".");
+  const k = await sdilenyKlic(zarizeni.soukromy, zb64(e), "decrypt");
+  const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: zb64(iv) }, k, zb64(c));
+  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+}
+async function zasifrovat(text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: TE.encode(SCHRANKA) }, rodKlic, TE.encode(JSON.stringify({ t: text })));
+  return b64(iv) + "." + b64(c);
+}
+async function desifrovat(sifra) {
+  const [iv, c] = sifra.split(".");
+  const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: zb64(iv), additionalData: TE.encode(SCHRANKA) }, rodKlic, zb64(c));
+  return JSON.parse(TD.decode(p)).t;
+}
+function popisZarizeni() {
+  const ua = navigator.userAgent;
+  const co = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : "počítač";
+  return co + (zPlochy ? ", ikona na ploše" : ", prohlížeč");
+}
+async function zedPost(akce, data) {
+  const r = await fetch(zaklad + "/" + akce, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  return { status: r.status, j: await r.json().catch(() => ({})) };
+}
+async function noveZarizeni() {
+  const par = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  const verejny = b64(await crypto.subtle.exportKey("raw", par.publicKey));
+  const { j } = await zedPost("zedzarizeni", { verejny, popis: popisZarizeni() });
+  if (!j.ok) throw new Error("zarizeni");
+  zarizeni = { id: j.id, soukromy: par.privateKey };
+  await idb("put", K_ZAR, zarizeni); await idb("del", K_ROD);
+  rodKlic = null; zedPo = 0; $("zedSeznam").innerHTML = "";
+}
+async function zalozit(znovu) {
+  const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  const { status } = await zedPost("zedzalozit", { otisk: await otisk(k), zarizeni: zarizeni.id, znovu: !!znovu });
+  if (status === 200) { rodKlic = k; await idb("put", K_ROD, k); zedPo = 0; $("zedSeznam").innerHTML = ""; return true; }
+  return false;
+}
+function zamceno(text, tady) {
+  $("zedZamceno").hidden = !text; $("zedZamcenoText").textContent = text || ""; $("zedZamcenoText").className = "stav";
+  $("zedTady").hidden = !tady; $("zedPsat").hidden = !!text;
+}
+// iPhone: stránka v Safari a ikona na ploše mají každá své úložiště, takže každá je pro nástěnku jiné zařízení.
+// Ať v Safari zbytečně nevzniká druhé zařízení, nástěnka se tam otevře jen na přání.
+const iosProhlizec = !zPlochy && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+async function zedNacist(hloubka) {
+  hloubka = hloubka || 0;
+  if (zedBezi || hloubka > 3) return; zedBezi = true;
+  try {
+    if (!window.crypto || !crypto.subtle || !window.indexedDB) { zamceno("Tento prohlížeč šifrování neumí. Otevřete stránku v Chrome nebo Safari.", false); return; }
+    if (!zarizeni) zarizeni = await idb("get", K_ZAR).catch(() => null);
+    if (!zarizeni) {
+      if (iosProhlizec && localStorage.getItem("jsmetu-zed-tady") !== "1") { zamceno("Nástěnku si otevřete z ikony Jsme tu na ploše.", true); return; }
+      await noveZarizeni();
+    }
+    if (!rodKlic) rodKlic = await idb("get", K_ROD).catch(() => null);
+    const r = await (await fetch(zaklad + "/zed?z=" + encodeURIComponent(zarizeni.id) + "&po=" + (rodKlic ? zedPo : 0), { cache: "no-store" })).json();
+    if (r.muj === null) { await noveZarizeni(); zedBezi = false; return zedNacist(hloubka + 1); }
+    if (!r.otisk) {
+      // Nástěnku ještě nikdo nezaložil: založí ji tohle zařízení
+      if (await zalozit(false)) { zedBezi = false; return zedNacist(hloubka + 1); }
+      zedBezi = false; return zedNacist(hloubka + 1);
+    }
+    if (!rodKlic && r.muj === "vlastni") { await noveZarizeni(); zedBezi = false; return zedNacist(hloubka + 1); }
+    if (rodKlic && (await otisk(rodKlic)) !== r.otisk) { rodKlic = null; await idb("del", K_ROD); zedPo = 0; $("zedSeznam").innerHTML = ""; }
+    if (!rodKlic && r.muj && r.muj !== "vlastni") {
+      try {
+        const k = await rozbalit(r.muj);
+        if ((await otisk(k)) === r.otisk) { rodKlic = k; await idb("put", K_ROD, k); zedBezi = false; return zedNacist(hloubka + 1); }
+      } catch (e) { }
+    }
+    if (!rodKlic) { zamceno("🔒 Čekám na klíč. Nástěnka se tady otevře sama, jakmile si stránku Jsme tu otevře někdo z rodiny, kdo ji už má (nebo vy na svém druhém zařízení).", false); return; }
+    zamceno("", false);
+    zedOtisk = r.otisk;
+    // Předat klíč čekajícím zařízením rodiny
+    for (const c of r.cekaji) { if (c.id !== zarizeni.id) await zedPost("zedodemknout", { id: c.id, zabaleny: await zabalit(c.verejny) }).catch(() => {}); }
+    if (r.cekaji.some((c) => c.id !== zarizeni.id)) { zedBezi = false; return zedNacist(hloubka + 1); }
+    const ul = $("zedSeznam");
+    for (const z of r.zpravy) {
+      zedPo = Math.max(zedPo, z.seq);
+      const li = document.createElement("li"); li.className = z.druh === "text" ? (z.moje ? "zm moje" : "zm") : "zs muted";
+      const hlava = document.createElement("small");
+      if (z.druh === "text") {
+        hlava.textContent = (z.moje ? "Vy" : z.od) + " · " + kdy(z.cas);
+        const t = document.createElement("div");
+        try { t.textContent = await desifrovat(z.sifra); } catch (e) { t.textContent = "(tento vzkaz nejde přečíst)"; t.className = "muted"; }
+        li.appendChild(hlava); li.appendChild(t);
+      } else if (z.druh === "zalozeno") {
+        li.textContent = "🔒 " + z.od + " založil(a) nástěnku · " + kdy(z.cas);
+      } else {
+        let d = {}; try { d = JSON.parse(z.sifra); } catch (e) { }
+        li.textContent = "🔑 Nové zařízení: " + z.od + " (" + (d.popis || "zařízení") + "). Klíč předal(a): " + (d.odemkl || "rodina") + " · " + kdy(z.cas);
+      }
+      ul.appendChild(li);
+    }
+    if (!ul.children.length) ul.innerHTML = '<li class="muted prazdne">Zatím tu nic není. Napište první vzkaz.</li>';
+    else if (r.zpravy.length) ul.querySelectorAll(".prazdne").forEach((x) => x.remove());
+  } catch (e) {
+    if (!rodKlic) zamceno("Nástěnku se nepodařilo načíst. Zkontrolujte internet a ťukněte na Obnovit.", false);
+  } finally { zedBezi = false; }
+}
+$("zedTady").addEventListener("click", () => { try { localStorage.setItem("jsmetu-zed-tady", "1"); } catch (e) { } zedNacist(); });
+$("zedPoslat").addEventListener("click", async () => {
+  const t = $("zedText").value.trim(); if (!t || !rodKlic) return;
+  $("zedPoslat").disabled = true; stav($("zedStav"), "Posílám…", true);
+  try {
+    const { j } = await zedPost("zedposlat", { sifra: await zasifrovat(t) });
+    if (j.ok) { $("zedText").value = ""; stav($("zedStav"), "", true); await zedNacist(); }
+    else stav($("zedStav"), j.chyba === "moc" ? "Dnes už odešlo moc vzkazů, zkuste to zítra." : "Nepodařilo se odeslat, zkuste to znovu.", false);
+  } catch (e) { stav($("zedStav"), "Není připojení k internetu, zkuste to znovu.", false); }
+  $("zedPoslat").disabled = false;
+});
+$("zedZnovu").addEventListener("click", async () => {
+  if (!zarizeni) return;
+  if (!confirm("Opravdu založit nástěnku znovu? Všechny vzkazy zmizí a ostatní z rodiny dostanou nový klíč, až si stránku otevřete.")) return;
+  try { if (await zalozit(true)) { zedPo = 0; await zedNacist(); } } catch (e) { }
+});
+zedNacist();
+ukazat();
+setInterval(() => { if (!document.hidden) zedNacist(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) zedNacist(); });
 </script></body></html>`;
 
 /** Upozornění se posílají jen skutečným push službám prohlížečů (Chrome, Firefox, Safari, Edge), nikam jinam. */
