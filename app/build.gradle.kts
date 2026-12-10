@@ -11,8 +11,8 @@ android {
         applicationId = "cz.druhynazor.test"
         minSdk = 29
         targetSdk = 36
-        versionCode = 87
-        versionName = "0.87-zkusebni"
+        versionCode = 88
+        versionName = "0.88-zkusebni"
     }
 
     signingConfigs {
@@ -72,5 +72,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
     // Čtení textu z fotky přímo v telefonu, bez internetu
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Přehrávání videa od rodiny: plynulejší a spolehlivější než VideoView (to se sekalo a zamrzalo)
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
     testImplementation("junit:junit:4.13.2")
 }

@@ -10,7 +10,13 @@ import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.VideoView
+import android.view.SurfaceView
+import android.widget.FrameLayout
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import cz.druhynazor.Ui.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -24,7 +30,8 @@ class FamilyMailActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var player: MediaPlayer? = null
-    private var videoView: VideoView? = null
+    /** Video přehrává ExoPlayer: starý přehrávač Androidu se u videí z prohlížeče sekal a zamrzal. */
+    private var video: ExoPlayer? = null
     private var currentId: String? = null
     private var album = false
     /** Otevřeno a nic nového nečeká: nahoře velké „Nic nového“. */
@@ -73,11 +80,12 @@ class FamilyMailActivity : SeniorActivity() {
         super.onPause()
         speaker.stop()
         player?.pause()
-        videoView?.pause()
+        video?.pause()
     }
 
     override fun onDestroy() {
         player?.release(); player = null
+        video?.release(); video = null
         speaker.shutdown()
         super.onDestroy()
     }
@@ -92,7 +100,7 @@ class FamilyMailActivity : SeniorActivity() {
 
     private fun stopPlayer() {
         player?.release(); player = null
-        videoView?.stopPlayback(); videoView = null
+        video?.release(); video = null
     }
 
     private fun render(speak: Boolean, keep: Boolean = false) {
@@ -100,6 +108,19 @@ class FamilyMailActivity : SeniorActivity() {
         val item = if (album) null else FamilyMail.items(this).firstOrNull { it.id == currentId }
         if (item == null) albumScreen(root, speak) else itemScreen(root, item, speak)
         Ui.show(this, root, keep = keep)
+    }
+
+    /** Obraz videa vměstnat do rámečku bez roztažení (na šířku i na výšku natočené). */
+    private fun fit(frame: FrameLayout, surface: SurfaceView, size: VideoSize) {
+        if (size.width <= 0 || size.height <= 0) return
+        frame.post {
+            val fw = frame.width; val fh = frame.height
+            if (fw <= 0 || fh <= 0) return@post
+            val ratio = size.width * size.pixelWidthHeightRatio / size.height
+            var w = fw; var h = (fw / ratio).toInt()
+            if (h > fh) { h = fh; w = (fh * ratio).toInt() }
+            surface.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.CENTER)
+        }
     }
 
     // ---------- Jedna věc ----------
@@ -130,19 +151,27 @@ class FamilyMailActivity : SeniorActivity() {
             val f = FamilyMail.file(this, item.id)
             if (f.exists()) {
                 stopPlayer()
-                val v = VideoView(this).apply {
-                    setVideoPath(f.path)
-                    setOnPreparedListener { mp -> mp.isLooping = false }
-                    setOnErrorListener { _, _, _ ->
-                        speaker.say("Video se nepodařilo přehrát."); true
-                    }
-                    setOnClickListener { if (isPlaying) pause() else start() }
+                val frame = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+                val surface = SurfaceView(this)
+                frame.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+                val p = ExoPlayer.Builder(this).build().apply {
+                    setVideoSurfaceView(surface)
+                    setMediaItem(MediaItem.fromUri(Uri.fromFile(f)))
+                    repeatMode = Player.REPEAT_MODE_OFF
+                    addListener(object : Player.Listener {
+                        override fun onVideoSizeChanged(size: VideoSize) = fit(frame, surface, size)
+                        override fun onPlayerError(error: PlaybackException) {
+                            speaker.say("Video se nepodařilo přehrát.")
+                        }
+                    })
+                    prepare()
                 }
-                videoView = v
+                video = p
+                frame.setOnClickListener { if (p.isPlaying) p.pause() else p.play() }
                 // Výška podle šířky displeje (16:9 se vejde, na výšku natočené se zmenší)
                 val h = (resources.displayMetrics.heightPixels * 0.55).toInt()
-                root.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h).apply { gravity = Gravity.CENTER })
-                root.addView(Ui.button(this, "▶  Pustit znovu", sp = 26f) { speaker.stop(); v.seekTo(0); v.start() }.apply { minHeight = dp(110) })
+                root.addView(frame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h).apply { gravity = Gravity.CENTER })
+                root.addView(Ui.button(this, "▶  Pustit znovu", sp = 26f) { speaker.stop(); p.seekTo(0); p.play() }.apply { minHeight = dp(110) })
             } else root.addView(Ui.text(this, "Video se nepodařilo otevřít.", 20f, center = true, color = Ui.WARN))
         }
         if (item.caption.isNotBlank()) {
@@ -192,7 +221,7 @@ class FamilyMailActivity : SeniorActivity() {
             // Hlas rodiny pustit až po krátkém ohlášení
             if (item.isVoice) window.decorView.postDelayed({ if (!isFinishing && currentId == item.id && !album) play(item) }, 3000)
             if (item.isVideo) window.decorView.postDelayed({
-                if (!isFinishing && currentId == item.id && !album) { speaker.stop(); videoView?.start() }
+                if (!isFinishing && currentId == item.id && !album) { speaker.stop(); video?.play() }
             }, 3000 + item.caption.length * 60L)
         }
     }

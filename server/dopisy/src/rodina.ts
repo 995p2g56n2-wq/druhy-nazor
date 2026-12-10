@@ -880,7 +880,8 @@ async function zmensit(soubor, el) {
   const c = document.createElement("canvas");
   c.width = Math.round((v.videoWidth || 1280) * k / 2) * 2; c.height = Math.round((v.videoHeight || 720) * k / 2) * 2;
   const g = c.getContext("2d");
-  const proud = c.captureStream(30);
+  // Bez pevných 30 snímků: do videa jde každý opravdu nakreslený snímek, nic se nezdvojí ani nevynechá (to cukalo)
+  const proud = c.captureStream();
   const Ctx = window.AudioContext || window.webkitAudioContext;
   const ctx = new Ctx();
   try {
@@ -888,7 +889,8 @@ async function zmensit(soubor, el) {
     zdroj.connect(cil); // do reproduktoru ne, zmenšuje se potichu
     cil.stream.getAudioTracks().forEach((t) => proud.addTrack(t));
   } catch (e) { }
-  const typ = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4;codecs=avc1,mp4a", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  // Nejdřív MP4 (H.264): to umí každý Android přehrát hardwarově a plynule. WebM (VP8) se na starších telefonech sekalo.
+  const typ = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
   const r = new MediaRecorder(proud, Object.assign({ videoBitsPerSecond: 1500000, audioBitsPerSecond: 64000 }, typ ? { mimeType: typ } : {}));
   const casti = [];
   r.ondataavailable = (e) => { if (e.data.size) casti.push(e.data); };
