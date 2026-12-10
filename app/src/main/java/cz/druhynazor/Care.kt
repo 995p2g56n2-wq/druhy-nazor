@@ -265,9 +265,11 @@ object Care {
     /** Budík zazvonil. */
     fun fire(ctx: Context, key: String) {
         val p = prefs(ctx)
+        val now = System.currentTimeMillis()
+        // Hraje vzkaz nebo video od rodiny: nemluvit do toho, zkusit to znovu za 5 minut
+        if (Playback.busy()) { set(ctx, key, now + 5 * MIN); return }
         p.edit().remove("plan_$key").apply()
         val parts = key.split('|')
-        val now = System.currentTimeMillis()
         when (parts[0]) {
             "m" -> {
                 if (!enabled(ctx, LEKY) || parts.size != 3) return
