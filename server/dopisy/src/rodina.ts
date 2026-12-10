@@ -328,6 +328,17 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     this.setMeta("otevreno_" + klic, String(Date.now()));
   }
 
+  /** Úvodní kartu „X si dala ochranu… Co teď“ si člověk z rodiny schoval: pamatovat na serveru,
+   *  ať se nevrací v jiném prohlížeči ani z ikony na ploše (Staňa 10. 12.: „ať to potvrdím jen jednou“). */
+  async uvodSchovano(klic: string): Promise<boolean> {
+    return this.meta("uvod_" + klic) === "1";
+  }
+
+  async uvodNastavit(klic: string, schovano: boolean): Promise<void> {
+    if (schovano) this.setMeta("uvod_" + klic, "1");
+    else this.sql.exec(`DELETE FROM meta WHERE k = ?`, "uvod_" + klic);
+  }
+
   async noveSrdce(klic: string): Promise<number> {
     const od = Number(this.meta("otevreno_" + klic) ?? "0") || 0;
     return this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM polozka WHERE srdce > ?`, od).one().n;
@@ -442,7 +453,8 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe));
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe))
+      .replaceAll("{{UVOD_SCHOVANO}}", (await box.uvodSchovano(klic)) ? "true" : "false");
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
@@ -470,6 +482,11 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     });
   }
   if (akce === "/push" && req.method === "GET") return json({ ok: true, klic: await box.vapidVerejny() });
+  if (akce === "/uvod" && req.method === "POST") {
+    const v = (await req.json().catch(() => ({}))) as { schovano?: unknown };
+    await box.uvodNastavit(klic, v.schovano === true);
+    return json({ ok: true });
+  }
   if (akce === "/push" && req.method === "POST") {
     const v = (await req.json().catch(() => ({}))) as { endpoint?: unknown };
     const ok = typeof v.endpoint === "string" && (await box.prihlasit(klic, v.endpoint));
@@ -814,13 +831,21 @@ const zPlochy = !!(window.navigator.standalone || (window.matchMedia && matchMed
 if (zPlochy) { $("dlUlozit").hidden = true; document.querySelectorAll(".krok-ulozit").forEach((li) => { li.hidden = true; }); }
 // Úvodní kartu jde schovat; zůstane jen malý odkaz „Jak to funguje“, kterým se zase ukáže.
 const KLIC_UVOD = "jsmetu-uvod-schovano";
-function uvodSchovany(ano) {
+// Schování se pamatuje v telefonu i na serveru (Staňa 10. 12.: pořád to musel potvrzovat znovu,
+// protože ikona na ploše a prohlížeč mají každý svoji paměť). Stačí jedno z toho a karta zůstane schovaná.
+function uvodSchovany(ano, ulozit) {
   $("uvodBox").hidden = ano; $("uvodZpet").hidden = !ano;
   try { ano ? localStorage.setItem(KLIC_UVOD, "1") : localStorage.removeItem(KLIC_UVOD); } catch (e) {}
+  if (ulozit) fetch(zaklad + "/uvod", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ schovano: ano }) }).catch(() => {});
 }
-$("uvodSchovat").onclick = () => uvodSchovany(true);
-$("uvodZpet").onclick = () => { uvodSchovany(false); window.scrollTo(0, 0); };
-try { if (localStorage.getItem(KLIC_UVOD) === "1") uvodSchovany(true); } catch (e) {}
+$("uvodSchovat").onclick = () => uvodSchovany(true, true);
+$("uvodZpet").onclick = () => { uvodSchovany(false, true); window.scrollTo(0, 0); };
+(function () {
+  const naServeru = {{UVOD_SCHOVANO}};
+  let vTelefonu = false;
+  try { vTelefonu = localStorage.getItem(KLIC_UVOD) === "1"; } catch (e) {}
+  if (naServeru || vTelefonu) uvodSchovany(true, !naServeru);
+})();
 // Ukázat jen návod pro telefon a prohlížeč, ve kterém je stránka otevřená
 (function () {
   const ua = navigator.userAgent;
