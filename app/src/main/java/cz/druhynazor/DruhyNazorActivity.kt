@@ -145,7 +145,7 @@ class DruhyNazorActivity : SeniorActivity() {
 
         // ---- Léky, Jsem v pořádku, Pomoc ----
         CareUi.cards(this, root) { render() }
-        // ---- Od rodiny, Zábava, Počasí, Nárok, Rádio ----
+        // ---- Od rodiny, Zábava, Počasí, Rádio ----
         FunUi.cards(this, root) { render() }
 
         // ---- Jak seniorovi říkají ----
