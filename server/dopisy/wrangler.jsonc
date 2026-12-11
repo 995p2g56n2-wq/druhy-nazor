@@ -5,6 +5,8 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Knihovna Mediabunny pro převod videa na stránce Jsme tu: posílá se prohlížeči jako text, server ji nespouští
+  "rules": [{ "type": "Text", "globs": ["**/mediabunny.min.mjs"], "fallthrough": false }],
   // Klíč aplikace (není tajný, jen odradí náhodné návštěvníky). Klíč k Claude se zadává
   // v Cloudflare jako tajná proměnná ANTHROPIC_API_KEY, nikdy ne sem.
   // NTFY_TEMA: kanál v aplikaci ntfy, kam přijde upozornění, když dojde kredit nebo nefunguje klíč.

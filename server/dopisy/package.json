@@ -9,7 +9,8 @@
     "mereni": "node mereni.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.10.0"
+    "@anthropic-ai/sdk": "1.10.0",
+    "mediabunny": "1.66.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261110.1",
