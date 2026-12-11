@@ -33,16 +33,16 @@ const MAX_SCHRANKA = 300_000_000;
 const KUS = 1_900_000;
 const MAX_TEXT = 300;
 const ID = /^[A-Za-z0-9_-]{16,64}$/;
-/** Nástěnka: nejvýš 300 vzkazů, 200 za den, jeden zašifrovaný vzkaz nejvýš 8 000 znaků (asi 2 000 písmen textu). */
+/** Nástěnka: nejvýš 300 vzkazů, 200 za den, jeden zašifrovaný vzkaz nejvýš 60 000 znaků (text nebo malý náhled fotky). */
 const MAX_ZED = 300;
 const MAX_ZED_ZA_DEN = 200;
-const MAX_SIFRA = 8000;
+const MAX_SIFRA = 60000;
 const MAX_ZARIZENI = 30;
 /** Veřejný klíč zařízení: bod na křivce P-256 (65 bajtů) v base64url. */
 const VEREJNY = /^[A-Za-z0-9_-]{87}$/;
 /** Zabalený klíč nástěnky: veřejný klíč (87) . iv (16) . zašifrovaný klíč (64) */
 const ZABALENY = /^[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{40,80}$/;
-const SIFRA = /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{20,8000}$/;
+const SIFRA = /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{20,60000}$/;
 const OTISK = /^[0-9a-f]{32}$/;
 
 export type ZedStav = {
@@ -463,7 +463,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe))
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe)).replaceAll("{{KOMU}}", esc(komu)).replaceAll("{{KOMU_JSON}}", JSON.stringify(komu).replace(/</g, "\\u003c"))
       .replaceAll("{{UVOD_SCHOVANO}}", (await box.uvodSchovano(klic)) ? "true" : "false");
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
@@ -514,7 +514,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     return json({ ok: true, ...(await box.zed(klic, Number(url.searchParams.get("po") ?? "0") || 0, ID.test(z) ? z : "")) });
   }
   if (akce?.startsWith("/zed") && req.method === "POST") {
-    if (Number(req.headers.get("content-length") ?? "0") > 20_000) return json({ ok: false, chyba: "velke" }, 413);
+    if (Number(req.headers.get("content-length") ?? "0") > 80_000) return json({ ok: false, chyba: "velke" }, 413);
     const v = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const txt = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
     if (akce === "/zedzarizeni") {
@@ -645,7 +645,7 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 a.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
 a.dl:active{background:var(--line)}a.dl .ik{font-size:40px;line-height:1.15}a.dl b{font-size:22px;line-height:1.2}a.dl small{font-size:15px;color:var(--muted)}
 a.dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}.obr .card h2{margin:0 0 8px}`;
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -687,6 +687,10 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <img id="nahled" class="nahled" alt="" hidden>
   <p class="muted">Můžete připsat pár slov, přečtou se nahlas:</p>
   <input type="text" id="fotoPopis" maxlength="300" placeholder="Třeba: Tady je Anička na výletě">
+  <div class="komu" data-druh="foto">
+    <label><input type="radio" name="komu-foto" value="senior" checked><span>Jen {{KOMU}}</span></label>
+    <label><input type="radio" name="komu-foto" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
+  </div>
   <button id="fotoPoslat" disabled>Poslat fotku</button>
   <p id="fotoStav" class="stav"></p>
 </div>
@@ -701,6 +705,10 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <input type="file" id="video" accept="video/*">
   <video id="videoNahled" class="nahled" controls playsinline hidden></video>
   <input type="text" id="videoPopis" maxlength="300" placeholder="Můžete připsat pár slov">
+  <div class="komu" data-druh="video">
+    <label><input type="radio" name="komu-video" value="senior" checked><span>Jen {{KOMU}}</span></label>
+    <label><input type="radio" name="komu-video" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
+  </div>
   <button id="videoPoslat" disabled>Poslat video</button>
   <p id="videoStav" class="stav"></p>
 </div>
@@ -714,6 +722,10 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <button id="nahrat" class="rec">● Začít nahrávat</button>
   <div class="meric" id="meric" hidden><span class="tecka"></span><canvas id="vlny" height="56"></canvas><b id="cas">0:00</b></div>
   <audio id="poslech" controls hidden></audio>
+  <div class="komu" data-druh="hlas">
+    <label><input type="radio" name="komu-hlas" value="senior" checked><span>Jen {{KOMU}}</span></label>
+    <label><input type="radio" name="komu-hlas" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
+  </div>
   <button id="hlasPoslat" disabled>Poslat vzkaz</button>
   <p id="hlasStav" class="stav"></p>
 </div>
@@ -724,6 +736,10 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <div class="card">
   <h2>✍️ Napsat vzkaz</h2>
   <textarea id="text" rows="3" maxlength="300" placeholder="Třeba: Ahoj, v neděli přijedeme na oběd."></textarea>
+  <div class="komu" data-druh="text">
+    <label><input type="radio" name="komu-text" value="senior" checked><span>Jen {{KOMU}}</span></label>
+    <label><input type="radio" name="komu-text" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
+  </div>
   <button id="textPoslat">Poslat vzkaz</button>
   <p id="textStav" class="stav"></p>
 </div>
@@ -837,12 +853,50 @@ document.addEventListener("click", (e) => {
   if (e.target.closest && e.target.closest("button.zpet")) zpet();
 });
 function stav(el, text, ok) { el.textContent = text; el.className = "stav " + (ok ? "ok" : "chyba"); }
+// Komu: jen seniorovi, nebo i kopie celé rodině do Mezi námi (Staňa 11. 12.). Volba se pamatuje.
+const KOMU = {{KOMU_JSON}};
+function komuVolba(druh) { const x = document.querySelector('input[name="komu-' + druh + '"]:checked'); return x ? x.value : "senior"; }
+document.querySelectorAll(".komu input").forEach((i) => {
+  try { if (localStorage.getItem("jsmetu-komu") === i.value) i.checked = true; } catch (e) { }
+  i.addEventListener("change", () => {
+    try { localStorage.setItem("jsmetu-komu", i.value); } catch (e) { }
+    document.querySelectorAll('.komu input[value="' + i.value + '"]').forEach((x) => { x.checked = true; });
+  });
+});
+async function nahledFotky(blob) {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  for (const q of [0.7, 0.5, 0.35]) { const u = c.toDataURL("image/jpeg", q); if (u.length < 40000) return u; }
+  return "";
+}
+async function sdiletRodine(druh, popis, soubor) {
+  try {
+    if (!rodKlic) await zedNacist();
+    if (!rodKlic) return false;
+    const zprava = { t: popis, k: druh };
+    if (soubor) { try { zprava.n = await nahledFotky(soubor); } catch (e) { } }
+    const { j } = await zedPost("zedposlat", { sifra: await zasifrovatZpravu(zprava) });
+    if (j.ok) { zedNacist(); return true; }
+  } catch (e) { }
+  return false;
+}
 async function poslat(fd, el, tlacitko, zprava) {
   tlacitko.disabled = true; stav(el, zprava || "Posílám…", true);
   try {
     const r = await fetch(zaklad + "/poslat", { method: "POST", body: fd });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { stav(el, "✓ Odesláno. Na telefonu se to ukáže do 15 minut.", true); nacist(); return true; }
+    if (r.ok && j.ok) {
+      stav(el, "✓ Odesláno. Na telefonu se to ukáže do 15 minut.", true); nacist();
+      const druh = String(fd.get("druh") || "");
+      if (komuVolba(druh) === "rodina") {
+        const ok = await sdiletRodine(druh, String(fd.get("popis") || ""), druh === "foto" ? fd.get("soubor") : null);
+        if (ok) stav(el, "✓ Odesláno " + KOMU + " a kopie do Mezi námi.", true);
+        else stav(el, "✓ " + KOMU.charAt(0).toUpperCase() + KOMU.slice(1) + " odesláno. Do Mezi námi ne: nástěnka tady ještě není odemčená (ťukněte na dlaždici Mezi námi).", false);
+      }
+      return true;
+    }
     const proc = { velke: "Soubor je moc velký.", typ: "Tento druh souboru neumím poslat.", moc: "Dnes už odešlo moc věcí, zkuste to zítra." }[j.chyba];
     stav(el, proc || "Nepodařilo se odeslat, zkuste to znovu.", false);
   } catch (e) { stav(el, "Není připojení k internetu, zkuste to znovu.", false); }
@@ -1236,15 +1290,16 @@ async function rozbalit(zabaleny) {
   const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: zb64(iv) }, k, zb64(c));
   return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
 }
-async function zasifrovat(text) {
+async function zasifrovat(text) { return zasifrovatZpravu({ t: text }); }
+async function zasifrovatZpravu(o) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: TE.encode(SCHRANKA) }, rodKlic, TE.encode(JSON.stringify({ t: text })));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: TE.encode(SCHRANKA) }, rodKlic, TE.encode(JSON.stringify(o)));
   return b64(iv) + "." + b64(c);
 }
 async function desifrovat(sifra) {
   const [iv, c] = sifra.split(".");
   const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: zb64(iv), additionalData: TE.encode(SCHRANKA) }, rodKlic, zb64(c));
-  return JSON.parse(TD.decode(p)).t;
+  return JSON.parse(TD.decode(p));
 }
 function popisZarizeni() {
   const ua = navigator.userAgent;
@@ -1317,8 +1372,18 @@ async function zedNacist(hloubka) {
       if (z.druh === "text") {
         hlava.textContent = (z.moje ? "Vy" : z.od) + " · " + kdy(z.cas);
         const t = document.createElement("div");
-        try { t.textContent = await desifrovat(z.sifra); } catch (e) { t.textContent = "(tento vzkaz nejde přečíst)"; t.className = "muted"; }
-        li.appendChild(hlava); li.appendChild(t);
+        li.appendChild(hlava);
+        try {
+          const o = await desifrovat(z.sifra);
+          // Kopie toho, co šlo seniorovi: nadpis, popisek, u fotky malý náhled
+          const CO_KOPIE = { foto: "📷 fotku", video: "🎬 video", hlas: "🎤 hlasový vzkaz", text: "✍️ vzkaz" };
+          if (o.k && CO_KOPIE[o.k]) {
+            const h = document.createElement("b"); h.textContent = "Poslal(a) " + KOMU + " " + CO_KOPIE[o.k] + (o.t ? ":" : ""); li.appendChild(h);
+          }
+          t.textContent = o.t || "";
+          li.appendChild(t);
+          if (typeof o.n === "string" && o.n.startsWith("data:image/jpeg;base64,")) { const im = document.createElement("img"); im.src = o.n; im.alt = ""; li.appendChild(im); }
+        } catch (e) { t.textContent = "(tento vzkaz nejde přečíst)"; t.className = "muted"; li.appendChild(t); }
       } else if (z.druh === "zalozeno") {
         li.textContent = "🔒 " + z.od + " založil(a) nástěnku · " + kdy(z.cas);
       } else {
