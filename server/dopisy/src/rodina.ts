@@ -44,6 +44,7 @@ const VEREJNY = /^[A-Za-z0-9_-]{87}$/;
 const ZABALENY = /^[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{40,80}$/;
 const SIFRA = /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{20,60000}$/;
 const OTISK = /^[0-9a-f]{32}$/;
+const CESTA_RODINY = /^\/r\/([A-Za-z0-9_-]{16,64})\/([A-Za-z0-9_-]{16,64})$/;
 
 export type ZedStav = {
   otisk: string | null;
@@ -291,6 +292,26 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
   }
 
   /** Nové vzkazy na nástěnce od ostatních od chvíle, kdy tenhle člověk naposledy otevřel stránku. */
+  // ---------- Rozcestí (jedna ikona Jsme tu): seznam odkazů na blízké, uložený pod tajným číslem ikony ----------
+  // Stejná třída, jiná instance (jméno „rozcesti:<h>“). Díky tomu se nový blízký otevřený v Safari objeví
+  // i v ikoně na ploše iPhonu, která má jinou paměť než Safari (Staňa 11. 12.: nechce nic kopírovat).
+  private tabRozcesti() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS rozcesti (cesta TEXT PRIMARY KEY, cas INTEGER)`);
+  }
+  async rozcestiPridat(cesta: string): Promise<void> {
+    this.tabRozcesti();
+    this.sql.exec(`INSERT OR REPLACE INTO rozcesti (cesta, cas) VALUES (?, ?)`, cesta, Date.now());
+    this.sql.exec(`DELETE FROM rozcesti WHERE cesta NOT IN (SELECT cesta FROM rozcesti ORDER BY cas DESC LIMIT 20)`);
+  }
+  async rozcestiOdebrat(cesta: string): Promise<void> {
+    this.tabRozcesti();
+    this.sql.exec(`DELETE FROM rozcesti WHERE cesta = ?`, cesta);
+  }
+  async rozcestiSeznam(): Promise<string[]> {
+    this.tabRozcesti();
+    return this.sql.exec<{ cesta: string }>(`SELECT cesta FROM rozcesti ORDER BY cas`).toArray().map((r) => r.cesta);
+  }
+
   async noveZed(klic: string): Promise<{ n: number; od: string }> {
     const kdy = Number(this.meta("otevreno_" + klic) ?? "0") || 0;
     const r = this.sql.exec<{ od: string }>(`SELECT od FROM zed WHERE cas > ? AND druh = 'text' AND klic != ? ORDER BY seq DESC`, kdy, klic).toArray();
@@ -436,9 +457,28 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   if (cesta === "/jsme-tu" && req.method === "GET") {
     return new Response(ROZCESTI, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
+  if (cesta === "/jsme-tu/seznam" && req.method === "GET") {
+    const h = url.searchParams.get("h") ?? "";
+    if (!ID.test(h)) return json({ ok: false, chyba: "h" }, 400);
+    return json({ ok: true, cesty: await schranka(env, "rozcesti:" + h).rozcestiSeznam() });
+  }
+  if ((cesta === "/jsme-tu/pridat" || cesta === "/jsme-tu/odebrat") && req.method === "POST") {
+    if (Number(req.headers.get("content-length") ?? "0") > 2000) return json({ ok: false }, 413);
+    const v = (await req.json().catch(() => ({}))) as { h?: unknown; cesta?: unknown };
+    const h = typeof v.h === "string" ? v.h : "";
+    const c = typeof v.cesta === "string" ? CESTA_RODINY.exec(v.cesta) : null;
+    if (!ID.test(h) || !c) return json({ ok: false }, 400);
+    const r = schranka(env, "rozcesti:" + h);
+    if (cesta === "/jsme-tu/odebrat") { await r.rozcestiOdebrat(c[0]); return json({ ok: true }); }
+    // Přidat jde jen platný odkaz (člověk z rodiny v té schránce opravdu je)
+    if (!(await schranka(env, c[1]).clen(c[2]))) return json({ ok: false, chyba: "neplatny" }, 404);
+    await r.rozcestiPridat(c[0]);
+    return json({ ok: true });
+  }
   if (cesta === "/jsme-tu/manifest" && req.method === "GET") {
     return new Response(JSON.stringify({
-      id: "/jsme-tu", name: "Jsme tu", short_name: "Jsme tu", lang: "cs", start_url: "/jsme-tu", scope: "/", display: "standalone",
+      id: "/jsme-tu", name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
+      start_url: "/jsme-tu" + (ID.test(url.searchParams.get("h") ?? "") ? `?h=${url.searchParams.get("h")}` : ""), scope: "/", display: "standalone",
       background_color: "#EEF2FA", theme_color: "#0136AE",
       icons: [
         { src: "/ikona/jsme-tu-192.png?v=4", sizes: "192x192", type: "image/png", purpose: "any maskable" },
@@ -489,7 +529,8 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     // ikona s dlaždicemi Babička, Děda… Odkaz na tuhle stránku si ikona při prvním spuštění sama přidá.
     return new Response(JSON.stringify({
       id: "/jsme-tu", name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
-      start_url: `/jsme-tu?pridat=${encodeURIComponent(`/r/${s}/${klic}`)}`, scope: "/", display: "standalone",
+      start_url: `/jsme-tu?pridat=${encodeURIComponent(`/r/${s}/${klic}`)}` + (ID.test(url.searchParams.get("h") ?? "") ? `&h=${url.searchParams.get("h")}` : ""),
+      scope: "/", display: "standalone",
       background_color: "#EEF2FA", theme_color: "#0136AE",
       icons: [
         { src: "/ikona/jsme-tu-192.png?v=4", sizes: "192x192", type: "image/png", purpose: "any maskable" },
@@ -796,9 +837,10 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <button class="zpet">⬅ Zpět</button>
 <div class="card" id="pridatDoIkony" hidden>
   <h2>📲 Už máte ikonu Jsme tu?</h2>
-  <p>Pak si tohohle blízkého přidejte do ní, ať nemáte víc ikon:</p>
-  <ol><li>Ťukněte na <b>Kopírovat odkaz</b>.</li><li>Otevřete ikonu <b>Jsme tu</b> na ploše.</li><li>Ťukněte na <b>➕ Přidat blízkého</b> a pak na <b>Vložit odkaz</b>.</li></ol>
-  <button id="kopirovat">Kopírovat odkaz</button><p class="stav" id="kopirovatStav"></p>
+  <p>Pak už nic nedělejte a zavřete to. Až otevřete ikonu Jsme tu, bude tam {{KDO_JE}} jako nová dlaždice.</p>
+  <details><summary class="muted">Neobjevil se tam?</summary>
+  <ol><li>Ťukněte na <b>Kopírovat odkaz</b>.</li><li>Otevřete ikonu <b>Jsme tu</b>, ťukněte na <b>➕ Přidat blízkého</b> a pak na <b>Vložit odkaz</b>.</li></ol>
+  <button class="sec" id="kopirovat">Kopírovat odkaz</button><p class="stav" id="kopirovatStav"></p></details>
 </div>
 <div class="card" id="ulozit">
   <h2>📌 Uložit na plochu</h2>
@@ -928,6 +970,22 @@ async function poslat(fd, el, tlacitko, zprava) {
 }
 
 // Jedna ikona pro všechny blízké: stránka se zapíše do seznamu v telefonu (rozcestí /jsme-tu ho ukáže jako dlaždice)
+// a na server pod tajné číslo ikony (h). Ikona na ploše iPhonu má jinou paměť než Safari, ale číslo h si nese
+// v adrese, takže nového blízkého otevřeného v Safari uvidí sama, bez kopírování.
+function rozcestiH() {
+  let h = null;
+  try { h = localStorage.getItem("jsmetu-h"); } catch (e) { }
+  if (!h || !/^[A-Za-z0-9_-]{16,64}$/.test(h)) {
+    h = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+    try { localStorage.setItem("jsmetu-h", h); } catch (e) { }
+  }
+  return h;
+}
+try {
+  const h = rozcestiH();
+  document.querySelector('link[rel="manifest"]').href = zaklad + "/manifest?h=" + h;
+  fetch("/jsme-tu/pridat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ h, cesta: zaklad }) }).catch(() => {});
+} catch (e) { }
 try {
   const sez = JSON.parse(localStorage.getItem("jsmetu-seznam") || "[]").filter((x) => x && x.cesta !== zaklad);
   sez.push({ cesta: zaklad, jmeno: {{KDO_JE_VELKE_JSON}}, cas: Date.now() });
@@ -1491,6 +1549,29 @@ const CESTA = /\\/r\\/[A-Za-z0-9_-]{16,64}\\/[A-Za-z0-9_-]{16,64}/;
 const IKONA = { "Babička": "👵", "Děda": "👴", "Mamka": "👩", "Taťka": "👨" };
 function seznam() { try { return JSON.parse(localStorage.getItem("jsmetu-seznam") || "[]").filter((x) => x && CESTA.test(x.cesta)); } catch (e) { return []; } }
 function ulozit(sez) { try { localStorage.setItem("jsmetu-seznam", JSON.stringify(sez)); } catch (e) { } }
+// Tajné číslo téhle ikony (h): přijde v adrese ikony, jinak z paměti, jinak nové
+const H = (() => {
+  const ok = (x) => x && /^[A-Za-z0-9_-]{16,64}$/.test(x);
+  let h = new URLSearchParams(location.search).get("h");
+  if (!ok(h)) { try { h = localStorage.getItem("jsmetu-h"); } catch (e) { } }
+  if (!ok(h)) h = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+  try { localStorage.setItem("jsmetu-h", h); } catch (e) { }
+  return h;
+})();
+document.querySelector('link[rel="manifest"]').href = "/jsme-tu/manifest?h=" + H;
+const serverPost = (co, cesta) => fetch("/jsme-tu/" + co, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ h: H, cesta }) }).catch(() => {});
+// Sloučit seznam ze serveru (blízcí otevření třeba v Safari) se seznamem v téhle ikoně
+async function sloucit() {
+  try {
+    const j = await (await fetch("/jsme-tu/seznam?h=" + encodeURIComponent(H), { cache: "no-store" })).json();
+    if (!j.ok) return;
+    const sez = seznam(), mam = new Set(sez.map((x) => x.cesta));
+    for (const c of j.cesty) if (!mam.has(c)) sez.push({ cesta: c, jmeno: "…", cas: Date.now() });
+    const naServeru = new Set(j.cesty);
+    for (const x of sez) if (!naServeru.has(x.cesta)) serverPost("pridat", x.cesta);
+    ulozit(sez);
+  } catch (e) { }
+}
 let upravy = false;
 async function pridat(text) {
   const m = CESTA.exec(text || ""); if (!m) return "Tohle není odkaz Jsme tu. Zkopírujte celý odkaz z SMS.";
@@ -1498,6 +1579,7 @@ async function pridat(text) {
     const j = await (await fetch(m[0] + "/stav", { cache: "no-store" })).json();
     if (!j.ok) throw 0;
     const sez = seznam().filter((x) => x.cesta !== m[0]); sez.push({ cesta: m[0], jmeno: j.kdo || "Váš blízký", cas: Date.now() }); ulozit(sez);
+    serverPost("pridat", m[0]);
     return "";
   } catch (e) { return "Tento odkaz už neplatí, nebo není internet. Požádejte o nový odkaz (na telefonu blízkého: Pro rodinu, Od rodiny, Poslat odkaz znovu)."; }
 }
@@ -1511,14 +1593,14 @@ async function vykreslit() {
     a.append(ik, b, n);
     if (upravy) {
       const del = document.createElement("small"); del.textContent = "✕ Odebrat z ikony"; del.className = "odebrat"; a.appendChild(del);
-      a.addEventListener("click", (e) => { e.preventDefault(); ulozit(seznam().filter((y) => y.cesta !== x.cesta)); vykreslit(); });
+      a.addEventListener("click", (e) => { e.preventDefault(); ulozit(seznam().filter((y) => y.cesta !== x.cesta)); serverPost("odebrat", x.cesta); vykreslit(); });
     } else {
       a.addEventListener("click", () => { try { sessionStorage.setItem("jsmetu-rozcesti", "1"); } catch (e) { } });
     }
     box.appendChild(a);
     fetch(x.cesta + "/stav", { cache: "no-store" }).then((r) => r.json()).then((j) => {
       const k = (j.nove || 0) + (j.zed || 0); if (k) { n.textContent = k > 9 ? "9+" : String(k); n.hidden = false; }
-      if (j.kdo && j.kdo !== x.jmeno) { b.textContent = j.kdo; ulozit(seznam().map((y) => y.cesta === x.cesta ? Object.assign(y, { jmeno: j.kdo }) : y)); }
+      if (j.kdo && j.kdo !== x.jmeno) { b.textContent = j.kdo; ik.textContent = IKONA[j.kdo] || "🧡"; ulozit(seznam().map((y) => y.cesta === x.cesta ? Object.assign(y, { jmeno: j.kdo }) : y)); }
     }).catch(() => {});
   }
   const p = document.createElement("a"); p.className = "dl"; p.href = "#pridat";
@@ -1542,11 +1624,13 @@ $("vlozit").addEventListener("click", async () => {
   catch (e) { stav($("pridatStav"), "Vložit to nejde. Podržte prst v políčku níž a dejte Vložit.", false); }
 });
 $("pridatRucne").addEventListener("click", async () => hotovo(await pridat($("odkaz").value)));
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !upravy && location.hash !== "#pridat") vykreslit(); });
+document.addEventListener("visibilitychange", async () => { if (!document.hidden && !upravy && location.hash !== "#pridat") { await sloucit(); vykreslit(); } });
 (async () => {
   // Ikona přidaná ze stránky blízkého si jeho odkaz přinese v adrese (?pridat=…)
   const novy = new URLSearchParams(location.search).get("pridat");
-  if (novy) { await pridat(novy); history.replaceState(null, "", "/jsme-tu" + location.hash); }
+  if (novy) await pridat(novy);
+  history.replaceState(null, "", "/jsme-tu?h=" + H + location.hash);
+  await sloucit();
   ukazat();
 })();
 </script></body></html>`;
