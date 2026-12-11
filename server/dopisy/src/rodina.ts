@@ -11,6 +11,9 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { IKONA_180, IKONA_192, IKONA_512 } from "./ikony";
+// Knihovna Mediabunny (MPL-2.0, beze změny): převod videa v prohlížeči přes WebCodecs, snímek po snímku
+// @ts-ignore: soubor se načte jako text (pravidlo v wrangler.jsonc)
+import MEDIABUNNY from "../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs";
 
 export interface RodinaEnv {
   POSTARANO_KLIC: string;
@@ -409,6 +412,13 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       return json({ ok: true });
     }
     return json({ ok: false, chyba: "neznama-adresa" }, 404);
+  }
+
+  // ---------- Knihovna pro převod videa (načte se jen při posílání videa) ----------
+  if (cesta === "/knihovna/mediabunny-1.66.7.mjs" && req.method === "GET") {
+    return new Response(MEDIABUNNY, { headers: {
+      "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=31536000, immutable",
+    } });
   }
 
   // ---------- Ikonka „Jsme tu“ pro plochu telefonu ----------
@@ -908,9 +918,47 @@ function delkaVidea(url) {
   });
 }
 function umiZmensit() {
-  return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && (window.AudioContext || window.webkitAudioContext));
+  return umiWebCodecs() || !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && (window.AudioContext || window.webkitAudioContext));
 }
+// Převod přes WebCodecs (Mediabunny): video se čte snímek po snímku, ne přehráváním na obrazovce,
+// takže výsledek má pravidelných 30 snímků za vteřinu a nic se nevynechá ani nezdvojí.
+// Výstup MP4 / H.264 nejvýš 960 bodů, otočení zapečené do obrazu: to přehraje plynule i starý Android.
+// Staré kreslení přes plátno (zmensitPrehranim) zůstává jen pro prohlížeče bez WebCodecs.
+function umiWebCodecs() { return !!(window.VideoEncoder && window.VideoDecoder && window.VideoFrame); }
 async function zmensit(soubor, el) {
+  if (umiWebCodecs()) {
+    try { return await zmensitWebCodecs(soubor, el); }
+    catch (e) { console.warn("WebCodecs převod nevyšel, zkouším přehráváním", e); }
+  }
+  return zmensitPrehranim(soubor, el);
+}
+async function zmensitWebCodecs(soubor, el) {
+  const MB = await import(location.origin + "/knihovna/mediabunny-1.66.7.mjs");
+  const input = new MB.Input({ source: new MB.BlobSource(soubor), formats: MB.ALL_FORMATS });
+  const target = new MB.BufferTarget();
+  const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+  const mamZvuk = (await input.getAudioTracks()).length > 0;
+  const delka = await input.computeDuration().catch(() => VIDEO_DELKA);
+  const conv = await MB.Conversion.init({
+    input, output, tracks: "primary", showWarnings: false,
+    trim: { start: 0, end: Math.min(delka || VIDEO_DELKA, VIDEO_DELKA) },
+    video: async (t) => {
+      const w = await t.getDisplayWidth(), h = await t.getDisplayHeight();
+      const k = Math.min(1, 960 / Math.max(w || 960, h || 540));
+      return { width: Math.round(w * k / 2) * 2, height: Math.round(h * k / 2) * 2, fit: "contain",
+        codec: "avc", bitrate: 1500000, frameRate: 30, keyFrameInterval: 2,
+        forceTranscode: true, allowTransformationMetadata: false };
+    },
+    audio: { codec: "aac" }, // zvuk z iPhonu (AAC) se jen zkopíruje, jiný se převede
+  });
+  if (!conv.isValid) throw new Error("nelze: " + conv.discardedTracks.map((d) => d.reason).join(","));
+  // Bez zvuku video neposílat, radši zkusit starou cestu
+  if (mamZvuk && conv.discardedTracks.some((d) => d.track.type === "audio")) throw new Error("zvuk nejde převést");
+  conv.onProgress = (p) => stav(el, "Zmenšuji video… " + Math.min(100, Math.round(100 * p)) + " %", true);
+  await conv.execute();
+  return new Blob([target.buffer], { type: "video/mp4" });
+}
+async function zmensitPrehranim(soubor, el) {
   const url = URL.createObjectURL(soubor);
   const v = document.createElement("video"); v.playsInline = true; v.src = url;
   await new Promise((ok, chyba) => { v.onloadedmetadata = ok; v.onerror = chyba; });
@@ -919,8 +967,7 @@ async function zmensit(soubor, el) {
   const c = document.createElement("canvas");
   c.width = Math.round((v.videoWidth || 1280) * k / 2) * 2; c.height = Math.round((v.videoHeight || 720) * k / 2) * 2;
   const g = c.getContext("2d");
-  // Bez pevných 30 snímků: do videa jde každý opravdu nakreslený snímek, nic se nezdvojí ani nevynechá (to cukalo)
-  const proud = c.captureStream();
+  const proud = c.captureStream(30);
   const Ctx = window.AudioContext || window.webkitAudioContext;
   const ctx = new Ctx();
   try {
@@ -928,8 +975,7 @@ async function zmensit(soubor, el) {
     zdroj.connect(cil); // do reproduktoru ne, zmenšuje se potichu
     cil.stream.getAudioTracks().forEach((t) => proud.addTrack(t));
   } catch (e) { }
-  // Nejdřív MP4 (H.264): to umí každý Android přehrát hardwarově a plynule. WebM (VP8) se na starších telefonech sekalo.
-  const typ = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  const typ = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4;codecs=avc1,mp4a", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
   const r = new MediaRecorder(proud, Object.assign({ videoBitsPerSecond: 1500000, audioBitsPerSecond: 64000 }, typ ? { mimeType: typ } : {}));
   const casti = [];
   r.ondataavailable = (e) => { if (e.data.size) casti.push(e.data); };
@@ -962,7 +1008,7 @@ $("video").addEventListener("change", async () => {
   const typOk = VIDEO_TYPY.includes((f.type || "").split(";")[0].toLowerCase());
   // Video z iPhonu (.mov) bývá v HEVC/HDR, které starší Android přehrává trhaně: vždycky převést
   const zIphonu = (f.type || "").toLowerCase().startsWith("video/quicktime");
-  const potrebaZmensit = f.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk || (zIphonu && umiZmensit());
+  const potrebaZmensit = f.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk || ((zIphonu || umiWebCodecs()) && umiZmensit());
   if (potrebaZmensit && !umiZmensit() && (f.size > VIDEO_MAX || !typOk)) {
     video = null; stav($("videoStav"), "Video je moc velké a tento prohlížeč ho neumí zmenšit. Zkuste kratší video nebo prohlížeč Chrome.", false); return;
   }
@@ -975,7 +1021,8 @@ $("videoPoslat").addEventListener("click", async () => {
   let soubor = video, jmeno = video.name || "video";
   const typOk = VIDEO_TYPY.includes((video.type || "").split(";")[0].toLowerCase());
   const zIphonu = (video.type || "").toLowerCase().startsWith("video/quicktime");
-  if ((video.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk || zIphonu) && umiZmensit()) {
+  // S WebCodecs převést vždycky: babiččin telefon pak dostane jednotné, plynulé MP4
+  if ((video.size > VIDEO_RYCHLE || videoDelka > VIDEO_DELKA + 2 || !typOk || zIphonu || umiWebCodecs()) && umiZmensit()) {
     try {
       $("videoNahled").pause();
       soubor = await zmensit(video, $("videoStav"));
