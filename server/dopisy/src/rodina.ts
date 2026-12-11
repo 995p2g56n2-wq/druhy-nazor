@@ -432,6 +432,21 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     }
   }
 
+  // ---------- Jedna ikona Jsme tu pro všechny blízké: dlaždice Babička, Děda… ----------
+  if (cesta === "/jsme-tu" && req.method === "GET") {
+    return new Response(ROZCESTI, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  }
+  if (cesta === "/jsme-tu/manifest" && req.method === "GET") {
+    return new Response(JSON.stringify({
+      id: "/jsme-tu", name: "Jsme tu", short_name: "Jsme tu", lang: "cs", start_url: "/jsme-tu", scope: "/", display: "standalone",
+      background_color: "#EEF2FA", theme_color: "#0136AE",
+      icons: [
+        { src: "/ikona/jsme-tu-192.png?v=4", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: "/ikona/jsme-tu-512.png?v=4", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      ],
+    }), { headers: { "content-type": "application/manifest+json", "cache-control": "no-store" } });
+  }
+
   // ---------- Stránka pro rodinu: /r/<schránka>/<klíč člověka z rodiny> ----------
   const m = /^\/r\/([A-Za-z0-9_-]{16,64})\/([A-Za-z0-9_-]{16,64})(\/[a-z]+)?$/.exec(cesta);
   if (!m) return null;
@@ -463,17 +478,18 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe)).replaceAll("{{KOMU}}", esc(komu)).replaceAll("{{KOMU_JSON}}", JSON.stringify(komu).replace(/</g, "\\u003c"))
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe)).replaceAll("{{KOMU}}", esc(komu)).replaceAll("{{KDO_JE_VELKE_JSON}}", JSON.stringify(kdoJe)).replaceAll("{{KOMU_JSON}}", JSON.stringify(komu).replace(/</g, "\\u003c"))
       .replaceAll("{{UVOD_SCHOVANO}}", (await box.uvodSchovano(klic)) ? "true" : "false");
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
     });
   }
   if (akce === "/manifest" && req.method === "GET") {
-    // Aby Android po „Přidat na plochu“ ukázal název Jsme tu a svoji ikonku.
+    // Jedna ikona Jsme tu pro všechny blízké (Staňa 11. 12.): po „Přidat na plochu“ vznikne společná
+    // ikona s dlaždicemi Babička, Děda… Odkaz na tuhle stránku si ikona při prvním spuštění sama přidá.
     return new Response(JSON.stringify({
-      name: nazevIkony(kdo.senior), short_name: nazevIkony(kdo.senior), lang: "cs",
-      start_url: `/r/${s}/${klic}`, scope: `/r/${s}/${klic}`, display: "standalone",
+      id: "/jsme-tu", name: "Jsme tu", short_name: "Jsme tu", lang: "cs",
+      start_url: `/jsme-tu?pridat=${encodeURIComponent(`/r/${s}/${klic}`)}`, scope: "/", display: "standalone",
       background_color: "#EEF2FA", theme_color: "#0136AE",
       icons: [
         { src: "/ikona/jsme-tu-192.png?v=4", sizes: "192x192", type: "image/png", purpose: "any maskable" },
@@ -506,7 +522,8 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const zed = await box.noveZed(klic);
     if (url.searchParams.get("otevreno") === "1") await box.otevreno(klic);
     const p = await box.posledni();
-    return json({ ok: true, telefon: await box.telefonNaposledy(), nove: await box.noveSrdce(klic), zed: zed.n, zedOd: zed.od,
+    return json({ ok: true, kdo: Object.hasOwn(DATIV, kdo.senior) ? kdo.senior : "Váš blízký",
+      telefon: await box.telefonNaposledy(), nove: await box.noveSrdce(klic), zed: zed.n, zedOd: zed.od,
       polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
   }
   if (akce === "/zed" && req.method === "GET") {
@@ -645,7 +662,7 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 a.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
 a.dl:active{background:var(--line)}a.dl .ik{font-size:40px;line-height:1.15}a.dl b{font-size:22px;line-height:1.2}a.dl small{font-size:15px;color:var(--muted)}
 a.dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}`;
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -654,10 +671,11 @@ const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="ut
 <p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="{{IKONA}}"><meta name="application-name" content="{{IKONA}}"><meta name="theme-color" content="#0136AE">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <div id="domu">
+<a class="vsichni" id="vsichni" href="/jsme-tu" hidden>⬅ Všichni blízcí</a>
 <h1>{{NADPIS}}</h1>
 <div class="card srdce" id="ticho" hidden><b>⚠️ Telefon {{GEN_TEL}} se už <span id="tichoDny"></span> nepřipojil.</b>
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
@@ -776,6 +794,12 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 </section>
 <section class="obr" id="o-ulozit" hidden>
 <button class="zpet">⬅ Zpět</button>
+<div class="card" id="pridatDoIkony" hidden>
+  <h2>📲 Už máte ikonu Jsme tu?</h2>
+  <p>Pak si tohohle blízkého přidejte do ní, ať nemáte víc ikon:</p>
+  <ol><li>Ťukněte na <b>Kopírovat odkaz</b>.</li><li>Otevřete ikonu <b>Jsme tu</b> na ploše.</li><li>Ťukněte na <b>➕ Přidat blízkého</b> a pak na <b>Vložit odkaz</b>.</li></ol>
+  <button id="kopirovat">Kopírovat odkaz</button><p class="stav" id="kopirovatStav"></p>
+</div>
 <div class="card" id="ulozit">
   <h2>📌 Uložit na plochu</h2>
   <p class="muted">Ať ji příště nemusíte hledat v SMS. Stačí jednou, zabere to chvilku.</p>
@@ -903,9 +927,22 @@ async function poslat(fd, el, tlacitko, zprava) {
   tlacitko.disabled = false; return false;
 }
 
+// Jedna ikona pro všechny blízké: stránka se zapíše do seznamu v telefonu (rozcestí /jsme-tu ho ukáže jako dlaždice)
+try {
+  const sez = JSON.parse(localStorage.getItem("jsmetu-seznam") || "[]").filter((x) => x && x.cesta !== zaklad);
+  sez.push({ cesta: zaklad, jmeno: {{KDO_JE_VELKE_JSON}}, cas: Date.now() });
+  localStorage.setItem("jsmetu-seznam", JSON.stringify(sez.slice(-12)));
+  if (sez.length > 1 || new URLSearchParams(location.search).get("z") === "rozcesti") sessionStorage.setItem("jsmetu-rozcesti", "1");
+  if (sessionStorage.getItem("jsmetu-rozcesti") === "1") $("vsichni").hidden = false;
+} catch (e) { }
 // Návod k uložení: na začátku otevřený. Když je stránka už spuštěná z plochy, jen zavřený nadpis.
 // Spuštěná z plochy: krok a návod „uložte na plochu“ vůbec neukazovat (Staňa 7. 12.: už to na ploše mám).
 const zPlochy = !!(window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+if (!zPlochy && /iPhone|iPad|iPod/.test(navigator.userAgent)) $("pridatDoIkony").hidden = false;
+$("kopirovat").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(location.origin + zaklad); stav($("kopirovatStav"), "✓ Zkopírováno. Teď otevřete ikonu Jsme tu.", true); }
+  catch (e) { stav($("kopirovatStav"), "Nepodařilo se. Podržte prst na odkazu v SMS a dejte Kopírovat.", false); }
+});
 if (zPlochy) { $("dlUlozit").hidden = true; document.querySelectorAll(".krok-ulozit").forEach((li) => { li.hidden = true; }); }
 // Úvodní kartu jde schovat; zůstane jen malý odkaz „Jak to funguje“, kterým se zase ukáže.
 const KLIC_UVOD = "jsmetu-uvod-schovano";
@@ -1421,6 +1458,97 @@ zedNacist();
 ukazat();
 setInterval(() => { if (!document.hidden) zedNacist(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) zedNacist(); });
+</script></body></html>`;
+
+
+/** Rozcestí: jedna ikona Jsme tu pro všechny blízké. Seznam odkazů je jen v tomhle telefonu (localStorage). */
+const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
+<link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
+<link rel="manifest" href="/jsme-tu/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
+<div id="domu">
+<h1>Jsme tu</h1>
+<p class="muted">Komu chcete něco poslat?</p>
+<div class="dlazdice" id="lide"></div>
+<button class="odkaz" id="upravit" hidden>Upravit seznam</button>
+</div>
+<section class="obr" id="o-pridat" hidden>
+<button class="zpet">⬅ Zpět</button>
+<div class="card"><h2>➕ Přidat blízkého</h2>
+<p>Odkaz vám přišel v SMS od aplikace Nebojím se (z telefonu babičky, dědy…).</p>
+<ol><li>V SMS podržte prst na odkazu a dejte <b>Kopírovat</b>.</li><li>Vraťte se sem a ťukněte na <b>Vložit odkaz</b>.</li></ol>
+<button id="vlozit">Vložit odkaz</button>
+<p class="muted">Nebo ho sem vložte ručně:</p>
+<input type="text" id="odkaz" placeholder="https://…/r/…" autocomplete="off">
+<button class="sec" id="pridatRucne">Přidat</button>
+<p class="stav" id="pridatStav"></p></div>
+</section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+function stav(el, text, ok) { el.textContent = text; el.className = "stav " + (ok ? "ok" : "chyba"); }
+const CESTA = /\\/r\\/[A-Za-z0-9_-]{16,64}\\/[A-Za-z0-9_-]{16,64}/;
+const IKONA = { "Babička": "👵", "Děda": "👴", "Mamka": "👩", "Taťka": "👨" };
+function seznam() { try { return JSON.parse(localStorage.getItem("jsmetu-seznam") || "[]").filter((x) => x && CESTA.test(x.cesta)); } catch (e) { return []; } }
+function ulozit(sez) { try { localStorage.setItem("jsmetu-seznam", JSON.stringify(sez)); } catch (e) { } }
+let upravy = false;
+async function pridat(text) {
+  const m = CESTA.exec(text || ""); if (!m) return "Tohle není odkaz Jsme tu. Zkopírujte celý odkaz z SMS.";
+  try {
+    const j = await (await fetch(m[0] + "/stav", { cache: "no-store" })).json();
+    if (!j.ok) throw 0;
+    const sez = seznam().filter((x) => x.cesta !== m[0]); sez.push({ cesta: m[0], jmeno: j.kdo || "Váš blízký", cas: Date.now() }); ulozit(sez);
+    return "";
+  } catch (e) { return "Tento odkaz už neplatí, nebo není internet. Požádejte o nový odkaz (na telefonu blízkého: Pro rodinu, Od rodiny, Poslat odkaz znovu)."; }
+}
+async function vykreslit() {
+  const sez = seznam(), box = $("lide"); box.innerHTML = "";
+  for (const x of sez) {
+    const a = document.createElement("a"); a.className = "dl"; a.href = x.cesta + "?z=rozcesti";
+    const ik = document.createElement("span"); ik.className = "ik"; ik.textContent = IKONA[x.jmeno] || "🧡";
+    const b = document.createElement("b"); b.textContent = x.jmeno;
+    const n = document.createElement("span"); n.className = "pocet"; n.hidden = true;
+    a.append(ik, b, n);
+    if (upravy) {
+      const del = document.createElement("small"); del.textContent = "✕ Odebrat z ikony"; del.className = "odebrat"; a.appendChild(del);
+      a.addEventListener("click", (e) => { e.preventDefault(); ulozit(seznam().filter((y) => y.cesta !== x.cesta)); vykreslit(); });
+    } else {
+      a.addEventListener("click", () => { try { sessionStorage.setItem("jsmetu-rozcesti", "1"); } catch (e) { } });
+    }
+    box.appendChild(a);
+    fetch(x.cesta + "/stav", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+      const k = (j.nove || 0) + (j.zed || 0); if (k) { n.textContent = k > 9 ? "9+" : String(k); n.hidden = false; }
+      if (j.kdo && j.kdo !== x.jmeno) { b.textContent = j.kdo; ulozit(seznam().map((y) => y.cesta === x.cesta ? Object.assign(y, { jmeno: j.kdo }) : y)); }
+    }).catch(() => {});
+  }
+  const p = document.createElement("a"); p.className = "dl"; p.href = "#pridat";
+  p.innerHTML = '<span class="ik">➕</span><b>Přidat blízkého</b>'; box.appendChild(p);
+  $("upravit").hidden = !sez.length; $("upravit").textContent = upravy ? "Hotovo" : "Upravit seznam";
+}
+function ukazat() {
+  const pr = location.hash === "#pridat";
+  $("o-pridat").hidden = !pr; $("domu").hidden = pr;
+  if (!pr) vykreslit();
+}
+window.addEventListener("hashchange", ukazat);
+document.querySelector("button.zpet").addEventListener("click", () => { history.replaceState(null, "", location.pathname); ukazat(); });
+$("upravit").addEventListener("click", () => { upravy = !upravy; vykreslit(); });
+async function hotovo(chyba) {
+  if (chyba) { stav($("pridatStav"), chyba, false); return; }
+  $("odkaz").value = ""; stav($("pridatStav"), "", true); history.replaceState(null, "", location.pathname); ukazat();
+}
+$("vlozit").addEventListener("click", async () => {
+  try { hotovo(await pridat(await navigator.clipboard.readText())); }
+  catch (e) { stav($("pridatStav"), "Vložit to nejde. Podržte prst v políčku níž a dejte Vložit.", false); }
+});
+$("pridatRucne").addEventListener("click", async () => hotovo(await pridat($("odkaz").value)));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !upravy && location.hash !== "#pridat") vykreslit(); });
+(async () => {
+  // Ikona přidaná ze stránky blízkého si jeho odkaz přinese v adrese (?pridat=…)
+  const novy = new URLSearchParams(location.search).get("pridat");
+  if (novy) { await pridat(novy); history.replaceState(null, "", "/jsme-tu" + location.hash); }
+  ukazat();
+})();
 </script></body></html>`;
 
 /** Upozornění se posílají jen skutečným push službám prohlížečů (Chrome, Firefox, Safari, Edge), nikam jinam. */
