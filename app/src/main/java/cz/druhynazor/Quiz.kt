@@ -166,6 +166,6 @@ object Quiz {
             .putLong("naposledy", System.currentTimeMillis()).apply()
     }
 
-    /** Kdy senior naposledy hrál (pro rodinu v Pro rodinu). */
+    /** Kdy senior naposledy hrál (pro rodinu v Nastavení). */
     fun lastPlayed(ctx: Context) = prefs(ctx).getLong("naposledy", 0L)
 }

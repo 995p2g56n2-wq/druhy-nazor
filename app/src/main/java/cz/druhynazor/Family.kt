@@ -94,7 +94,7 @@ object Family {
 
     private const val ACTION_SENT = "cz.druhynazor.SMS_ODESLANA"
 
-    /** Proč poslední SMS neodešla, lidsky (pro zkoušku v Pro rodinu). */
+    /** Proč poslední SMS neodešla, lidsky (pro zkoušku v Nastavení). */
     @Volatile var lastProblem: String? = null
 
     private fun problem(code: Int) = when (code) {

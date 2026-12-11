@@ -87,7 +87,7 @@ object Modules {
             "Připomene lék nahlas. Ťuknete Vzala jsem, a když ne, dozví se to rodina.", ready = true, more = false,
             co = "Připomene lék v pravý čas, nahlas a přes celou obrazovku.",
             jak = listOf(
-                "Rodina v Pro rodinu zadá lék a čas.",
+                "Rodina v Nastavení zadá lék a čas.",
                 "V ten čas telefon řekne: „Je čas na lék.“ Ťuknete na Vzala jsem.",
                 "Když neťuknete, připomíná to každých 5 minut. Po hodině dá vědět rodině."),
             rodina = "SMS jen tehdy, když lék do hodiny nepotvrdíte.",

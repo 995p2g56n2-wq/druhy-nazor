@@ -10,14 +10,14 @@ import android.util.Log
 import java.time.Instant
 import java.time.ZoneId
 
-/** Jeden lék: co a kdy. Zadává ho rodina v Pro rodinu, senior nic nepíše. */
+/** Jeden lék: co a kdy. Zadává ho rodina v Nastavení, senior nic nepíše. */
 data class Med(val id: String, val name: String, val hour: Int, val minute: Int) {
     val time: String get() = "%d:%02d".format(hour, minute)
 }
 
 /**
  * Pomocníci na zkoušku: Léky, Jsem v pořádku a Pomoc.
- * Každý jde v Pro rodinu jedním ťuknutím vypnout. Když se po zkoušení ukáže, že jsou zbyteční,
+ * Každý jde v Nastavení jedním ťuknutím vypnout. Když se po zkoušení ukáže, že jsou zbyteční,
  * stačí smazat Care*.kt, HelpActivity.kt a pár řádků v MainActivity a DruhyNazorActivity.
  *
  * Budíky: každý má klíč, třeba „m|<lék>|0“ (lék, krok 0 = připomenout v čas) nebo „c|2“
@@ -242,7 +242,7 @@ object Care {
 
     /**
      * Naplánovat všechno znovu. Volá se po zapnutí telefonu, po aktualizaci, při otevření aplikace
-     * a po každé změně v Pro rodinu. Dá se volat kolikrát chceme, nic se nezdvojí.
+     * a po každé změně v Nastavení. Dá se volat kolikrát chceme, nic se nezdvojí.
      */
     fun restore(ctx: Context) {
         val now = System.currentTimeMillis()
@@ -342,7 +342,7 @@ object Care {
         Family.sms(ctx, "Nebojím se: Na telefonu ${prefsMain.seniorGenitive} jsou na zkoušku 3 noví pomocníci. " +
             "Pomoc: červené tlačítko vám zavolá a pošle polohu. " +
             "Jsem v pořádku: v ${checkTime(ctx)} se zeptá, jak se má, a když do ${deadlineTime(ctx)} neodpoví, přijde vám SMS. " +
-            "Léky: připomene lék nahlas, když ho zadáte v Pro rodinu. Vypnout jde každý tamtéž.", maxParts = 3)
+            "Léky: připomene lék nahlas, když ho zadáte v Nastavení. Vypnout jde každý tamtéž.", maxParts = 3)
     }
 }
 

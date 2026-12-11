@@ -7,7 +7,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.Toast
 
-/** Karty v Pro rodinu pro pomocníky proti samotě a nudě: Od rodiny (a další přibydou). */
+/** Karty v Nastavení pro pomocníky proti samotě a nudě: Od rodiny (a další přibydou). */
 object FunUi {
 
     fun cards(a: Activity, into: android.widget.LinearLayout, onChanged: () -> Unit) {
