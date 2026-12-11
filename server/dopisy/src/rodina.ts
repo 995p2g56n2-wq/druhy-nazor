@@ -307,6 +307,14 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     this.tabRozcesti();
     this.sql.exec(`DELETE FROM rozcesti WHERE cesta = ?`, cesta);
   }
+  /** U člověka z rodiny si schránka blízkého pamatuje čísla ikon (h), pod kterými se jeho odkaz zapsal (nejvýš 5). */
+  async rozcestiClena(klic: string, h?: string): Promise<string[]> {
+    const k = "rozcesti_" + klic;
+    let hs: string[] = [];
+    try { hs = JSON.parse(this.meta(k) ?? "[]"); } catch { hs = []; }
+    if (h && !hs.includes(h)) { hs = [...hs, h].slice(-5); this.setMeta(k, JSON.stringify(hs)); }
+    return hs;
+  }
   async rozcestiSeznam(): Promise<string[]> {
     this.tabRozcesti();
     return this.sql.exec<{ cesta: string }>(`SELECT cesta FROM rozcesti ORDER BY cas`).toArray().map((r) => r.cesta);
@@ -473,6 +481,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     // Přidat jde jen platný odkaz (člověk z rodiny v té schránce opravdu je)
     if (!(await schranka(env, c[1]).clen(c[2]))) return json({ ok: false, chyba: "neplatny" }, 404);
     await r.rozcestiPridat(c[0]);
+    await schranka(env, c[1]).rozcestiClena(c[2], h);
     return json({ ok: true });
   }
   if (cesta === "/jsme-tu/manifest" && req.method === "GET") {
@@ -559,6 +568,9 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const ok = typeof v.endpoint === "string" && (await box.prihlasit(klic, v.endpoint));
     return json({ ok }, ok ? 200 : 400);
   }
+  // Pod jakým číslem ikony (h) je tenhle odkaz zapsaný: ikona na ploše si tak najde seznam ze Safari,
+  // i když jí iPhone při přidání na plochu nedal stejné číslo (Staňa 11. 12.: děda se v ikoně neobjevil)
+  if (akce === "/rozcesti" && req.method === "GET") return json({ ok: true, hs: await box.rozcestiClena(klic) });
   if (akce === "/stav" && req.method === "GET") {
     const zed = await box.noveZed(klic);
     if (url.searchParams.get("otevreno") === "1") await box.otevreno(klic);
@@ -1561,15 +1573,27 @@ const H = (() => {
 document.querySelector('link[rel="manifest"]').href = "/jsme-tu/manifest?h=" + H;
 const serverPost = (co, cesta) => fetch("/jsme-tu/" + co, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ h: H, cesta }) }).catch(() => {});
 // Sloučit seznam ze serveru (blízcí otevření třeba v Safari) se seznamem v téhle ikoně
+// Čísla ikony (h) se můžou lišit (Safari a ikona na ploše iPhonu mají každá svou paměť a iPhone nemusí
+// při přidání na plochu převzít číslo ze Safari). Proto se u každého známého odkazu zeptat, pod jakým
+// číslem je zapsaný, a sloučit seznamy ze všech těch čísel.
 async function sloucit() {
   try {
-    const j = await (await fetch("/jsme-tu/seznam?h=" + encodeURIComponent(H), { cache: "no-store" })).json();
-    if (!j.ok) return;
-    const sez = seznam(), mam = new Set(sez.map((x) => x.cesta));
-    for (const c of j.cesty) if (!mam.has(c)) sez.push({ cesta: c, jmeno: "…", cas: Date.now() });
-    const naServeru = new Set(j.cesty);
-    for (const x of sez) if (!naServeru.has(x.cesta)) serverPost("pridat", x.cesta);
-    ulozit(sez);
+    const hs = new Set([H]), hotova = new Set();
+    for (let kolo = 0; kolo < 3; kolo++) {
+      const sez = seznam(), mam = new Set(sez.map((x) => x.cesta));
+      await Promise.all(sez.map((x) => fetch(x.cesta + "/rozcesti", { cache: "no-store" }).then((r) => r.json()).then((j) => { for (const h of j.hs || []) hs.add(h); }).catch(() => {})));
+      let nove = false;
+      for (const h of hs) {
+        if (hotova.has(h)) continue; hotova.add(h);
+        const j = await (await fetch("/jsme-tu/seznam?h=" + encodeURIComponent(h), { cache: "no-store" })).json();
+        if (!j.ok) continue;
+        for (const c of j.cesty) if (!mam.has(c)) { sez.push({ cesta: c, jmeno: "…", cas: Date.now() }); mam.add(c); nove = true; }
+        // Vlastní číslo: zapsat všechny známé odkazy (tím se i u každého odkazu uloží číslo téhle ikony)
+        if (h === H) for (const x of sez) serverPost("pridat", x.cesta);
+      }
+      ulozit(sez);
+      if (!nove) break;
+    }
   } catch (e) { }
 }
 let upravy = false;
