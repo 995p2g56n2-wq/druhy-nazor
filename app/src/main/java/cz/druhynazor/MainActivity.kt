@@ -18,7 +18,7 @@ import cz.druhynazor.Ui.dp
  * 1. Zapnout ochranu  2. Komu dáme vědět  3. Jak vám říká  4. povolení  5. Hotovo.
  * Katalog pomocníků není, hotoví pomocníci jsou zapnutí sami.
  *
- * Úvodní obrazovka pro seniora: velký stav (zelená / oranžová), dlaždice Zprávy a malé tlačítko Pro rodinu.
+ * Úvodní obrazovka pro seniora: velký stav (zelená / oranžová), dlaždice Zprávy a malé tlačítko Nastavení.
  * Senior nic nenastavuje. Když něco nefunguje, rodina dostane SMS.
  */
 class MainActivity : Activity() {
@@ -203,7 +203,7 @@ class MainActivity : Activity() {
                 "Dopis přečte umělá inteligence, jen když s tím u dopisu souhlasíte. " +
                 "Léky, odpověď na Jak se máte a místo, kde jste, když zmáčknete Pomoc, dostane jen rodina v SMS. " +
                 "Fotky a vzkazy od rodiny leží 30 dní na našem serveru, pro počasí se posílá jen přibližné místo. " +
-                "Každého pomocníka jde vypnout v části Pro rodinu.",
+                "Každého pomocníka jde vypnout v části Nastavení.",
             16f, center = true, color = Ui.MUTED))
     }
 
@@ -270,7 +270,7 @@ class MainActivity : Activity() {
 
     /**
      * Zelená = všechno zapnuté. Hned další krok je zkouška s rodinou (Staňa 5. 12.: má být vidět hned,
-     * ne schovaná dole v Pro rodinu). Zkušební SMS zároveň rodině vysvětlí, o co jde.
+     * ne schovaná dole v Nastavení). Zkušební SMS zároveň rodině vysvětlí, o co jde.
      * Oranžová = něco chybí, jedním ťuknutím se dokončí.
      */
     private fun done(root: LinearLayout) {
@@ -559,7 +559,7 @@ class MainActivity : Activity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
         spacer(root, 24)
-        root.addView(Ui.button(this, "Pro rodinu", Ui.BG, Ui.MUTED, sp = 16f) {
+        root.addView(Ui.button(this, "⚙️ Nastavení", Ui.BG, Ui.MUTED, sp = 16f) {
             startActivity(Intent(this, DruhyNazorActivity::class.java))
         })
     }
@@ -665,7 +665,7 @@ class MainActivity : Activity() {
         if (now - prefs.setupAlertTime < DAY) return
         prefs.setupAlertTime = now
         Family.sms(this, "Nebojím se: Na telefonu ${prefs.seniorGenitive} není ochrana celá zapnutá. " +
-            "Až tam budete: „Nebojím se“, Pro rodinu, Dokončit nastavení.")
+            "Až tam budete: „Nebojím se“, Nastavení, Dokončit nastavení.")
     }
 
     /** Nový pomocník Dopisy: rodina to jednou dostane v SMS, senior nemusí nic vysvětlovat. */

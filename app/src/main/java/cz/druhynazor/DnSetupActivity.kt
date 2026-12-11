@@ -90,7 +90,7 @@ class DnSetupActivity : Activity() {
         Step("chats", "🟢", "WhatsApp a Messenger",
             "Budu hlídat i WhatsApp a Messenger.",
             "Ukáže se dlouhý seznam aplikací. V klidu v něm najděte „Nebojím se“, klidně posuňte prstem, zapněte přepínač vpravo a stiskněte Povolit.",
-            note = "Je-li přepínač šedý („Omezené nastavení“): Nastavení → Aplikace → „Nebojím se“ → ⋮ vpravo nahoře → Povolit omezená nastavení. Pak to zkuste znovu."),
+            note = "Je-li přepínač šedý („Omezené nastavení“): Nastavení telefonu → Aplikace → „Nebojím se“ → ⋮ vpravo nahoře → Povolit omezená nastavení. Pak to zkuste znovu."),
     ) }
 
     /** Kroky, které na začátku průvodce ještě nebyly hotové. */
@@ -391,7 +391,7 @@ class DnSetupActivity : Activity() {
         when (step.id) {
             "voice" -> Voice.fix(this)
             // Jen obálka na plochu. Schování původních Zpráv je mimo aplikaci, to udělá rodina
-            // později podle návodu v Pro rodinu (senior by se z plochy zpátky nevrátil).
+            // později podle návodu v Nastavení (senior by se z plochy zpátky nevrátil).
             "uklid" -> {
                 Prefs(this).envelopePinned = true
                 pinQueue.clear()
@@ -609,7 +609,7 @@ class DnSetupActivity : Activity() {
         // se svolením „overlay“ smí Postaráno otázku po hovoru otevřít rovnou.
         private val REQUIRED = listOf("perms", "sms", "calls", "overlay", "chats")
 
-        /** Lidské názvy kroků pro obrazovku Pro rodinu. */
+        /** Lidské názvy kroků pro obrazovku Nastavení. */
         private val TITLES = mapOf(
             "perms" to "Zprávy, hovory a upozornění",
             "sms" to "„Nebojím se“ jako aplikace na zprávy",

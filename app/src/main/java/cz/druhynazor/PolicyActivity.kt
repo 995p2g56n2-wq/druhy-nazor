@@ -6,7 +6,7 @@ import android.widget.ScrollView
 
 /**
  * Podrobné vysvětlení a Zásady ochrany osobních údajů (čl. 13 GDPR).
- * Otevírá se z obrazovky „Než začneme“ (před souhlasem) a z Pro rodinu.
+ * Otevírá se z obrazovky „Než začneme“ (před souhlasem) a z Nastavení.
  * Text je stejný jako návrh Zásad v dokumentu projektu. Místa [doplníme] čekají na údaje správce.
  */
 class PolicyActivity : SeniorActivity() {
@@ -60,10 +60,10 @@ class PolicyActivity : SeniorActivity() {
                 "Jak dlouho: v telefonech rodiny, dokud zprávu nesmažou.\n" +
                 "Právní důvod: váš souhlas (čl. 6 odst. 1 písm. a) GDPR), u léků výslovný souhlas, který dáváte zvlášť tlačítkem v Lécích (čl. 9 odst. 2 písm. a) GDPR). " +
                 "Souhlas můžete kdykoli odvolat odinstalováním, odebráním lidí z rodiny nebo vypnutím Léků, " +
-                "Jsem v pořádku a Pomoci v části Pro rodinu.",
+                "Jsem v pořádku a Pomoci v části Nastavení.",
 
             "4. Čtení dopisů umělou inteligencí" to
-                "Běžně se dopis čte jen v telefonu a nic se neposílá. Volbu Přesnější zapíná rodina v Pro rodinu " +
+                "Běžně se dopis čte jen v telefonu a nic se neposílá. Volbu Přesnější zapíná rodina v Nastavení " +
                 "a platí až po vašem souhlasu při dalším otevření Dopisu.\n" +
                 "Co: text vyfoceného dopisu, jak ho přečetl telefon. Fotka se neposílá. Rodná čísla telefon před odesláním " +
                 "nahradí slovy [rodné číslo]. Dopis může obsahovat i údaje o zdraví (třeba od pojišťovny).\n" +
@@ -74,7 +74,7 @@ class PolicyActivity : SeniorActivity() {
                 "Jak dlouho: u nás nikde. U společnosti Anthropic [doplníme po ověření podmínek]. " +
                 "Anthropic podle svých podmínek tyto texty nepoužívá k učení umělé inteligence [ověříme].\n" +
                 "Právní důvod: váš výslovný souhlas (čl. 6 odst. 1 písm. a) a čl. 9 odst. 2 písm. a) GDPR).\n\n" +
-                "Souhlas můžete kdykoli odvolat v části Pro rodinu, Čtení dopisů, volba Jen v telefonu.",
+                "Souhlas můžete kdykoli odvolat v části Nastavení, Čtení dopisů, volba Jen v telefonu.",
 
             "5. Seznamy podvodů" to
                 "Číslo nebo stránku, kterou rodina označí jako podvod, si telefon pamatuje sám a nikam ji neposílá.\n" +
@@ -101,7 +101,7 @@ class PolicyActivity : SeniorActivity() {
                 "Proč: aby vám rodina mohla posílat fotky, videa a vzkazy.\n" +
                 "Jak dlouho: 30 dní, pak se samy smažou, na serveru i v telefonu. Ve schránce je nejvýš 40 věcí.\n" +
                 "Právní důvod: váš souhlas (čl. 6 odst. 1 písm. a) GDPR).\n\n" +
-                "Vypnout jde v části Pro rodinu, vypínač Zapnout Od rodiny." +
+                "Vypnout jde v části Nastavení, vypínač Zapnout Od rodiny." +
                 "\n\nPočasí: pro předpověď se posílá jen přibližné místo (zaokrouhlené asi na 1 km) nebo název obce, " +
                 "kterou zadala rodina, službě Open-Meteo. Jméno ani číslo se neposílá. Vypnout jde vypínačem Hlásit počasí.\n" +
                 "Hádanka dne nic nikam neposílá. " +

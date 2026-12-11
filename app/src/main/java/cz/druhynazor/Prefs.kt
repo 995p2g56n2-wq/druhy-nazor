@@ -59,7 +59,7 @@ class Prefs(context: Context) {
     /**
      * Jak číst dopisy: 2 = Přesnější (umělá inteligence), cokoli jiného = jen v telefonu.
      * Starší hodnoty: -1 nevybráno, 1 zrušené „Základní“, obojí teď znamená jen v telefonu.
-     * Přesnější zapíná jen rodina ručně v Pro rodinu, samo se nezapne nikomu.
+     * Přesnější zapíná jen rodina ručně v Nastavení, samo se nezapne nikomu.
      */
     var letterMode: Int
         get() = p.getInt("dopisy_rezim", -1)
@@ -70,7 +70,7 @@ class Prefs(context: Context) {
         get() = p.getBoolean("dopisy_ai_souhlas", false)
         set(v) = p.edit().putBoolean("dopisy_ai_souhlas", v).apply()
 
-    /** Hlásit čísla podvodníků do společného seznamu (jde vypnout v Pro rodinu). */
+    /** Hlásit čísla podvodníků do společného seznamu (jde vypnout v Nastavení). */
     var shareReports: Boolean
         get() = p.getBoolean("hlasit_do_seznamu", true)
         set(v) = p.edit().putBoolean("hlasit_do_seznamu", v).apply()

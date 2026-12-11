@@ -17,7 +17,7 @@ import kotlin.random.Random
  * velký obrázek (stromeček s dárky / košík s kraslicemi, „ať se důchodce cítí dobře“);
  * o Vánocích navíc sněhová čepice na některých dlaždicích a chvíli jemně sněží.
  * Obrázky jsou vlastní (ne Josef Lada, ten je chráněný autorským právem do konce roku 2027).
- * Rodina to může vypnout v Pro rodinu.
+ * Rodina to může vypnout v Nastavení.
  */
 object Season {
     /**

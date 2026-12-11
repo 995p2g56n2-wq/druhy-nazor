@@ -161,10 +161,41 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     }
   }
 
-  async clen(klic: string): Promise<{ jmeno: string; senior: string } | null> {
+  async clen(klic: string): Promise<{ jmeno: string; senior: string; host: boolean } | null> {
     const r = this.sql.exec<{ jmeno: string }>(`SELECT jmeno FROM clen WHERE klic = ?`, klic).toArray();
-    if (!r.length) return null;
-    return { jmeno: r[0].jmeno, senior: this.meta("senior") ?? "" };
+    if (r.length) return { jmeno: r[0].jmeno, senior: this.meta("senior") ?? "", host: false };
+    // Pozvaný člověk z rodiny (bez aplikace u seniora, třeba manželka): pozval ho někdo z rodiny přes Jsme tu
+    this.tabHoste();
+    const h = this.sql.exec<{ jmeno: string }>(`SELECT jmeno FROM host WHERE klic = ?`, klic).toArray();
+    if (h.length) return { jmeno: h[0].jmeno, senior: this.meta("senior") ?? "", host: true };
+    return null;
+  }
+
+  // Pozvaní (tabulka host): aplikace seniora je nepřepisuje (nastavit maže jen clen)
+  private tabHoste() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS host (klic TEXT PRIMARY KEY, jmeno TEXT, pozval TEXT, cas INTEGER)`);
+  }
+  async pozvat(klic: string, jmeno: string, pozval: string): Promise<boolean> {
+    this.tabHoste();
+    const n = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM host`).one().n;
+    if (n >= 10) return false;
+    this.sql.exec(`INSERT OR REPLACE INTO host (klic, jmeno, pozval, cas) VALUES (?, ?, ?, ?)`, klic, jmeno.slice(0, 40), pozval, Date.now());
+    return true;
+  }
+  async hoste(): Promise<{ id: string; jmeno: string; pozval: string; cas: number }[]> {
+    this.tabHoste();
+    const r = this.sql.exec<{ klic: string; jmeno: string; pozval: string; cas: number }>(`SELECT klic, jmeno, pozval, cas FROM host ORDER BY cas`).toArray();
+    return Promise.all(r.map(async (x) => ({ id: (await hash(x.klic)).slice(0, 16), jmeno: x.jmeno, pozval: x.pozval, cas: x.cas })));
+  }
+  async odebratHosta(id: string): Promise<void> {
+    this.tabHoste();
+    for (const x of this.sql.exec<{ klic: string }>(`SELECT klic FROM host`).toArray()) {
+      if ((await hash(x.klic)).slice(0, 16) === id) {
+        this.sql.exec(`DELETE FROM host WHERE klic = ?`, x.klic);
+        this.sql.exec(`DELETE FROM zarizeni WHERE klic = ?`, x.klic);
+        this.sql.exec(`DELETE FROM push WHERE klic = ?`, x.klic);
+      }
+    }
   }
 
   async pridat(od: string, druh: string, popis: string, mime: string, data: ArrayBuffer | null): Promise<string> {
@@ -463,8 +494,38 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
 
   // ---------- Jedna ikona Jsme tu pro všechny blízké: dlaždice Babička, Děda… ----------
   if (cesta === "/jsme-tu" && req.method === "GET") {
-    return new Response(ROZCESTI, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    const hh = url.searchParams.get("h") ?? "";
+    return new Response(ROZCESTI.replace('href="/jsme-tu/manifest"', `href="/jsme-tu/manifest${ID.test(hh) ? "?h=" + hh : ""}"`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
+  // Pozvat do rodiny: kdo má platný odkaz (člověk z rodiny v aplikaci seniora), může pozvat dalšího
+  // (třeba manželku). Pozvaný dostane vlastní odkaz u každého vybraného blízkého a jednu ikonu Jsme tu.
+  if (cesta === "/jsme-tu/pozvat" && req.method === "POST") {
+    if (Number(req.headers.get("content-length") ?? "0") > 5000) return json({ ok: false }, 413);
+    const v = (await req.json().catch(() => ({}))) as { cesty?: unknown; jmeno?: unknown };
+    const jmeno = typeof v.jmeno === "string" ? v.jmeno.trim().slice(0, 40) : "";
+    const cesty = Array.isArray(v.cesty) ? v.cesty.filter((c): c is string => typeof c === "string").slice(0, 12) : [];
+    if (!jmeno || !cesty.length) return json({ ok: false, chyba: "prazdne" }, 400);
+    const klicHosta = nahodne() + nahodne();
+    const h = nahodne() + nahodne();
+    const r = schranka(env, "rozcesti:" + h);
+    let pocet = 0;
+    for (const c of cesty) {
+      const m = CESTA_RODINY.exec(c);
+      if (!m) continue;
+      const box = schranka(env, m[1]);
+      const kdo = await box.clen(m[2]);
+      // Zvát smí jen člověk zapsaný v aplikaci seniora, pozvaný už dál nezve
+      if (!kdo || kdo.host) continue;
+      if (!(await box.pozvat(klicHosta, jmeno, kdo.jmeno))) continue;
+      const cesta2 = `/r/${m[1]}/${klicHosta}`;
+      await r.rozcestiPridat(cesta2);
+      await box.rozcestiClena(klicHosta, h);
+      pocet++;
+    }
+    if (!pocet) return json({ ok: false, chyba: "nikdo" }, 403);
+    return json({ ok: true, odkaz: `/jsme-tu?h=${h}`, pocet });
+  }
+
   if (cesta === "/jsme-tu/seznam" && req.method === "GET") {
     const h = url.searchParams.get("h") ?? "";
     if (!ID.test(h)) return json({ ok: false, chyba: "h" }, 400);
@@ -518,7 +579,12 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     // Co se děje a co má příjemce odkazu udělat (Staňa 5. 12.: ať to pochopí i ten, komu odkaz jen přišel).
     const kdoJe = Object.hasOwn(DATIV, kdo.senior) ? kdo.senior : "Váš blízký";
     const muz = zajmeno === "mu";
-    const coSeDeje = `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
+    const coSeDeje = kdo.host ? `<p><b>Jste v rodinné skupině ${esc(gen ?? "vašeho blízkého")}.</b> Co tu jde:</p><ol>` +
+      `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
+      `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
+      `<li>Na dlaždici <b>💬 Mezi námi</b> si píšete s celou rodinou, zašifrovaně.</li></ol>` +
+      `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>` :
+      `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
       `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
@@ -570,6 +636,13 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   }
   // Pod jakým číslem ikony (h) je tenhle odkaz zapsaný: ikona na ploše si tak najde seznam ze Safari,
   // i když jí iPhone při přidání na plochu nedal stejné číslo (Staňa 11. 12.: děda se v ikoně neobjevil)
+  if (akce === "/hoste" && req.method === "GET") return json({ ok: true, hoste: await box.hoste(), jaHost: kdo.host });
+  if (akce === "/hosteodebrat" && req.method === "POST") {
+    if (kdo.host) return json({ ok: false }, 403);
+    const v = (await req.json().catch(() => ({}))) as { id?: unknown };
+    if (typeof v.id === "string" && /^[0-9a-f]{16}$/.test(v.id)) await box.odebratHosta(v.id);
+    return json({ ok: true });
+  }
   if (akce === "/rozcesti" && req.method === "GET") return json({ ok: true, hs: await box.rozcestiClena(klic) });
   if (akce === "/stav" && req.method === "GET") {
     const zed = await box.noveZed(klic);
@@ -695,7 +768,7 @@ main{max-width:560px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;marg
 .muted{color:var(--muted);font-size:16px}.card{background:var(--card);border-radius:18px;padding:16px;margin:14px 0;border:1px solid var(--line)}
 button,.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:700 20px system-ui,sans-serif;background:var(--accent);color:#fff;cursor:pointer;text-align:center;margin-top:10px}
 button.sec{background:transparent;color:var(--accent);border:2px solid var(--accent)}button.rec{background:var(--bad)}
-button:disabled{opacity:.5}textarea,input[type=text]{width:100%;font:18px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button:disabled{opacity:.5}textarea,input[type=text],input[type=tel]{width:100%;font:18px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 video.nahled{width:100%;max-height:360px;background:#000}img.nahled{max-width:100%;border-radius:12px;margin-top:10px}audio{width:100%;margin-top:10px}
 .stav{font-weight:700;margin-top:10px}.ok{color:var(--ok)}.chyba{color:var(--bad)}
 li{margin:8px 0;list-style:none}ul{padding:0;margin:0}ol{padding-left:22px;margin:6px 0}ol li{list-style:decimal;margin:4px 0}
@@ -715,13 +788,13 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 a.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
 a.dl:active{background:var(--line)}a.dl .ik{font-size:40px;line-height:1.15}a.dl b{font-size:22px;line-height:1.2}a.dl small{font-size:15px;color:var(--muted)}
 a.dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}`;
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
-<p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Pro rodinu, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
+<p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Nastavení, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -732,7 +805,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <h1>{{NADPIS}}</h1>
 <div class="card srdce" id="ticho" hidden><b>⚠️ Telefon {{GEN_TEL}} se už <span id="tichoDny"></span> nepřipojil.</b>
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
-<p>Na tom telefonu otevřete <b>Pro rodinu</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
+<p>Na tom telefonu otevřete <b>Nastavení</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
 <div class="dlazdice">
   <a class="dl" href="#foto"><span class="ik">📷</span><b>Fotka</b></a>
@@ -1541,10 +1614,30 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 <p class="muted">Komu chcete něco poslat?</p>
 <div class="dlazdice" id="lide"></div>
 <button class="odkaz" id="upravit" hidden>Upravit seznam</button>
+<div class="card" id="naPlochu" hidden><b>📌 Uložte si to na plochu</b>
+<p class="muted">iPhone: dole <b>Sdílet</b> (čtvereček se šipkou) → <b>Přidat na plochu</b> → <b>Přidat</b>. Android: vpravo nahoře <b>⋮</b> → <b>Přidat na plochu</b>.</p></div>
+<button class="odkaz" id="chybi">ⓘ Někdo tu chybí?</button>
 </div>
+<section class="obr" id="o-pozvat" hidden>
+<button class="zpet">⬅ Zpět</button>
+<div class="card"><h2>👪 Pozvat do rodiny</h2>
+<p>Třeba manželka: bude s vámi v <b>💬 Mezi námi</b> a může posílat fotky a vzkazy babičce a dědovi.</p>
+<p class="muted">Jméno, jak ho uvidí ostatní:</p>
+<input type="text" id="pJmeno" maxlength="40" placeholder="Třeba: Jana">
+<p class="muted">Telefon (pozvánka mu odejde v SMS z vašeho telefonu):</p>
+<input type="tel" id="pTelefon" placeholder="+420 …" autocomplete="tel">
+<p class="muted">Do skupiny u koho:</p>
+<div id="pKomu" class="komu"></div>
+<button id="pPoslat">Vytvořit pozvánku</button>
+<p class="stav" id="pStav"></p>
+<a class="btn" id="pSms" hidden>📩 Poslat pozvánku v SMS</a></div>
+<div class="card" id="pozvaniBox" hidden><h2>Pozvaní</h2><ul id="pozvani"></ul></div>
+</section>
 <section class="obr" id="o-pridat" hidden>
 <button class="zpet">⬅ Zpět</button>
-<div class="card"><h2>➕ Přidat blízkého</h2>
+<div class="card"><h2>Někdo tu chybí?</h2>
+<p>Babička, děda a další se tu objeví sami, když v SMS ťuknete na odkaz z jejich aplikace Nebojím se.</p>
+<p class="muted">Když se přesto neobjeví:</p>
 <p>Odkaz vám přišel v SMS od aplikace Nebojím se (z telefonu babičky, dědy…).</p>
 <ol><li>V SMS podržte prst na odkazu a dejte <b>Kopírovat</b>.</li><li>Vraťte se sem a ťukněte na <b>Vložit odkaz</b>.</li></ol>
 <button id="vlozit">Vložit odkaz</button>
@@ -1605,7 +1698,7 @@ async function pridat(text) {
     const sez = seznam().filter((x) => x.cesta !== m[0]); sez.push({ cesta: m[0], jmeno: j.kdo || "Váš blízký", cas: Date.now() }); ulozit(sez);
     serverPost("pridat", m[0]);
     return "";
-  } catch (e) { return "Tento odkaz už neplatí, nebo není internet. Požádejte o nový odkaz (na telefonu blízkého: Pro rodinu, Od rodiny, Poslat odkaz znovu)."; }
+  } catch (e) { return "Tento odkaz už neplatí, nebo není internet. Požádejte o nový odkaz (na telefonu blízkého: Nastavení, Od rodiny, Poslat odkaz znovu)."; }
 }
 async function vykreslit() {
   const sez = seznam(), box = $("lide"); box.innerHTML = "";
@@ -1627,17 +1720,72 @@ async function vykreslit() {
       if (j.kdo && j.kdo !== x.jmeno) { b.textContent = j.kdo; ik.textContent = IKONA[j.kdo] || "🧡"; ulozit(seznam().map((y) => y.cesta === x.cesta ? Object.assign(y, { jmeno: j.kdo }) : y)); }
     }).catch(() => {});
   }
-  const p = document.createElement("a"); p.className = "dl"; p.href = "#pridat";
-  p.innerHTML = '<span class="ik">➕</span><b>Přidat blízkého</b>'; box.appendChild(p);
+  // Pozvat jde jen tam, kde je člověk zapsaný v aplikaci seniora (pozvaný už dál nezve)
+  if (sez.length) {
+    const p = document.createElement("a"); p.className = "dl"; p.href = "#pozvat";
+    p.innerHTML = '<span class="ik">👪</span><b>Pozvat do rodiny</b>'; box.appendChild(p);
+  }
   $("upravit").hidden = !sez.length; $("upravit").textContent = upravy ? "Hotovo" : "Upravit seznam";
 }
 function ukazat() {
-  const pr = location.hash === "#pridat";
-  $("o-pridat").hidden = !pr; $("domu").hidden = pr;
-  if (!pr) vykreslit();
+  const pr = location.hash === "#pridat", po = location.hash === "#pozvat";
+  $("o-pridat").hidden = !pr; $("o-pozvat").hidden = !po; $("domu").hidden = pr || po;
+  if (po) { $("pSms").hidden = true; stav($("pStav"), "", true); pripravitPozvani(); }
+  if (!pr && !po) vykreslit();
 }
 window.addEventListener("hashchange", ukazat);
-document.querySelector("button.zpet").addEventListener("click", () => { history.replaceState(null, "", location.pathname); ukazat(); });
+document.querySelectorAll("button.zpet").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", location.pathname + location.search); ukazat(); }));
+$("chybi").addEventListener("click", () => { location.hash = "pridat"; });
+const zPlochy = !!(window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+$("naPlochu").hidden = zPlochy;
+// ---------- Pozvat do rodiny ----------
+async function pripravitPozvani() {
+  const box = $("pKomu"); box.innerHTML = "";
+  const ul = $("pozvani"); ul.innerHTML = ""; const jmena = new Map();
+  for (const x of seznam()) {
+    let j = {};
+    try { j = await (await fetch(x.cesta + "/hoste", { cache: "no-store" })).json(); } catch (e) { }
+    if (!j.ok || j.jaHost) continue;
+    const l = document.createElement("label");
+    const i = document.createElement("input"); i.type = "checkbox"; i.checked = true; i.value = x.cesta;
+    const sp = document.createElement("span"); sp.textContent = (IKONA[x.jmeno] || "🧡") + " " + x.jmeno;
+    l.append(i, sp); box.appendChild(l);
+    for (const g of j.hoste) { const a = jmena.get(g.jmeno) || []; a.push({ cesta: x.cesta, id: g.id, u: x.jmeno }); jmena.set(g.jmeno, a); }
+  }
+  if (!box.children.length) { box.innerHTML = '<p class="muted">Pozvat může jen ten, koho zapsal do rodiny babiččin nebo dědův telefon.</p>'; $("pPoslat").disabled = true; }
+  else $("pPoslat").disabled = false;
+  for (const [jm, kde] of jmena) {
+    const li = document.createElement("li"); li.className = "host";
+    const t = document.createElement("span"); t.textContent = jm + " (" + kde.map((k) => k.u).join(", ") + ")";
+    const b = document.createElement("button"); b.className = "sec maly"; b.textContent = "Odebrat";
+    b.addEventListener("click", async () => {
+      if (!confirm("Odebrat " + jm + " z rodiny? Jeho odkaz přestane fungovat.")) return;
+      for (const k of kde) await fetch(k.cesta + "/hosteodebrat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: k.id }) }).catch(() => {});
+      pripravitPozvani();
+    });
+    li.append(t, b); ul.appendChild(li);
+  }
+  $("pozvaniBox").hidden = !jmena.size;
+}
+$("pPoslat").addEventListener("click", async () => {
+  const jmeno = $("pJmeno").value.trim(), tel = $("pTelefon").value.replace(/[^0-9+]/g, "");
+  const cesty = [...document.querySelectorAll("#pKomu input:checked")].map((i) => i.value);
+  if (!jmeno) { stav($("pStav"), "Napište jméno.", false); return; }
+  if (!cesty.length) { stav($("pStav"), "Vyberte aspoň jednoho blízkého.", false); return; }
+  $("pPoslat").disabled = true; stav($("pStav"), "Vytvářím pozvánku…", true);
+  try {
+    const r = await fetch("/jsme-tu/pozvat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jmeno, cesty }) });
+    const j = await r.json();
+    if (!j.ok) throw 0;
+    const text = "Pridej se k nasi rodine v Jsme tu. Otevri odkaz a uloz si ho na plochu: " + location.origin + j.odkaz;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    stav($("pStav"), "✓ Pozvánka pro " + jmeno + " je hotová. Ťukněte na modré tlačítko a ve zprávách na Odeslat.", true);
+    $("pSms").href = "sms:" + tel + (ios ? "&" : "?") + "body=" + encodeURIComponent(text); $("pSms").hidden = false;
+    $("pJmeno").value = ""; $("pTelefon").value = "";
+    pripravitPozvani();
+  } catch (e) { stav($("pStav"), "Pozvánku se nepodařilo vytvořit, zkuste to znovu.", false); }
+  $("pPoslat").disabled = false;
+});
 $("upravit").addEventListener("click", () => { upravy = !upravy; vykreslit(); });
 async function hotovo(chyba) {
   if (chyba) { stav($("pridatStav"), chyba, false); return; }

@@ -55,7 +55,7 @@ object Radio {
 
     /**
      * Krajské stanice ČRo (podmínky redistribuce platí pro všechny stanice ČRo). Seniorovi se ukáže jen
-     * jedna, kterou rodina vybere v Pro rodinu. Id = název streamu na rozhlas.stream (ověřeno 5. 12. 2026).
+     * jedna, kterou rodina vybere v Nastavení. Id = název streamu na rozhlas.stream (ověřeno 5. 12. 2026).
      */
     val REGIONS = listOf(
         Station("radio_dab_praha", "Rozhlas Praha", "Praha"),
