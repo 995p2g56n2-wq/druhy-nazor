@@ -104,7 +104,7 @@ object Verdicts {
 
         // Tomu, kdo odpověděl, už nic neposíláme (každá SMS stojí kredit). Ostatním z rodiny jen krátce, ať to neřeší dvakrát.
         if (byNumber != null && prefsMain.familyContacts.size > 1) {
-            Family.sms(ctx, "Nebojím se: Vyřízeno, $who napsal(a): ${if (ok) "v pořádku" else "podvod"}. Nemusíte nic dělat.", except = byNumber)
+            Family.sms(ctx, "Nebojím se: Vyřízeno. $who odpověděl(a) ${if (ok) "ANO, je to v pořádku" else "NE, je to podvod"}. Nemusíte nic dělat.", except = byNumber)
         }
         return true
     }
@@ -128,7 +128,7 @@ object Verdicts {
     /** Věta na konec SMS pro rodinu. Každá čekající zpráva má krátké číslo 1–9. */
     fun smsQuestion(ctx: Context, key: String): String {
         val n = registerQuestion(ctx, key)
-        return "Odpovězte ANO $n = v pořádku, NE $n = podvod."
+        return "Odpovězte NE $n = podvod, ANO $n = v pořádku."
     }
 
     /** Zapíše čekající otázku a vrátí její krátké číslo 1–9. */

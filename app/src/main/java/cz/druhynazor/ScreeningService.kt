@@ -31,7 +31,7 @@ class ScreeningService : CallScreeningService() {
                         block = true
                         prefs.lastUnknownTime = 0L
                         prefs.ringingScam = false
-                        Family.notify(this, "${prefs.seniorName}: zablokován hovor od podvodníka",
+                        Family.notify(this, "${prefs.seniorDativeLead} volal podvodník. Hovor je zablokovaný.",
                             "Číslo $number. Telefon vůbec nezazvonil a hovor se neukáže ani ve zmeškaných.", urgent = false)
                     } else {
                         val tap = Intent(this, ScamCallActivity::class.java)
@@ -42,7 +42,7 @@ class ScreeningService : CallScreeningService() {
                             "Volá číslo nahlášené jako podvod: $number. Neberte to.", tap, Color.RED)
                         ScamCallActivity.show(this, number)
                         silence = true
-                        Family.notify(this, "${prefs.seniorName}: volá podvodník",
+                        Family.notify(this, "${prefs.seniorDativeLead} volá podvodník.",
                             "Volá nahlášené podvodné číslo $number.")
                     }
                 }

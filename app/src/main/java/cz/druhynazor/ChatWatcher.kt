@@ -96,19 +96,19 @@ class ChatWatcher : NotificationListenerService() {
             try { cancelNotification(sbn.key) } catch (e: Exception) { Log.w("DruhyNazor", "Oznámení nejde schovat", e) }
             Blocked.add(this, key, -1L, "$title ($app)", text, app)
             Blocked.notifySenior(this, id, "$title ($app)", key, null, text, chat = true)
-            Family.notify(this, "${prefs.seniorName}: zablokovana podvodna zprava na $app",
+            Family.notify(this, "${prefs.seniorDativeLead} jsme schovali podvodnou zprávu na $app.",
                 SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text),
                 reviewKey = key)
         } else if (result.level == ScamCheck.Level.SCAM) {
             Notify.show(this, id, Notify.CH_WARN, "⚠️ Pozor, podvod na $app",
                 "Od: $title. Na nic neklikejte a nic neposílejte. ${prefs.familyName} už o tom ví.", tap, Color.RED)
-            Family.notify(this, "${prefs.seniorName}: podvodná zpráva na $app",
+            Family.notify(this, "${prefs.seniorDativeLead} přišla podvodná zpráva na $app.",
                 SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text),
                 reviewKey = key)
         } else {
             Notify.show(this, id, Notify.CH_WARN, "⚠️ Podezřelá zpráva na $app",
                 "Od: $title. Zatím nic nedělejte, ptáme se: ${prefs.familyName}.", tap, Color.rgb(0xA8, 0x5D, 0x00))
-            Family.notify(this, "${prefs.seniorName}: podezřelá zpráva na $app",
+            Family.notify(this, "${prefs.seniorDativeLead} přišla podezřelá zpráva na $app.",
                 SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text), urgent = false,
                 reviewKey = key)
         }
@@ -164,7 +164,7 @@ class ChatWatcher : NotificationListenerService() {
             Notify.show(this, Notify.ID_CALL_WARN, Notify.CH_WARN, "⚠️ POZOR, PODVODNÍK",
                 "Přes $app volá číslo nahlášené jako podvod: $title.", tap, Color.RED)
             ScamCallActivity.show(this, title, app)
-            Family.notify(this, "${prefs.seniorName}: přes $app volá podvodník", "Číslo: $title")
+            Family.notify(this, "${prefs.seniorDativeLead} volá přes $app podvodník.", "Číslo: $title")
         }
     }
 

@@ -106,6 +106,9 @@ class Prefs(context: Context) {
     /** Totéž ve 2. pádě: „telefon mamky“. */
     val seniorGenitive: String get() = GENITIVE[seniorName] ?: seniorName
 
+    /** Ve 3. pádě do SMS rodině: „Dědovi přišla podvodná SMS.“ Vlastní jméno zůstane, jak je, s dvojtečkou. */
+    val seniorDativeLead: String get() = DATIVE[seniorName] ?: "$seniorName:"
+
     /** Křestní jméno prvního z rodiny do vět jako „Tomáš už o tom ví.“ */
     val familyFirstName: String
         get() = familyName.trim().split(' ').firstOrNull()?.takeIf { it.isNotBlank() } ?: "Rodina"
@@ -176,6 +179,8 @@ class Prefs(context: Context) {
         const val OTHER = "Váš blízký"
         private val GENITIVE = mapOf("Mamka" to "mamky", "Taťka" to "taťky", "Babička" to "babičky",
             "Děda" to "dědy", OTHER to "vašeho blízkého")
+        private val DATIVE = mapOf("Mamka" to "Mamce", "Taťka" to "Taťkovi", "Babička" to "Babičce",
+            "Děda" to "Dědovi", OTHER to "Vašemu blízkému")
 
         private const val WEEK = 7L * 24 * 3600 * 1000
 

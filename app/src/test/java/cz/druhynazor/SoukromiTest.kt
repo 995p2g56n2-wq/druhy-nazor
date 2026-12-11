@@ -15,9 +15,9 @@ class SoukromiTest {
     @Test fun rodinaDostaneJenKratkyZacatek() {
         val text = "Dobry den, vase zasilka ceka na doplatek 35 Kc. Zaplatte zde https://posta-cz.top/abc jinak se vrati odesilateli a ztratite ji."
         val a = SmsText.alert("777123456", listOf("Odkaz", "Chce zaplatit"), listOf("posta-cz.top"), text)
-        assertTrue(a, a.startsWith("Od 777123456. Proc: Odkaz, Chce zaplatit. Odkaz: posta-cz.top."))
+        assertTrue(a, a.startsWith("Chce zaplatit přes odkaz. Od 777123456."))
         assertFalse(a.contains("ztratite"))
-        val quoted = a.substringAfter("Zacatek: \"").removeSuffix("\"")
+        val quoted = a.substringAfter("Píše: \"").removeSuffix("\"")
         assertTrue(quoted.length <= SmsText.EXCERPT)
     }
 }

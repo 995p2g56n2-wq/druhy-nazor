@@ -50,8 +50,8 @@ class QuestionActivity : SeniorActivity() {
         // Rodina dostane otázku ANO / NE. Když odpoví NE (podvod), číslo si telefon zapamatuje
         // (příště červené varování nebo blokování). Do společného seznamu se zatím nehlásí.
         val key = SharedList.rememberCall(this, number)
-        Family.notify(this, "${prefs.seniorName}: po hovoru ${Care.g(prefs, "potvrdila", "potvrdil")}, že chtěl peníze nebo kód",
-            "Číslo: ${number.ifBlank { "skryté" }}. Zavolejte ${Care.g(prefs, "jí", "mu")} co nejdřív.", reviewKey = key)
+        Family.notify(this, "${prefs.seniorDativeLead} volal podvodník, chtěl peníze nebo kód.",
+            "Číslo ${number.ifBlank { "skryté" }}. Zavolejte ${Care.g(prefs, "jí", "mu")} hned.", reviewKey = key)
 
         val root = Ui.column(this, 24, 22).apply {
             setBackgroundColor(Ui.BAD)
