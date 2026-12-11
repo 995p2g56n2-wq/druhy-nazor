@@ -13,13 +13,13 @@ class SmsTextTest {
 
     @Test fun oneSmsAlert() {
         val head = SmsText.clean("Postaráno: Babi: podezřelá SMS")
-        val tail = SmsText.clean("Odpovězte NE 3 = podvod, ANO 3 = v pořádku.")
+        val tail = SmsText.clean("Odpovězte ANO 3 = v pořádku, NE 3 = podvod.")
         val body = SmsText.fit(SmsText.clean("Od 777123456: " + "Vaše zásilka čeká na doplatek 35 Kč, zaplaťte zde https://x.y/abc ".repeat(5)),
             SmsText.ONE_SMS - head.length - tail.length - 2)
         val text = listOf(head, body, tail).joinToString("\n")
         assertTrue(text.length <= SmsText.ONE_SMS)
         assertTrue(gsm(text))
-        assertTrue(text.endsWith("ANO 3 = v poradku."))
+        assertTrue(text.endsWith("NE 3 = podvod."))
     }
 
     @Test fun fitCutsAtWord() {
@@ -32,21 +32,11 @@ class SmsTextTest {
         assertEquals(306, SmsText.limit(2))
     }
 
-    @Test fun duvodyObycejnymiSlovy() {
-        assertEquals("Chce poslat peníze a má podezřelý odkaz.", SmsText.reasons(listOf("Odkaz", "Chce peníze", "Spěchá")))
-        assertEquals("Chce zaplatit přes odkaz.", SmsText.reasons(listOf("Odkaz", "Chce zaplatit")))
-        assertEquals("", SmsText.reasons(emptyList()))
-    }
-
-    @Test fun celeUpozorneniJednaSms() {
-        val head = SmsText.clean("Nebojím se: Dědovi jsme zablokovali podvodnou SMS.")
-        val tail = SmsText.clean("Odpovězte NE 9 = podvod, ANO 9 = v pořádku.")
-        val a = SmsText.alert("+420777123456", listOf("Odkaz", "Nové číslo", "Chce peníze", "Spěchá"), emptyList(),
-            "Ahoj mami, rozbil se mi telefon, tohle je moje nove cislo. Potrebuju rychle poslat penize, napis na WhatsApp.")
-        val room = SmsText.ONE_SMS - head.length - tail.length - 2
-        val text = listOf(head, SmsText.fit(SmsText.clean(a), room), tail).joinToString("\n")
-        assertTrue(text, text.length <= SmsText.ONE_SMS)
-        assertTrue(text, text.contains("Chce poslat penize. Od +420777123456. Pise: \"Ahoj mami"))
-        assertTrue(gsm(text))
+    @Test fun penizeChceNekdoPoSeniorovi() {
+        assertEquals("někdo po něm chce peníze", SmsText.plain("Chce peníze"))
+        assertEquals("někdo po ní chce kód z SMS", SmsText.plain("Kód z SMS", male = false))
+        assertEquals("Spěchá", SmsText.plain("Spěchá"))
+        val a = SmsText.alert("777", listOf("Chce peníze", "Spěchá"), emptyList(), "Posli mi penize")
+        assertTrue(a, a.startsWith("Od 777. Proc: Někdo po něm chce peníze, Spěchá."))
     }
 }

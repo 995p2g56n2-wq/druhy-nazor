@@ -151,7 +151,7 @@ class DruhyNazorActivity : SeniorActivity() {
         // ---- Jak seniorovi říkají ----
         val call = Ui.card(this)
         call.addView(Ui.text(this, "Jméno v SMS pro rodinu", 22f, bold = true))
-        call.addView(Ui.text(this, "Rodině přijde třeba „${prefs.seniorDativeLead} přišla podvodná SMS“. Vyberte, jak se v rodině říká majiteli tohoto telefonu.", 17f, color = Ui.MUTED))
+        call.addView(Ui.text(this, "Rodině přijde třeba „${prefs.seniorName}: podvodná SMS“. Vyberte, jak se v rodině říká majiteli tohoto telefonu.", 17f, color = Ui.MUTED))
         (Prefs.CALLS.map { it.second } + Prefs.OTHER).chunked(3).forEach { names ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             names.forEachIndexed { i, name ->

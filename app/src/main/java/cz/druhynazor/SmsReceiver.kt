@@ -63,8 +63,8 @@ class SmsReceiver : BroadcastReceiver() {
             Blocked.add(context, key, id ?: -1L, address, body, strong = result.strong)
             Blocked.notifySenior(context, notifId, address, key, id, body, chat = false)
             // Další SMS od už zablokovaného čísla rodině znovu nehlásíme (každá SMS rodině stojí kredit)
-            if (!again) Family.notify(context, "${prefs.seniorDativeLead} jsme zablokovali podvodnou SMS.",
-                SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body),
+            if (!again) Family.notify(context, "${prefs.seniorName}: zablokovana podvodna SMS",
+                SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body, prefs.seniorMale || prefs.seniorName == Prefs.OTHER),
                 reviewKey = key)
             return
         }
@@ -72,15 +72,15 @@ class SmsReceiver : BroadcastReceiver() {
             ScamCheck.Level.SCAM -> {
                 Notify.show(context, notifId, Notify.CH_WARN, "⚠️ Pozor, podvod",
                     "Od: $address. Na nic neklikejte a nic neplaťte. ${prefs.familyName} už o tom ví.", open, Color.RED)
-                Family.notify(context, "${prefs.seniorDativeLead} přišla podvodná SMS.",
-                    SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body),
+                Family.notify(context, "${prefs.seniorName}: podvodná SMS",
+                    SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body, prefs.seniorMale || prefs.seniorName == Prefs.OTHER),
                     reviewKey = key)
             }
             ScamCheck.Level.WARN -> {
                 Notify.show(context, notifId, Notify.CH_WARN, "⚠️ Podezřelá zpráva",
                     "Od: $address. Zatím nic nedělejte, ptáme se: ${prefs.familyName}.", open, Color.rgb(0xA8, 0x5D, 0x00))
-                Family.notify(context, "${prefs.seniorDativeLead} přišla podezřelá SMS.",
-                    SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body), urgent = false,
+                Family.notify(context, "${prefs.seniorName}: podezřelá SMS",
+                    SmsText.alert(address, result.signs, ScamCheck.links(body).map { it.host }, body, prefs.seniorMale || prefs.seniorName == Prefs.OTHER), urgent = false,
                     reviewKey = key)
             }
             ScamCheck.Level.OK -> {

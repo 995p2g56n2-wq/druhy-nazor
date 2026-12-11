@@ -45,56 +45,36 @@ object SmsText {
     const val EXCERPT = 60
 
     /**
-     * Znaky podvodu (ScamCheck) obyčejnými slovy, aby rodina hned věděla, co zpráva chce.
-     * Pořadí = důležitost: nejdřív peníze a kódy, odkaz a spěch až nakonec.
+     * Znak podvodu obyčejnou větou pro rodinu. „Chce peníze“ by znělo, jako by peníze chtěl senior,
+     * proto „někdo po něm chce peníze“.
      */
-    private val plain = linkedMapOf(
-        "Chce peníze" to "chce poslat peníze",
-        "Chce půjčit" to "chce půjčit peníze",
-        "Kód z SMS" to "chce kód z SMS",
-        "Chce kód" to "chce PIN, heslo nebo kód",
-        "Chce doklad" to "chce fotku dokladu nebo karty",
-        "Za prodej" to "chce údaje z karty",
-        "Chce zaplatit" to "chce zaplatit přes odkaz",
-        "Nové číslo" to "dělá, že je někdo z rodiny",
-        "Banka / policie" to "dělá, že je banka nebo policie",
-        "Falešná adresa" to "má falešný odkaz",
-        "Odkaz jinam" to "má falešný odkaz",
-        "Schovaný odkaz" to "má schovaný odkaz",
-        "Nový web" to "má odkaz na úplně nový web",
-        "Zablokování" to "straší zablokováním účtu",
-        "Výhra / investice" to "slibuje výhru nebo zisk",
-        "Hlasování" to "chce hlas v soutěži",
-        "Jsi to ty?" to "láká na falešné video",
-        "Jinam psát" to "chce psát jinam (WhatsApp)",
-        "Jako doručení" to "dělá, že je pošta",
-        "Odkaz" to "má podezřelý odkaz",
-        "Spěchá" to "tlačí na spěch",
-    )
-
-    /** Nejvýš max důvodů obyčejnými slovy: „Chce poslat peníze a tlačí na spěch.“ */
-    fun reasons(signs: List<String>, max: Int = 2): String {
-        var known = plain.keys.filter { it in signs }.map { plain.getValue(it) }
-        // „Chce zaplatit přes odkaz“ nebo „má falešný odkaz“ už odkaz zmiňuje, obecné „má podezřelý odkaz“ by bylo navíc
-        if (known.count { "odkaz" in it } > 1) known = known - plain.getValue("Odkaz")
-        val other = signs.filter { it.isNotBlank() && it !in plain && it != "Reklama" && it != "Schváleno" }
-            .map { it.lowercase() }
-        val why = (known + other).distinct().take(max)
-        if (why.isEmpty()) return ""
-        return why.joinToString(" a ").replaceFirstChar { it.uppercase() } + "."
+    fun plain(sign: String, male: Boolean = true): String {
+        val po = if (male) "po něm" else "po ní"
+        val od = if (male) "od něj" else "od ní"
+        return when (sign) {
+            "Chce peníze" -> "někdo $po chce peníze"
+            "Chce půjčit" -> "někdo si $od chce půjčit peníze"
+            "Chce kód" -> "někdo $po chce PIN, heslo nebo kód"
+            "Kód z SMS" -> "někdo $po chce kód z SMS"
+            "Chce doklad" -> "někdo $po chce fotku dokladu nebo karty"
+            "Chce zaplatit" -> "někdo $po chce zaplatit přes odkaz"
+            "Za prodej" -> "někdo $po chce údaje z karty"
+            else -> sign
+        }
     }
 
     /**
-     * Text upozornění pro rodinu: co zpráva chce (obyčejnými slovy), od koho a jen krátký začátek zprávy.
-     * Celou zprávu rodina uvidí v telefonu seniora. Když se SMS nevejde, zkrátí se začátek zprávy (je poslední).
+     * Text upozornění pro rodinu: od koho, proč je zpráva podezřelá, kam vede odkaz
+     * a jen krátký začátek zprávy. Celou zprávu rodina uvidí v telefonu seniora.
      */
-    fun alert(from: String, signs: List<String>, hosts: List<String>, text: String): String {
-        val parts = mutableListOf<String>()
-        // Jen hlavní důvod: do jedné SMS se pak vejde i začátek zprávy, ze kterého rodina pozná nejvíc
-        reasons(signs, max = 1).takeIf { it.isNotEmpty() }?.let { parts += it }
-        parts += "Od $from."
+    fun alert(from: String, signs: List<String>, hosts: List<String>, text: String, male: Boolean = true): String {
+        val parts = mutableListOf("Od $from.")
+        val why = signs.filter { it.isNotBlank() }.distinct().map { plain(it, male) }
+            .sortedBy { if (it.startsWith("někdo")) 0 else 1 }.take(3) // co po něm chtějí, je nejdůležitější
+        if (why.isNotEmpty()) parts += "Proc: ${why.joinToString(", ").replaceFirstChar { it.uppercase() }}."
+        hosts.firstOrNull()?.let { parts += "Odkaz: $it." }
         val start = fit(text.replace(Regex("\\s+"), " ").trim(), EXCERPT)
-        if (start.isNotEmpty()) parts += "Píše: \"$start\""
+        if (start.isNotEmpty()) parts += "Zacatek: \"$start\""
         return parts.joinToString(" ")
     }
 }
