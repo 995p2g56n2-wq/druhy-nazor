@@ -53,7 +53,7 @@ class HelpActivity : SeniorActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         speaker = Speaker(this)
         test = intent.getBooleanExtra(EXTRA_TEST, false)
-        // Pomoc je v Pro rodinu vypnutá: ikona z plochy nic neudělá
+        // Pomoc je v Nastavení vypnutá: ikona z plochy nic neudělá
         if (!test && !Care.enabled(this, Care.POMOC)) { finish(); return }
         render()
         val prefs = Prefs(this)

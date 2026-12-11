@@ -10,7 +10,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import cz.druhynazor.Ui.dp
 
-/** Karty v Pro rodinu: Léky, Jsem v pořádku a Pomoc. Každý pomocník jde vypnout. */
+/** Karty v Nastavení: Léky, Jsem v pořádku a Pomoc. Každý pomocník jde vypnout. */
 object CareUi {
     const val REQ_HELP_PERMS = 41
 

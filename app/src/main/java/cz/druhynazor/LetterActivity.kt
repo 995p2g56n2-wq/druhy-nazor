@@ -83,7 +83,7 @@ class LetterActivity : SeniorActivity() {
         root.addView(Ui.text(this, "📄", 64f, center = true))
         val head = "Dopis čte umělá inteligence. Může se splést. U peněz se vždycky poraďte s rodinou."
         root.addView(Ui.text(this, head, 24f, bold = true, center = true))
-        root.addView(Ui.text(this, "Pošle se jen text dopisu, ne fotka, a bez rodných čísel. Přečte ho Claude od firmy Anthropic. Změnit to jde v Pro rodinu.", 19f, center = true, color = Ui.MUTED))
+        root.addView(Ui.text(this, "Pošle se jen text dopisu, ne fotka, a bez rodných čísel. Přečte ho Claude od firmy Anthropic. Změnit to jde v Nastavení.", 19f, center = true, color = Ui.MUTED))
         say("$head Teď ťukněte dole na Rozumím a souhlasím.")
         spacer(root, 12)
         root.addView(Ui.button(this, "Rozumím a souhlasím") { Prefs(this).aiConsent = true; pickMode(AiLetters.MODE_BETTER) })

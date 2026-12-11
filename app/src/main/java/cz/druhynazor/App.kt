@@ -25,7 +25,7 @@ class App : Application() {
 
 /**
  * Je teď vidět kterákoli naše obrazovka? Dřív si to hlídaly jen tři obrazovky (úvod, průvodce,
- * dopisy). Když se senior z nastavení vrátil třeba do „Pro rodinu“ nebo do Zpráv, BackGuide
+ * dopisy). Když se senior z nastavení vrátil třeba do „Nastavení“ nebo do Zpráv, BackGuide
  * si myslel, že je pořád venku, a dál opakoval „Zmáčkněte ještě jednou šipku vlevo nahoře“.
  */
 private object UiVisible : Application.ActivityLifecycleCallbacks {

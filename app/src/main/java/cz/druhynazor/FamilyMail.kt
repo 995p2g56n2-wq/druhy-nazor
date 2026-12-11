@@ -259,7 +259,7 @@ object FamilyMail {
         return if (t.length <= SmsText.limit(1)) t else SmsText.clean("Jsme tu: Zkouska vysla. Ulozte si: $l")
     }
 
-    /** Poslat odkaz tomuto člověku znovu (Pro rodinu). */
+    /** Poslat odkaz tomuto člověku znovu (Nastavení). */
     fun resend(ctx: Context, c: FamilyContact, done: (Boolean) -> Unit) {
         Thread {
             val ok = try { register(ctx) } catch (e: Exception) { false }

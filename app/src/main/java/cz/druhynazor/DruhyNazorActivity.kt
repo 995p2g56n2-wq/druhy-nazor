@@ -14,7 +14,7 @@ import java.util.Date
 /**
  * Dvě obrazovky v jedné:
  * - Zprávy (pro seniora): jen seznam zpráv.
- * - Pro rodinu: dokončit nastavení, komu psát, jak seniorovi říkají a schované nastavení pro zkoušení.
+ * - Nastavení: dokončit nastavení, komu psát, jak seniorovi říkají a schované nastavení pro zkoušení.
  */
 class DruhyNazorActivity : SeniorActivity() {
 
@@ -76,8 +76,8 @@ class DruhyNazorActivity : SeniorActivity() {
             show(root); return
         }
 
-        // ---- Pro rodinu ----
-        root.addView(Ui.text(this, "Pro rodinu", 32f, bold = true))
+        // ---- Nastavení ----
+        root.addView(Ui.text(this, "Nastavení", 32f, bold = true))
         if (DnSetupActivity.allDone(this)) {
             root.addView(Ui.text(this, "✅ Ochrana je celá zapnutá.", 20f, bold = true, color = Ui.OK))
         } else {
@@ -135,7 +135,7 @@ class DruhyNazorActivity : SeniorActivity() {
                 "1.  Jděte na plochu telefonu: zmáčkněte prostřední tlačítko úplně dole na telefonu.\n" +
                 "2.  Podržte prst na původní ikoně Zprávy. To je ta s bublinou, ne naše obálka ✉️.\n" +
                 "3.  Stiskněte Odebrat. Pozor, ne Odinstalovat.\n" +
-                "4.  Vraťte se sem: ťukněte na ikonku „Nebojím se“ s rukama a dole na Pro rodinu.", 18f))
+                "4.  Vraťte se sem: ťukněte na ikonku „Nebojím se“ s rukama a dole na Nastavení.", 18f))
             hide.addView(Ui.button(this, "Hotovo, je schovaná", Ui.CARD, Ui.ACCENT, sp = 18f) {
                 prefs.uklidDone = true; render()
             })
