@@ -769,7 +769,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <section class="obr" id="o-seznam" hidden>
 <button class="zpet">⬅ Zpět</button>
 <div class="card">
-  <h2>Co už odešlo</h2>
+  <h2>Co už odešlo {{KOMU}}</h2>
   <ul id="seznam"><li class="muted">Načítám…</li></ul>
   <button class="sec" id="obnovit">Obnovit</button>
 </div>
@@ -1200,7 +1200,10 @@ async function nacist() {
     if (!j.polozky.length) { ul.innerHTML = '<li class="muted">Zatím nic.</li>'; return; }
     for (const p of j.polozky) {
       const li = document.createElement("li");
-      li.textContent = (CO[p.druh] || p.druh) + " · " + p.od + " · " + kdy(p.cas) + " · " + (p.videno ? "viděno ✓" : "zatím neviděno");
+      // Vždy vidět, komu to šlo (Staňa 11. 12.: má babičku i dědu a v historii to nepoznal)
+      const co = document.createElement("b"); co.textContent = (CO[p.druh] || p.druh) + " → " + KOMU; li.appendChild(co);
+      li.appendChild(document.createElement("br"));
+      li.appendChild(document.createTextNode("od " + p.od + " · " + kdy(p.cas) + " · " + (p.videno ? "viděno ✓" : "zatím neviděno")));
       if (p.srdce) { const sp = document.createElement("span"); sp.className = "srd"; sp.textContent = " · ❤️ srdíčko"; li.appendChild(sp); }
       ul.appendChild(li);
     }
