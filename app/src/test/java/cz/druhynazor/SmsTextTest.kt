@@ -31,4 +31,12 @@ class SmsTextTest {
         assertEquals(160, SmsText.limit(1))
         assertEquals(306, SmsText.limit(2))
     }
+
+    @Test fun penizeChceNekdoPoSeniorovi() {
+        assertEquals("někdo po něm chce peníze", SmsText.plain("Chce peníze"))
+        assertEquals("někdo po ní chce kód z SMS", SmsText.plain("Kód z SMS", male = false))
+        assertEquals("Spěchá", SmsText.plain("Spěchá"))
+        val a = SmsText.alert("777", listOf("Chce peníze", "Spěchá"), emptyList(), "Posli mi penize")
+        assertTrue(a, a.startsWith("Od 777. Proc: Někdo po něm chce peníze, Spěchá."))
+    }
 }
