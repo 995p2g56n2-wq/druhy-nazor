@@ -17,6 +17,8 @@ import cz.druhynazor.Ui.dp
  * otevřených rovnou z úvodní obrazovky by Zpět i Domů vedly na stejné místo,
  * tak je tam jen jedno velké Zpět, které senior pochopí líp (přání Staňi po zkoušce 0.55).
  *
+ * Vpravo je vždy „🔇 Ztlumit“ (přání Staňi 12. 12.): ztiší celou aplikaci, viz [Mute].
+ *
  * Obrazovky si obsah kreslí přes setContentView jako dřív, lišta se přidá sama.
  */
 open class SeniorActivity : Activity() {
@@ -38,7 +40,14 @@ open class SeniorActivity : Activity() {
         alive.add(java.lang.ref.WeakReference(this))
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Ráno v 7 se zvuk zapnul sám: ukázat to
+        refreshMute()
+    }
+
     override fun onDestroy() {
+        muteSpeaker?.shutdown()
         alive.removeAll { it.get().let { a -> a == null || a === this } }
         super.onDestroy()
     }
@@ -53,6 +62,7 @@ open class SeniorActivity : Activity() {
     fun refreshNav() {
         navBarView?.visibility = if (showNav) View.VISIBLE else View.GONE
         homeBtn?.visibility = if (innerStep || screenBelow()) View.VISIBLE else View.GONE
+        refreshMute()
     }
 
     override fun setContentView(view: View) {
@@ -79,17 +89,56 @@ open class SeniorActivity : Activity() {
         super.setContentView(w)
     }
 
+    private var backBtn: android.widget.Button? = null
+    private var muteBtn: android.widget.Button? = null
+    private var muteSpeaker: Speaker? = null
+    // Ťuknutí na Ztlumit na jiné obrazovce (nebo ranní zapnutí) se ukáže i tady
+    private val muteListener = Mute.listen { refreshMute() }
+
     private fun navBar(): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(dp(12), dp(10), dp(12), dp(6))
-        val lp = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(4), 0, dp(4), 0) } }
-        // Zpět vždy vlevo. Když domeček chybí, Zpět se roztáhne přes celou šířku.
-        addView(Ui.button(this@SeniorActivity, "⬅  Zpět", Ui.CARD, Ui.ACCENT, sp = 24f) { goBack() }
-            .apply { minHeight = dp(72); contentDescription = "Zpět" }, lp())
-        val home = Ui.button(this@SeniorActivity, "🏠  Domů", Ui.CARD, Ui.ACCENT, sp = 24f) { goHome() }
+        setPadding(dp(8), dp(10), dp(8), dp(6))
+        val lp = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), 0, dp(4), 0) } }
+        // Zpět vždy vlevo, Domů vedle něj (jen na hlubších obrazovkách), Ztlumit vždy vpravo
+        val back = Ui.button(this@SeniorActivity, "⬅  Zpět", Ui.CARD, Ui.ACCENT, sp = 22f) { goBack() }
+            .apply { minHeight = dp(72); contentDescription = "Zpět" }
+        backBtn = back
+        addView(back, lp())
+        val home = Ui.button(this@SeniorActivity, "🏠  Domů", Ui.CARD, Ui.ACCENT, sp = 22f) { goHome() }
             .apply { minHeight = dp(72); contentDescription = "Domů, na úvodní obrazovku" }
         homeBtn = home
         addView(home, lp())
+        val mute = Ui.button(this@SeniorActivity, "", Ui.CARD, Ui.ACCENT, sp = 22f) { toggleMute() }
+            .apply { minHeight = dp(72) }
+        muteBtn = mute
+        addView(mute, lp())
+        refreshMute()
+    }
+
+    /** Ztlumit ↔ Zapnout zvuk. Ztlumené = oranžové tlačítko, ať je na první pohled vidět, že je ticho. */
+    fun refreshMute() {
+        val b = muteBtn ?: return
+        val muted = Mute.on(this)
+        val three = homeBtn?.visibility == View.VISIBLE
+        val pad = dp(if (three) 4 else 12)
+        // Tři tlačítka vedle sebe: obrázek nad slovem, ať se vejdou i s velkým písmem
+        fun label(icon: String, word: String) = if (three) "$icon\n$word" else "$icon  $word"
+        listOf(backBtn, homeBtn, b).forEach { it?.setPadding(pad, dp(12), pad, dp(12)) }
+        backBtn?.text = label("⬅", "Zpět")
+        homeBtn?.text = label("🏠", "Domů")
+        b.text = if (muted) label("🔊", "Zapnout zvuk") else label("🔇", "Ztlumit")
+        b.contentDescription = if (muted) "Zvuk je vypnutý. Ťuknutím ho zapnete." else "Ztlumit, aplikace nebude mluvit ani hrát"
+        val bg = if (muted) Ui.WARN else Ui.CARD
+        b.setTextColor(if (muted) android.graphics.Color.WHITE else Ui.ACCENT)
+        b.background = Ui.rounded(bg, 18, this, if (muted) null else Ui.ACCENT)
+        b.setPadding(pad, dp(12), pad, dp(12))
+    }
+
+    private fun toggleMute() {
+        val muted = Mute.toggle(this)
+        refreshMute()
+        if (!muted) (muteSpeaker ?: Speaker(this).also { muteSpeaker = it }).say("Zvuk je zapnutý.")
+        else android.widget.Toast.makeText(this, "Ztlumeno do rána. Ráno se zvuk zapne sám.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Stejně jako systémová šipka: obrazovka sama ví, kam o krok zpátky. */

@@ -71,8 +71,11 @@ class QuestionActivity : SeniorActivity() {
         say("Podvod. Nic neposílejte a nikam nechoďte. ${prefs.familyName} už o tom ví.")
     }
 
+    private val muteListener = Mute.listen { muted -> if (muted) tts?.stop() }
+
     private fun say(text: String) {
         tts?.shutdown()
+        if (Mute.on(this)) { tts = null; return }
         tts = Voice.tts(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("cs", "CZ")

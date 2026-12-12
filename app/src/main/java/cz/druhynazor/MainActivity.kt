@@ -394,13 +394,21 @@ class MainActivity : Activity() {
             if (screen == Screen.HOME && !isFinishing && homeKey() != shownKey) Ui.whenIdle(this@MainActivity) { if (screen == Screen.HOME) render() }
         }
     }
-    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${WhatsAppNews.current(this)?.time}|${Quiz.doneToday(this)}|${Radio.playing}|${Badges.sms(this)}"
+    private fun homeKey() = "${DnSetupActivity.allDone(this)}|${FamilyMail.unseen(this)}|${FamilyMail.waving(this)}|${WhatsAppNews.current(this)?.time}|${Quiz.doneToday(this)}|${Radio.playing}|${Badges.sms(this)}|${Mute.on(this)}"
 
     private fun home(root: LinearLayout) {
         shownKey = homeKey()
         val prefs = Prefs(this)
         val ok = DnSetupActivity.allDone(this)
         val family = prefs.familyContacts
+
+        // Ztlumeno (tlačítko na ostatních obrazovkách): tady je to jen vidět a jde to vrátit.
+        // Úvodní obrazovka sama nemluví, tak tu tlačítko Ztlumit není, když je zvuk zapnutý.
+        if (Mute.on(this)) {
+            root.addView(Ui.button(this, "🔇  Zvuk je vypnutý\nŤukněte pro zapnutí", Ui.WARN, sp = 21f) {
+                Mute.set(this, false); render(); speaker.say("Zvuk je zapnutý.")
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        }
 
         // Velký stav. Senior tu nic nenastavuje, jen vidí, že je v bezpečí.
         val status = Ui.card(this, 8).apply {

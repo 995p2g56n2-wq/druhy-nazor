@@ -150,8 +150,11 @@ class Speaker(private val ctx: Context) {
     private var tts: TextToSpeech? = null
     private var ready = false
     private var pending: String? = null
+    // Ťuknutí na Ztlumit hned umlčí i to, co se zrovna čte
+    private val muteListener = Mute.listen { muted -> if (muted) stop() }
 
     fun say(text: String) {
+        if (Mute.on(ctx)) { pending = null; return }
         val t = tts
         if (t != null && ready) { t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "postarano"); return }
         pending = text
@@ -161,7 +164,7 @@ class Speaker(private val ctx: Context) {
                 ready = true
                 tts?.language = Locale("cs", "CZ")
                 tts?.setSpeechRate(0.9f)
-                pending?.let { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "postarano") }
+                pending?.let { if (!Mute.on(ctx)) tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "postarano") }
                 pending = null
             }
         }

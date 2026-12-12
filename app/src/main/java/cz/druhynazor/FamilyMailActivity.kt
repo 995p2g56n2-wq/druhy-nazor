@@ -32,6 +32,12 @@ class FamilyMailActivity : SeniorActivity() {
     private var player: MediaPlayer? = null
     /** Video přehrává ExoPlayer: starý přehrávač Androidu se u videí z prohlížeče sekal a zamrzal. */
     private var video: ExoPlayer? = null
+    // Ztlumit: vzkaz i video hrají dál, jen potichu (a po zapnutí zvuku je zase slyšet)
+    private val muteListener = Mute.listen { muted ->
+        val v = if (muted) 0f else 1f
+        try { player?.setVolume(v, v) } catch (_: Exception) { }
+        video?.volume = v
+    }
     private var currentId: String? = null
     private var album = false
     /** Otevřeno a nic nového nečeká: nahoře velké „Nic nového“. */
@@ -160,6 +166,7 @@ class FamilyMailActivity : SeniorActivity() {
                     setVideoSurfaceView(surface)
                     setMediaItem(MediaItem.fromUri(Uri.fromFile(f)))
                     repeatMode = Player.REPEAT_MODE_OFF
+                    volume = if (Mute.on(this@FamilyMailActivity)) 0f else 1f
                     addListener(object : Player.Listener {
                         override fun onVideoSizeChanged(size: VideoSize) = fit(frame, surface, size)
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -278,6 +285,7 @@ class FamilyMailActivity : SeniorActivity() {
                 setDataSource(f.path)
                 setOnCompletionListener { Playback.stopped() }
                 prepare()
+                if (Mute.on(this@FamilyMailActivity)) setVolume(0f, 0f)
                 start()
                 Playback.playing(duration.toLong() + 5_000L)
             }
