@@ -43,7 +43,10 @@ object Badges {
     fun total(ctx: Context): Int = sms(ctx) + family(ctx)
 
     /** Překreslit ikonku na ploše. */
-    fun refresh(ctx: Context) = AppIconWidget.update(ctx)
+    fun refresh(ctx: Context) {
+        AppIconWidget.update(ctx)
+        ZpravyShortcut.update(ctx)
+    }
 
     /** Text do bublinky: nad 99 jen „99+“. */
     fun label(n: Int) = if (n > 99) "99+" else n.toString()
