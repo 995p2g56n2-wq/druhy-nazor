@@ -16,46 +16,89 @@ object Puzzles {
     const val WS_SIZE = 8
     const val WS_WORDS = 6
 
-    /** Směry jen „čitelné“: doprava, dolů, šikmo dolů doprava. Nikdy pozpátku. */
-    private val WS_DIRS = listOf(0 to 1, 1 to 0, 1 to 1)
+    /** Směry slov. Lehká: jen doprava, dolů, šikmo dolů. Střední: i šikmo nahoru. Těžká: všech 8 směrů, i pozpátku. */
+    private val DIRS_EASY = listOf(0 to 1, 1 to 0, 1 to 1)
+    private val DIRS_MED = DIRS_EASY + listOf(-1 to 1)
+    private val DIRS_ALL = listOf(0 to 1, 1 to 0, 1 to 1, -1 to 1, 0 to -1, -1 to 0, -1 to -1, 1 to -1)
+
+    fun wsSize(level: Int) = when { level <= LEHKA -> 8; level == STREDNI -> 9; else -> 10 }
+    fun wsWords(level: Int) = when { level <= LEHKA -> 6; level == STREDNI -> 8; else -> 10 }
+    private fun wsDirs(level: Int) = when { level <= LEHKA -> DIRS_EASY; level == STREDNI -> DIRS_MED; else -> DIRS_ALL }
 
     /** Písmena na výplň, zhruba podle toho, jak často jsou v češtině. */
     private const val FILL = "AAAAEEEEIIOOOUUBCČDDHJKKLLMMNNNPPRRŘSSŠTTTVVYZŽÁÍÉ"
 
-    data class WordSearch(val grid: List<CharArray>, val words: List<String>)
+    data class WordSearch(
+        val grid: List<CharArray>,
+        val words: List<String>,
+        val size: Int = WS_SIZE,
+        val dirs: List<Pair<Int, Int>> = DIRS_EASY,
+        /** Přísloví, které se složí ze zbylých písmen (prázdné = bez tajenky). */
+        val tajenka: String = "",
+        /** Políčka tajenky po řádcích zleva doprava. */
+        val free: List<Pair<Int, Int>> = emptyList(),
+        /** Kde které slovo leží (jak bylo vloženo). */
+        val paths: Map<String, List<Pair<Int, Int>>> = emptyMap(),
+    )
 
-    fun wordSearch(seed: Long): WordSearch {
-        val rnd = Random(seed)
-        val pool = GameWords.CLUES.map { it.first }.filter { it.length in 4..7 }.shuffled(rnd)
+    /** Kolik slov nejvýš a kolik písmen má zbýt na tajenku (víc slov = kratší tajenka). */
+    private fun wsMaxWords(level: Int) = wsWords(level) + 6
+    private fun wsFree(level: Int) = when { level <= LEHKA -> 16..26; level == STREDNI -> 18..28; else -> 20..30 }
+
+    /**
+     * Slova se skládají do mřížky, dokud zbylých políček není přesně tolik, kolik písmen má některé
+     * přísloví. To se pak napíše do zbylých políček (po řádcích), takže po nalezení všech slov se dá přečíst.
+     */
+    fun wordSearch(seed: Long, level: Int = LEHKA): WordSearch {
+        val rnd = Random(seed + 1000L * (level - 1))
+        val size = wsSize(level)
+        val min = wsWords(level)
+        val max = wsMaxWords(level)
+        val freeRange = wsFree(level)
+        val dirs = wsDirs(level)
+        val pool = cluePool(level).map { it.first }.filter { it.length in 4..minOf(7, size) }.distinct()
         while (true) {
-            val grid = List(WS_SIZE) { CharArray(WS_SIZE) { ' ' } }
+            val words = pool.shuffled(rnd)
+            val grid = List(size) { CharArray(size) { ' ' } }
             val placed = mutableListOf<String>()
-            for (w in pool) {
-                if (placed.size == WS_WORDS) break
-                if (placed.any { it.contains(w) || w.contains(it) }) continue
-                if (place(grid, w, rnd)) placed += w
+            val paths = mutableMapOf<String, List<Pair<Int, Int>>>()
+            for (w in words) {
+                if (placed.size == max) break
+                if (placed.any { it.contains(w) || w.contains(it) || it.contains(w.reversed()) }) continue
+                paths[w] = place(grid, w, rnd, dirs) ?: continue
+                placed += w
+                if (placed.size < min) continue
+                val free = grid.indices.flatMap { r -> (0 until size).filter { grid[r][it] == ' ' }.map { r to it } }
+                if (free.size !in freeRange) continue
+                val phrases = OsmTajenky.BY_LENGTH[free.size] ?: continue
+                // Den po dni se přísloví stejné délky střídají (neopakuje se hned zítra)
+                val phrase = phrases[Math.floorMod(seed / 100 + seed % 100 * 7 + level * 3, phrases.size.toLong()).toInt()]
+                val letters = OsmTajenky.letters(phrase)
+                free.forEachIndexed { i, (r, c) -> grid[r][c] = letters[i] }
+                return WordSearch(grid, placed.sortedBy { it.length }, size, dirs, phrase, free, paths)
             }
-            if (placed.size < WS_WORDS) continue
-            for (r in grid) for (c in r.indices) if (r[c] == ' ') r[c] = FILL[rnd.nextInt(FILL.length)]
-            return WordSearch(grid, placed.sortedBy { it.length })
         }
     }
 
-    private fun place(grid: List<CharArray>, w: String, rnd: Random): Boolean {
-        repeat(150) {
-            val (dr, dc) = WS_DIRS[rnd.nextInt(WS_DIRS.size)]
-            val maxR = WS_SIZE - 1 - dr * (w.length - 1)
-            val maxC = WS_SIZE - 1 - dc * (w.length - 1)
-            if (maxR < 0 || maxC < 0) return@repeat
-            val r0 = rnd.nextInt(maxR + 1)
-            val c0 = rnd.nextInt(maxC + 1)
+    private fun range(step: Int, len: Int, size: Int): IntRange =
+        if (step >= 0) 0..(size - 1 - step * (len - 1)) else (len - 1) until size
+
+    private fun place(grid: List<CharArray>, w: String, rnd: Random, dirs: List<Pair<Int, Int>>): List<Pair<Int, Int>>? {
+        val size = grid.size
+        repeat(200) {
+            val (dr, dc) = dirs[rnd.nextInt(dirs.size)]
+            val rr = range(dr, w.length, size)
+            val cr = range(dc, w.length, size)
+            if (rr.isEmpty() || cr.isEmpty()) return@repeat
+            val r0 = rr.first + rnd.nextInt(rr.last - rr.first + 1)
+            val c0 = cr.first + rnd.nextInt(cr.last - cr.first + 1)
             val ok = w.indices.all { i -> grid[r0 + dr * i][c0 + dc * i].let { it == ' ' || it == w[i] } }
             if (ok) {
                 w.indices.forEach { i -> grid[r0 + dr * i][c0 + dc * i] = w[i] }
-                return true
+                return w.indices.map { i -> r0 + dr * i to c0 + dc * i }
             }
         }
-        return false
+        return null
     }
 
     /**
@@ -74,14 +117,14 @@ object Puzzles {
      * Přejetí prstem: z políčka, kde prst začal, a posunu prstu (v políčkách, může být nepřesný)
      * vybere nejbližší z 8 směrů a délku. Senior nemusí táhnout přesně, šikmo stačí „zhruba šikmo“.
      */
-    fun snap(r0: Int, c0: Int, dCols: Float, dRows: Float): List<Pair<Int, Int>> {
+    fun snap(r0: Int, c0: Int, dCols: Float, dRows: Float, size: Int = WS_SIZE): List<Pair<Int, Int>> {
         val angle = Math.atan2(dRows.toDouble(), dCols.toDouble())
         val k = Math.floorMod(Math.round(angle / (Math.PI / 4)).toInt(), 8)
         val dc = Math.round(Math.cos(k * Math.PI / 4)).toInt()
         val dr = Math.round(Math.sin(k * Math.PI / 4)).toInt()
         val along = (dCols * dc + dRows * dr) / (if (dr != 0 && dc != 0) 2f else 1f)
         var n = maxOf(0, Math.round(along))
-        while (n > 0 && (r0 + dr * n !in 0 until WS_SIZE || c0 + dc * n !in 0 until WS_SIZE)) n--
+        while (n > 0 && (r0 + dr * n !in 0 until size || c0 + dc * n !in 0 until size)) n--
         return (0..n).map { r0 + dr * it to c0 + dc * it }
     }
 
@@ -93,9 +136,11 @@ object Puzzles {
 
     /** Kde slovo v mřížce leží (pro nápovědu a obarvení). */
     fun locate(ws: WordSearch, w: String): List<Pair<Int, Int>>? {
-        for (r in 0 until WS_SIZE) for (c in 0 until WS_SIZE) for ((dr, dc) in WS_DIRS) {
+        ws.paths[w]?.let { return it }
+        val n = ws.size
+        for (r in 0 until n) for (c in 0 until n) for ((dr, dc) in ws.dirs) {
             val cells = w.indices.map { r + dr * it to c + dc * it }
-            if (cells.all { (rr, cc) -> rr in 0 until WS_SIZE && cc in 0 until WS_SIZE } &&
+            if (cells.all { (rr, cc) -> rr in 0 until n && cc in 0 until n } &&
                 cells.withIndex().all { (i, p) -> ws.grid[p.first][p.second] == w[i] }) return cells
         }
         return null

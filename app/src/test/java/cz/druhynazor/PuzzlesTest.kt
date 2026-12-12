@@ -11,18 +11,46 @@ class PuzzlesTest {
     private val days = (0L until 400L).map { LocalDate.of(2026, 12, 1).plusDays(it).toString() }
 
     @Test fun wordSearchEveryDay() {
-        for (d in days) for (extra in 0..2) {
-            val ws = Puzzles.wordSearch(Puzzles.seed(d, extra))
-            assertEquals(Puzzles.WS_WORDS, ws.words.size)
-            assertTrue(ws.grid.all { r -> r.size == Puzzles.WS_SIZE && r.none { it == ' ' } })
+        for (level in Puzzles.LEHKA..Puzzles.TEZKA) for (d in days.take(200)) for (extra in 0..1) {
+            val ws = Puzzles.wordSearch(Puzzles.seed(d, extra), level)
+            assertTrue("$level $d", ws.words.size in Puzzles.wsWords(level)..Puzzles.wsWords(level) + 6)
+            assertEquals(Puzzles.wsSize(level), ws.size)
+            // Zbylá písmena po řádcích dají přesně tajenku a nepřekrývají se se slovy
+            assertTrue(ws.tajenka in OsmTajenky.LIST)
+            assertEquals(OsmTajenky.letters(ws.tajenka), ws.free.joinToString("") { ws.grid[it.first][it.second].toString() })
+            assertEquals(ws.free, ws.free.sortedWith(compareBy({ it.first }, { it.second })))
+            val wordCells = ws.paths.values.flatten().toSet()
+            assertTrue(ws.free.none { it in wordCells })
+            assertEquals(ws.size * ws.size, ws.free.size + wordCells.size)
+            assertTrue(ws.grid.size == ws.size && ws.grid.all { r -> r.size == ws.size && r.none { it == ' ' } })
             for (w in ws.words) {
                 val cells = Puzzles.locate(ws, w)
-                assertNotNull("$d $w", cells)
+                assertNotNull("$level $d $w", cells)
                 // Ťuknutí na začátek a konec (i obráceně) slovo najde
                 val (a, b) = cells!!.first() to cells.last()
                 assertEquals(w, Puzzles.wordAt(ws, Puzzles.line(a.first, a.second, b.first, b.second)!!, emptySet()))
                 assertEquals(w, Puzzles.wordAt(ws, Puzzles.line(b.first, b.second, a.first, a.second)!!, emptySet()))
+                // Přejetí prstem taky
+                val path = Puzzles.snap(a.first, a.second, (b.second - a.second) + 0.2f, (b.first - a.first) - 0.2f, ws.size)
+                assertEquals(w, Puzzles.wordAt(ws, path, emptySet()))
             }
+        }
+    }
+
+    @Test fun osmTajenkyAreClean() {
+        assertEquals(OsmTajenky.LIST.size, OsmTajenky.LIST.toSet().size)
+        for (t in OsmTajenky.LIST) {
+            val l = OsmTajenky.letters(t)
+            assertTrue(t, l.length in 12..46 && l.all { it in 'A'..'Z' || it in "ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ" })
+        }
+    }
+
+    @Test fun quizBanksAreClean() {
+        for (level in Puzzles.LEHKA..Puzzles.TEZKA) {
+            val b = Quiz.bank(level)
+            assertTrue(b.size >= 60)
+            assertEquals(b.size, b.map { it.text }.toSet().size)
+            assertTrue(b.all { it.answers.size == 3 && it.answers.toSet().size == 3 })
         }
     }
 

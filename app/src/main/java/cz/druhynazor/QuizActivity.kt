@@ -109,10 +109,33 @@ class QuizActivity : SeniorActivity() {
         game("✏️  Křížovka dne\n" + if (GameProgress.krizDoneToday(this)) "✅ dnes hotovo" else "● nová s tajenkou") {
             startActivity(android.content.Intent(this, KrizovkaActivity::class.java))
         }
-        game("🔤  Osmisměrka dne\n" + if (GameProgress.doneToday(this, GameProgress.OSM)) "✅ dnes hotovo" else "● nová") {
+        val streak = GameProgress.streak(this).let { if (it > 0) "  ·  🔥 ${GameProgress.days(it)}" else "" }
+        game("🔤  Osmisměrka dne\n" + (if (GameProgress.osmDoneToday(this)) "✅ dnes hotovo" else "● nová s tajenkou") + streak) {
             startActivity(android.content.Intent(this, OsmismerkaActivity::class.java))
         }
         game("🃏  Pexeso\nnajít dvě stejné") { askPexeso() }
+        game("🔷  Tři v řadě\núroveň ${Match3Activity.currentLevel(this, GameProgress.level(this))}") {
+            startActivity(android.content.Intent(this, Match3Activity::class.java))
+        }
+        game("🧱  Padající kostky\nskládat plné řady") {
+            startActivity(android.content.Intent(this, BlocksActivity::class.java))
+        }
+
+        // Jedna obtížnost pro všechny hry (Staňa 12. 12.: „ať je to pro dospělé, ne pro děcka“)
+        root.addView(Ui.text(this, "Obtížnost všech her:", 19f, center = true, color = Ui.MUTED))
+        val level = GameProgress.level(this)
+        val lv = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((n, name) in GameProgress.LEVEL_NAMES) {
+            val on = n == level
+            lv.addView(Ui.button(this, name, if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 20f) {
+                if (n == level) return@button
+                GameProgress.setLevel(this, n)
+                render()
+                speaker.say("Obtížnost $name.")
+            }.apply { setPadding(dp(4), dp(16), dp(4), dp(16)); contentDescription = "Obtížnost $name" },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        root.addView(lv)
     }
 
     override fun onResume() {
@@ -172,18 +195,21 @@ class QuizActivity : SeniorActivity() {
 
     // ---------- Pexeso: 12, 16 nebo 20 kartiček ----------
 
-    /** Úplně první hra je vždy malá (12). Potom se nejdřív zeptá, jak velké pexeso. */
+    /** Na Lehké je úplně první hra malá (12). Jinak se nejdřív zeptá, jak velké pexeso. */
     private fun askPexeso() {
-        if (!Pexeso.playedOnce(this)) { startPexeso(12); return }
+        val level = GameProgress.level(this)
+        if (level == Puzzles.LEHKA && !Pexeso.playedOnce(this)) { startPexeso(12); return }
         mode = Mode.SIZE
         render()
-        speaker.say("Jak velké pexeso? Dvanáct, šestnáct, nebo dvacet kartiček?")
+        val s = Pexeso.sizes(level)
+        speaker.say("Jak velké pexeso? ${s[0]}, ${s[1]}, nebo ${s[2]} kartiček?")
     }
 
     private fun sizeScreen(root: LinearLayout) {
         root.addView(Ui.text(this, "🃏 Jak velké pexeso?", 28f, bold = true, center = true))
         val last = Pexeso.lastSize(this)
-        for ((n, word) in listOf(12 to "snadné", 16 to "střední", 20 to "těžší")) {
+        val sizes = Pexeso.sizes(GameProgress.level(this))
+        for ((n, word) in sizes.zip(listOf("snadnější", "těžší", "nejtěžší"))) {
             val on = n == last
             root.addView(Ui.button(this, "$n kartiček\n$word", if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 26f) {
                 startPexeso(n)
@@ -193,7 +219,7 @@ class QuizActivity : SeniorActivity() {
 
     private fun startPexeso(size: Int) {
         Pexeso.setLastSize(this, size)
-        val pairs = Pexeso.SYMBOLS.shuffled().take(size / 2)
+        val pairs = Pexeso.symbols(GameProgress.level(this)).shuffled().take(size / 2)
         cards = (pairs + pairs).shuffled()
         open.clear(); found.clear(); tries = 0; busy = false
         mode = Mode.PEXESO
@@ -208,7 +234,7 @@ class QuizActivity : SeniorActivity() {
      */
     private fun pexesoScreen() {
         if (shownMode == "pexeso" && cardViews.size == cards.size) { updatePexeso(); return }
-        val cols = if (cards.size <= 12) 3 else 4
+        val cols = when { cards.size <= 12 -> 3; cards.size <= 24 -> 4; else -> 5 }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Ui.BG)
@@ -277,12 +303,23 @@ class QuizActivity : SeniorActivity() {
 
 /** Co si pexeso pamatuje: jestli už senior jednou dohrál a jakou velikost vybral naposledy. */
 object Pexeso {
-    /** 10 dobře rozlišitelných obrázků (nejvíc 20 kartiček = 10 dvojic). */
+    /** Lehká: 10 dobře rozlišitelných obrázků (nejvíc 20 kartiček = 10 dvojic). */
     val SYMBOLS = listOf("🍎", "🌻", "🐱", "🚂", "☕", "🎈", "🐟", "🏠", "🌙", "🍇")
+
+    /** Střední: podobná zvířátka (hlavičky), hůř se pamatují. Nejvíc 24 kartiček. */
+    val ANIMALS = listOf("🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮")
+
+    /** Těžká: samé ovoce, hodně podobné barvy. Nejvíc 30 kartiček. */
+    val FRUITS = listOf("🍎", "🍏", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🍒", "🍑", "🥭", "🍍", "🥝", "🥥")
+
+    fun symbols(level: Int) = when { level <= Puzzles.LEHKA -> SYMBOLS; level == Puzzles.STREDNI -> ANIMALS; else -> FRUITS }
+
+    /** Nabízené velikosti podle obtížnosti Zábavy. */
+    fun sizes(level: Int) = when { level <= Puzzles.LEHKA -> listOf(12, 16, 20); level == Puzzles.STREDNI -> listOf(16, 20, 24); else -> listOf(20, 24, 30) }
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("hadanka", Context.MODE_PRIVATE)
     fun playedOnce(ctx: Context) = prefs(ctx).getBoolean("pexeso_dohrano", false)
     fun markPlayed(ctx: Context) = prefs(ctx).edit().putBoolean("pexeso_dohrano", true).apply()
-    fun lastSize(ctx: Context) = prefs(ctx).getInt("pexeso_velikost", 12)
+    fun lastSize(ctx: Context) = prefs(ctx).getInt("pexeso_velikost", 16)
     fun setLastSize(ctx: Context, n: Int) = prefs(ctx).edit().putInt("pexeso_velikost", n).apply()
 }

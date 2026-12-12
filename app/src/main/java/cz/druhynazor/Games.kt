@@ -73,13 +73,68 @@ object GameProgress {
     const val OSM = "osm"
     const val KRIZ = "kriz"
 
-    /** Vybraná obtížnost křížovky. Výchozí Střední (Lehká byla podle Staňi „pro malé děcka“). */
-    fun krizLevel(ctx: Context) = prefs(ctx).getInt("kriz_uroven", Puzzles.STREDNI)
-    fun setKrizLevel(ctx: Context, level: Int) = prefs(ctx).edit().putInt("kriz_uroven", level).apply()
+    /**
+     * Jedna obtížnost pro celou Zábavu (Hádanka, Křížovka, Osmisměrka, Pexeso). Výchozí Střední:
+     * Staňa 7. a 12. 12. „je to pro malé děcka, ať je to pro dospělé“. Dřívější volba u křížovky se převezme.
+     */
+    fun level(ctx: Context): Int = prefs(ctx).let { it.getInt("uroven", it.getInt("kriz_uroven", Puzzles.STREDNI)) }
+    fun setLevel(ctx: Context, level: Int) = prefs(ctx).edit().putInt("uroven", level).apply()
+    fun krizLevel(ctx: Context) = level(ctx)
+    fun setKrizLevel(ctx: Context, level: Int) = setLevel(ctx, level)
+    val LEVEL_NAMES = listOf(Puzzles.LEHKA to "Lehká", Puzzles.STREDNI to "Střední", Puzzles.TEZKA to "Těžká")
+
+    /** Osmisměrka má dnešní stav pro každou obtížnost zvlášť. */
+    fun osmGame(level: Int) = if (level == Puzzles.LEHKA) OSM else "$OSM$level"
+    fun osmDoneToday(ctx: Context) = (Puzzles.LEHKA..Puzzles.TEZKA).any { doneToday(ctx, osmGame(it)) }
 
     /** Každá obtížnost má svůj dnešní stav (přepnutím se nic neztratí). */
     fun krizGame(level: Int) = if (level == Puzzles.LEHKA) KRIZ else "$KRIZ$level"
 
     /** Dnes vyluštěná křížovka v jakékoli obtížnosti. */
     fun krizDoneToday(ctx: Context) = (Puzzles.LEHKA..Puzzles.TEZKA).any { doneToday(ctx, krizGame(it)) }
+
+    // ---------- Body a série dnů (osmisměrka) ----------
+
+    /** Body za jedno slovo: 10 / 20 / 30 podle obtížnosti, s nápovědou polovina. */
+    fun wordPoints(level: Int, hinted: Boolean) = 10 * level / (if (hinted) 2 else 1)
+
+    /** Bonus za celou osmisměrku (odkrytá tajenka). */
+    fun bonusPoints(level: Int) = 25 * level
+
+    fun points(ctx: Context): Int = prefs(ctx).getInt("body", 0)
+    fun addPoints(ctx: Context, n: Int) = prefs(ctx).edit().putInt("body", points(ctx) + n).apply()
+
+    /** Kolik dní v řadě je osmisměrka hotová (0, když včera ani dnes nebyla). */
+    fun streak(ctx: Context): Int {
+        val p = prefs(ctx)
+        val last = p.getString("serie_den", "") ?: ""
+        val today = java.time.LocalDate.parse(Quiz.today())
+        return if (last == today.toString() || last == today.minusDays(1).toString()) p.getInt("serie", 0) else 0
+    }
+
+    fun bestStreak(ctx: Context): Int = prefs(ctx).getInt("serie_rekord", 0)
+
+    /** Zapíše dnešní hotovou osmisměrku do série. Vrátí novou délku série. */
+    fun markStreak(ctx: Context): Int {
+        val p = prefs(ctx)
+        val today = java.time.LocalDate.parse(Quiz.today())
+        val last = p.getString("serie_den", "") ?: ""
+        if (last == today.toString()) return p.getInt("serie", 1)
+        val n = if (last == today.minusDays(1).toString()) p.getInt("serie", 0) + 1 else 1
+        p.edit().putString("serie_den", today.toString()).putInt("serie", n)
+            .putInt("serie_rekord", maxOf(n, bestStreak(ctx))).apply()
+        return n
+    }
+
+    /** Pochvala podle série (3, 7, 14, 30, 100 dní). */
+    fun streakPraise(n: Int): String? = when (n) {
+        3 -> "Tři dny v řadě, jen tak dál!"
+        7 -> "Celý týden v řadě! Skvělá práce."
+        14 -> "Dva týdny v řadě! To je výdrž."
+        30 -> "Celý měsíc v řadě! Klobouk dolů."
+        100 -> "Sto dní v řadě! Jste mistr osmisměrek."
+        else -> if (n > 30 && n % 30 == 0) "$n dní v řadě! Úžasné." else null
+    }
+
+    fun days(n: Int) = when (n) { 1 -> "1 den"; in 2..4 -> "$n dny"; else -> "$n dní" }
 }

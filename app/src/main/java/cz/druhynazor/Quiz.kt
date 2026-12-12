@@ -133,23 +133,34 @@ object Quiz {
 
     fun today(): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
-    /** Pořadí otázek: jednou zamíchané, pak se jde postupně dokola. */
-    private fun order(ctx: Context): List<Int> {
+    /** Otázky podle obtížnosti Zábavy: Lehká = původní, Střední a Těžká = pro dospělé (QuizHard). */
+    fun bank(level: Int): List<QuizQuestion> = when {
+        level <= Puzzles.LEHKA -> BANK
+        level == Puzzles.STREDNI -> QuizHard.MEDIUM
+        else -> QuizHard.HARD
+    }
+
+    /** Pořadí otázek: jednou zamíchané, pak se jde postupně dokola. Každá obtížnost má své. */
+    private fun order(ctx: Context, level: Int): List<Int> {
         val p = prefs(ctx)
-        val saved = p.getString("poradi", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
-        if (saved != null && saved.size == BANK.size && saved.toSet().size == BANK.size) return saved
-        val fresh = BANK.indices.shuffled()
-        p.edit().putString("poradi", fresh.joinToString(",")).putInt("dalsi", 0).apply()
+        val b = bank(level)
+        val sfx = if (level <= Puzzles.LEHKA) "" else "$level"
+        val saved = p.getString("poradi$sfx", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+        if (saved != null && saved.size == b.size && saved.toSet().size == b.size) return saved
+        val fresh = b.indices.shuffled()
+        p.edit().putString("poradi$sfx", fresh.joinToString(",")).putInt("dalsi$sfx", 0).apply()
         return fresh
     }
 
     /** Další otázka v pořadí (po projití všech znovu od začátku). */
     fun next(ctx: Context): QuizQuestion {
+        val level = GameProgress.level(ctx)
         val p = prefs(ctx)
-        val o = order(ctx)
-        val i = p.getInt("dalsi", 0)
-        p.edit().putInt("dalsi", (i + 1) % o.size).apply()
-        return BANK[o[i % o.size]]
+        val o = order(ctx, level)
+        val sfx = if (level <= Puzzles.LEHKA) "" else "$level"
+        val i = p.getInt("dalsi$sfx", 0)
+        p.edit().putInt("dalsi$sfx", (i + 1) % o.size).apply()
+        return bank(level)[o[i % o.size]]
     }
 
     fun answeredToday(ctx: Context): Int = prefs(ctx).let { if (it.getString("den", "") == today()) it.getInt("odpovedi", 0) else 0 }
