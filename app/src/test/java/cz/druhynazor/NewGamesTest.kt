@@ -9,48 +9,6 @@ import org.junit.Test
 
 class NewGamesTest {
 
-    // ---------- Padající kostky ----------
-
-    @Test fun blocksRowClears() {
-        val g = Blocks(Puzzles.LEHKA, seed = 1)
-        // Spodní řada plná až na jedno políčko, pak se doplní
-        for (x in 0 until g.w - 1) g.grid[(g.h - 1) * g.w + x] = 1
-        var guard = 0
-        while (g.rows == 0 && !g.over && guard++ < 200) {
-            if (g.piece == null) { g.finishClear(); continue }
-            // Dílek posunout co nejvíc doprava a shodit
-            while (g.move(1)) {}
-            g.drop()
-            if (g.clearing.isNotEmpty()) g.finishClear()
-        }
-        assertTrue("řada se smazala", g.rows >= 1)
-        assertTrue(g.score >= Blocks.rowPoints(1))
-    }
-
-    @Test fun blocksRandomPlayEndsCleanly() {
-        for (level in Puzzles.LEHKA..Puzzles.TEZKA) for (seed in 0L until 30L) {
-            val g = Blocks(level, seed)
-            val r = kotlin.random.Random(seed)
-            var steps = 0
-            while (!g.over && steps++ < 20000) {
-                if (g.clearing.isNotEmpty()) { g.finishClear(); continue }
-                when (r.nextInt(6)) { 0 -> g.move(-1); 1 -> g.move(1); 2 -> g.rotate(); 3 -> g.drop(); else -> g.tick() }
-                // Padající dílek nikdy nezasahuje do položených kostek ani mimo desku
-                g.piece?.let { assertTrue(g.fits(it)) }
-            }
-            assertTrue("$level $seed", g.over)
-            assertTrue(g.delay() >= 300)
-        }
-    }
-
-    @Test fun blocksShapesRotateBack() {
-        for (level in Puzzles.LEHKA..Puzzles.TEZKA) for (s in Blocks.shapes(level)) {
-            var c = Blocks.normalize(s)
-            repeat(4) { c = Blocks.rotate(c) }
-            assertEquals(Blocks.normalize(s), c)
-        }
-    }
-
     // ---------- Tři v řadě ----------
 
     private fun moves(g: Match3) = (0 until g.w * g.h).flatMap { i ->

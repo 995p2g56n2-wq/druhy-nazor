@@ -119,9 +119,6 @@ class QuizActivity : SeniorActivity() {
         game("🔷  Tři v řadě\núroveň ${Match3Activity.currentLevel(this, GameProgress.level(this))}") {
             startActivity(android.content.Intent(this, Match3Activity::class.java))
         }
-        game("🧱  Padající kostky\nskládat plné řady") {
-            startActivity(android.content.Intent(this, BlocksActivity::class.java))
-        }
 
         // Jedna obtížnost pro všechny hry (Staňa 12. 12.: „ať je to pro dospělé, ne pro děcka“)
         root.addView(Ui.text(this, "Obtížnost všech her:", 19f, center = true, color = Ui.MUTED))
