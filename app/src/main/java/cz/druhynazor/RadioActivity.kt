@@ -10,6 +10,8 @@ import cz.druhynazor.Ui.dp
  * poslouchaná stanice (poprvé Dvojka). Velké tlačítko Vypnout, hlasitost Tišeji / Hlasitěji.
  */
 class RadioActivity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

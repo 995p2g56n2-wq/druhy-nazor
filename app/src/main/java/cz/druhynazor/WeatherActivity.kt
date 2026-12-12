@@ -8,6 +8,8 @@ import cz.druhynazor.Ui.dp
 
 /** Počasí: dnes a zítra jednou větou, nahlas, a co dělat, když něco hrozí. */
 class WeatherActivity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     private lateinit var speaker: Speaker
     private var days: List<WeatherDay>? = null

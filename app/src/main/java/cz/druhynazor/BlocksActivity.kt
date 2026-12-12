@@ -18,6 +18,8 @@ import cz.druhynazor.Ui.dp
  * a skládá plné řady. Hra nikam nespěchá: začíná až po ťuknutí na „Začít“, při odchodu se sama zastaví.
  */
 class BlocksActivity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     companion object {
         /** Vlastní barvy dílků (syté, dobře rozlišitelné i na starém displeji). */

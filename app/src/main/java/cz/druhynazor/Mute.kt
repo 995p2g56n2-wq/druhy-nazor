@@ -11,32 +11,42 @@ import java.util.Calendar
  * hlas v hrách, vzkazy a videa od rodiny, rádio.
  *
  * Platí pro celou aplikaci (na každé obrazovce je stejné tlačítko) a vydrží i po zavření.
- * Ráno v 7:00 se zvuk sám zase zapne, aby babička druhý den nezmeškala připomínku léků,
- * když zapomene, že ztlumila.
+ * Ráno v 7:00 se zvuk sám zase zapne u důležitých věcí (zprávy, dopisy, léky, Jsem v pořádku,
+ * Pomoc, od rodiny), aby babička druhý den nic nezmeškala, když zapomene, že ztlumila.
+ * U věcí, kde zvuk potřeba není (hry, rádio, počasí), si aplikace ztlumení pamatuje,
+ * dokud babička sama neťukne na Zapnout zvuk (přání Staňi 12. 12.).
  *
  * Výjimka: varování při podvodném hovoru mluví vždy (to je poplach, ne zábava).
  */
 object Mute {
     private const val PREFS = "ztlumit"
     private const val KEY_UNTIL = "do"
+    private const val KEY_FUN = "zabava"
     const val MORNING_HOUR = 7
 
     private val main = Handler(Looper.getMainLooper())
     private val listeners = mutableListOf<java.lang.ref.WeakReference<(Boolean) -> Unit>>()
 
-    /** Je teď aplikace ztlumená? */
-    fun on(ctx: Context): Boolean = System.currentTimeMillis() < until(ctx)
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun until(ctx: Context): Long =
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_UNTIL, 0L)
+    /**
+     * Je teď ztlumeno? [important] = zvuk je důležitý (ráno se zapne sám).
+     * Bez udání se řídí obrazovkou: hry, rádio a počasí důležité nejsou ([SeniorActivity.importantSound]).
+     */
+    fun on(ctx: Context, important: Boolean = (ctx as? SeniorActivity)?.importantSound ?: true): Boolean =
+        if (important) System.currentTimeMillis() < prefs(ctx).getLong(KEY_UNTIL, 0L)
+        else prefs(ctx).getBoolean(KEY_FUN, false)
 
     fun set(ctx: Context, mute: Boolean) {
         val v = if (mute) nextMorning(System.currentTimeMillis()) else 0L
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_UNTIL, v).apply()
+        prefs(ctx).edit().putLong(KEY_UNTIL, v).putBoolean(KEY_FUN, mute).apply()
         notifyAll(mute)
     }
 
     fun toggle(ctx: Context): Boolean { val now = !on(ctx); set(ctx, now); return now }
+
+    /** Ráno: ztlumené jsou už jen hry, rádio a počasí. */
+    fun onlyFun(ctx: Context): Boolean = on(ctx, important = false) && !on(ctx, important = true)
 
     /** Nejbližší 7:00 ráno (když je teď 2 v noci, tak dnešní 7:00). */
     fun nextMorning(now: Long): Long {

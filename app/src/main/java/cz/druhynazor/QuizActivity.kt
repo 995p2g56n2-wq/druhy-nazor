@@ -17,6 +17,8 @@ import cz.druhynazor.Ui.dp
  * Osmisměrka dne a Pexeso. Další jednoduché hry přibydou jako další velké tlačítko v nabídce.
  */
 class QuizActivity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     private enum class Mode { MENU, QUIZ, SIZE, PEXESO }
 

@@ -263,7 +263,7 @@ class RadioService : Service() {
             mp.setAudioAttributes(AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             mp.setDataSource(this, Uri.parse(url), mapOf("User-Agent" to Radio.userAgent(this)))
-            mp.setOnPreparedListener { if (player === it) { if (Mute.on(this)) it.setVolume(0f, 0f); it.start(); Radio.set(Radio.State.PLAYING, s) } }
+            mp.setOnPreparedListener { if (player === it) { if (Mute.on(this, important = false)) it.setVolume(0f, 0f); it.start(); Radio.set(Radio.State.PLAYING, s) } }
             mp.setOnErrorListener { p, what, extra ->
                 Log.w("DruhyNazor", "Rádio: $url nejde ($what/$extra)")
                 if (player === p) { p.release(); player = null; urlIndex++; open() }

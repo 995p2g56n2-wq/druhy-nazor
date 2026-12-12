@@ -30,6 +30,9 @@ open class SeniorActivity : Activity() {
     /** Obrazovka je teď uvnitř o krok hlouběji (třeba pexeso v Hádance), Zpět ji vrátí o krok. */
     protected open val innerStep: Boolean get() = false
 
+    /** Je zvuk tady důležitý? Hry, rádio a počasí ne: tam ztlumení vydrží i přes ráno. */
+    open val importantSound: Boolean get() = true
+
     /** Má mít obrazovka lištu vůbec? (Odpočet u Pomoc ji nemá, tam vládne ZRUŠIT.) */
     protected open val showNav: Boolean get() = true
     private var navBarView: View? = null
@@ -138,7 +141,7 @@ open class SeniorActivity : Activity() {
         val muted = Mute.toggle(this)
         refreshMute()
         if (!muted) (muteSpeaker ?: Speaker(this).also { muteSpeaker = it }).say("Zvuk je zapnutý.")
-        else android.widget.Toast.makeText(this, "Ztlumeno do rána. Ráno se zvuk zapne sám.", android.widget.Toast.LENGTH_LONG).show()
+        else android.widget.Toast.makeText(this, "Ztlumeno. Ráno v 7 zase promluví zprávy a léky. Hry a rádio zůstanou potichu.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Stejně jako systémová šipka: obrazovka sama ví, kam o krok zpátky. */

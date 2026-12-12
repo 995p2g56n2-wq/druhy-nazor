@@ -13,6 +13,8 @@ import cz.druhynazor.Ui.dp
  * Každý den nové zadání, vyrobené v telefonu bez internetu.
  */
 class OsmismerkaActivity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     private lateinit var speaker: Speaker
     private lateinit var ws: Puzzles.WordSearch
