@@ -109,7 +109,7 @@ class QuizActivity : SeniorActivity() {
         game("✏️  Křížovka dne\n" + if (GameProgress.krizDoneToday(this)) "✅ dnes hotovo" else "● nová s tajenkou") {
             startActivity(android.content.Intent(this, KrizovkaActivity::class.java))
         }
-        game("🔤  Osmisměrka dne\n" + if (GameProgress.doneToday(this, GameProgress.OSM)) "✅ dnes hotovo" else "● nová") {
+        game("🔤  Osmisměrka dne\n" + if (GameProgress.osmDoneToday(this)) "✅ dnes hotovo" else "● nová") {
             startActivity(android.content.Intent(this, OsmismerkaActivity::class.java))
         }
         game("🃏  Pexeso\nnajít dvě stejné") { askPexeso() }
