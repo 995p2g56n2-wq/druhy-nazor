@@ -44,6 +44,8 @@ const VEREJNY = /^[A-Za-z0-9_-]{87}$/;
 const ZABALENY = /^[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{40,80}$/;
 const SIFRA = /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{20,60000}$/;
 const OTISK = /^[0-9a-f]{32}$/;
+/** Klíč nástěnky: 32 bajtů v base64url. */
+const KLIC_ZED = /^[A-Za-z0-9_-]{43}$/;
 const CESTA_RODINY = /^\/r\/([A-Za-z0-9_-]{16,64})\/([A-Za-z0-9_-]{16,64})$/;
 
 export type ZedStav = {
@@ -51,6 +53,7 @@ export type ZedStav = {
   zpravy: { seq: number; id: string; od: string; druh: string; sifra: string; cas: number; moje: boolean }[];
   cekaji: { id: string; od: string; popis: string; verejny: string }[];
   muj: string | null;
+  klic: string | null;
 };
 
 const POVOLENE: Record<string, string[]> = {
@@ -75,6 +78,14 @@ function json(data: unknown, status = 200): Response {
 async function hash(s: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Stejný otisk klíče nástěnky, jaký počítá stránka (SHA-256 z „jsmetu-otisk-v1:“ + klíč, prvních 16 bajtů). */
+async function otiskKlice(k: string): Promise<string> {
+  const raw = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/") + "="), (c) => c.charCodeAt(0));
+  const d = new Uint8Array([...new TextEncoder().encode("jsmetu-otisk-v1:"), ...raw]);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", d));
+  return [...h].slice(0, 16).map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
 function b64url(b: Uint8Array): string {
@@ -277,6 +288,8 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
       `SELECT zabaleny FROM zarizeni WHERE id = ? AND klic = ?`, zarizeni, klic).toArray() : [];
     return {
       otisk: this.meta("zed_otisk"),
+      // Klíč nástěnky uložený i na serveru (Staňa 12. 12.: nový telefon i pozvaný se má otevřít hned, bez čekání)
+      klic: this.meta("zed_klic"),
       zpravy: zpravy.map(({ klic: k, ...z }) => ({ ...z, moje: k === klic })),
       cekaji,
       // null = zařízení server nezná (smazané nebo nástěnka založená znovu), "" = čeká na klíč
@@ -285,13 +298,23 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
   }
 
   /** Založit nástěnku (první zařízení vymyslí klíč a pošle jen jeho otisk). znovu = smazat starou i se všemi klíči. */
-  async zedZalozit(klic: string, od: string, otisk: string, zarizeni: string, znovu: boolean): Promise<boolean> {
+  async zedZalozit(klic: string, od: string, otisk: string, zarizeni: string, znovu: boolean, klicZed: string): Promise<boolean> {
     if (this.meta("zed_otisk") && !znovu) return false;
     if (znovu) { this.sql.exec(`DELETE FROM zed`); this.sql.exec(`DELETE FROM zarizeni WHERE id != ?`, zarizeni); }
     this.setMeta("zed_otisk", otisk);
+    if (klicZed && (await otiskKlice(klicZed)) === otisk) this.setMeta("zed_klic", klicZed);
     // Zařízení, které nástěnku založilo, klíč má (zabaleny = "vlastni")
     this.sql.exec(`UPDATE zarizeni SET zabaleny = 'vlastni' WHERE id = ? AND klic = ?`, zarizeni, klic);
     this.zapis(klic, od, "zalozeno", "");
+    return true;
+  }
+
+  /** Zařízení, které klíč už má, ho nahraje na server (nástěnky založené před 12. 12.). Jen když sedí otisk. */
+  async zedUlozitKlic(klicZed: string): Promise<boolean> {
+    if (this.meta("zed_klic")) return true;
+    const o = this.meta("zed_otisk");
+    if (!o || (await otiskKlice(klicZed)) !== o) return false;
+    this.setMeta("zed_klic", klicZed);
     return true;
   }
 
@@ -582,14 +605,14 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const coSeDeje = kdo.host ? `<p><b>Jste v rodinné skupině ${esc(gen ?? "vašeho blízkého")}.</b> Co tu jde:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Na dlaždici <b>💬 Mezi námi</b> si píšete s celou rodinou, zašifrovaně.</li></ol>` +
+      `<li>Na dlaždici <b>💬 Mezi námi</b> si píšete s celou rodinou.</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>` :
       `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
       `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Na dlaždici <b>💬 Mezi námi</b> si můžete psát jen mezi sebou v rodině, zašifrovaně.</li></ol>` +
+      `<li>Na dlaždici <b>💬 Mezi námi</b> si můžete psát jen mezi sebou v rodině.</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
@@ -666,8 +689,12 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     }
     if (akce === "/zedzalozit") {
       if (!OTISK.test(txt("otisk")) || !ID.test(txt("zarizeni"))) return json({ ok: false, chyba: "otisk" }, 400);
-      const ok = await box.zedZalozit(klic, kdo.jmeno, txt("otisk"), txt("zarizeni"), v.znovu === true);
+      const ok = await box.zedZalozit(klic, kdo.jmeno, txt("otisk"), txt("zarizeni"), v.znovu === true, KLIC_ZED.test(txt("klic")) ? txt("klic") : "");
       return json({ ok }, ok ? 200 : 409);
+    }
+    if (akce === "/zedklic") {
+      if (!KLIC_ZED.test(txt("klic"))) return json({ ok: false }, 400);
+      return json({ ok: await box.zedUlozitKlic(txt("klic")) });
     }
     if (akce === "/zedodemknout") {
       if (!ID.test(txt("id")) || !ZABALENY.test(txt("zabaleny"))) return json({ ok: false, chyba: "klic" }, 400);
@@ -892,7 +919,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <button class="zpet">⬅ Zpět</button>
 <div class="card zed">
   <h2>💬 Mezi námi</h2>
-  <p class="muted">Rychlé vzkazy jen pro rodinu. {{KDO_JE_VELKE}} je nevidí. 🔒 Jsou zašifrované, přečtou je jen telefony rodiny, server ne.</p>
+  <p class="muted">Rychlé vzkazy jen pro rodinu. {{KDO_JE_VELKE}} je nevidí.</p>
   <div id="zedZamceno" hidden>
     <p class="stav" id="zedZamcenoText"></p>
     <button class="sec" id="zedTady" hidden>Chci nástěnku tady v prohlížeči</button>
@@ -903,8 +930,8 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
     <button id="zedPoslat">Poslat rodině</button>
     <p id="zedStav" class="stav"></p>
   </div>
-  <details class="zedInfo"><summary class="muted">ⓘ Jak je to zabezpečené</summary>
-    <p class="muted">Každý telefon (prohlížeč) má svůj tajný klíč, který nikdy neopustí telefon. Společný klíč nástěnky si telefony rodiny předávají jen zašifrovaný. Na server jde jen nečitelný text. Kdo z rodiny si nástěnku otevře v novém telefonu nebo prohlížeči, dostane klíč, až si stránku otevře někdo, kdo ho už má. V nástěnce je pak vidět, které zařízení klíč dostalo.</p>
+  <details class="zedInfo"><summary class="muted">ⓘ Nápověda</summary>
+    <p class="muted">Vzkazy vidí jen lidé z rodiny, kteří mají svůj odkaz. Jsou uložené zašifrovaně na našem serveru, stejně chráněné jako fotky a vzkazy pro {{KOMU}}.</p>
     <p class="muted">Vzkazy se samy smažou po 30 dnech.</p>
     <button class="sec maly" id="zedZnovu">Založit nástěnku znovu (staré vzkazy zmizí)</button>
   </details>
@@ -1504,7 +1531,7 @@ async function noveZarizeni() {
 }
 async function zalozit(znovu) {
   const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-  const { status } = await zedPost("zedzalozit", { otisk: await otisk(k), zarizeni: zarizeni.id, znovu: !!znovu });
+  const { status } = await zedPost("zedzalozit", { otisk: await otisk(k), zarizeni: zarizeni.id, znovu: !!znovu, klic: b64(await crypto.subtle.exportKey("raw", k)) });
   if (status === 200) { rodKlic = k; await idb("put", K_ROD, k); zedPo = 0; $("zedSeznam").innerHTML = ""; return true; }
   return false;
 }
@@ -1522,7 +1549,6 @@ async function zedNacist(hloubka) {
     if (!window.crypto || !crypto.subtle || !window.indexedDB) { zamceno("Tento prohlížeč šifrování neumí. Otevřete stránku v Chrome nebo Safari.", false); return; }
     if (!zarizeni) zarizeni = await idb("get", K_ZAR).catch(() => null);
     if (!zarizeni) {
-      if (iosProhlizec && localStorage.getItem("jsmetu-zed-tady") !== "1") { zamceno("Nástěnku si otevřete z ikony Jsme tu na ploše.", true); return; }
       await noveZarizeni();
     }
     if (!rodKlic) rodKlic = await idb("get", K_ROD).catch(() => null);
@@ -1535,15 +1561,24 @@ async function zedNacist(hloubka) {
     }
     if (!rodKlic && r.muj === "vlastni") { await noveZarizeni(); zedBezi = false; return zedNacist(hloubka + 1); }
     if (rodKlic && (await otisk(rodKlic)) !== r.otisk) { rodKlic = null; await idb("del", K_ROD); zedPo = 0; $("zedSeznam").innerHTML = ""; }
+    // Klíč je na serveru: otevřít hned, bez čekání na ostatní
+    if (!rodKlic && r.klic) {
+      try {
+        const k = await crypto.subtle.importKey("raw", zb64(r.klic), { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+        if ((await otisk(k)) === r.otisk) { rodKlic = k; await idb("put", K_ROD, k); zedBezi = false; return zedNacist(hloubka + 1); }
+      } catch (e) { }
+    }
     if (!rodKlic && r.muj && r.muj !== "vlastni") {
       try {
         const k = await rozbalit(r.muj);
         if ((await otisk(k)) === r.otisk) { rodKlic = k; await idb("put", K_ROD, k); zedBezi = false; return zedNacist(hloubka + 1); }
       } catch (e) { }
     }
-    if (!rodKlic) { zamceno("🔒 Čekám na klíč. Nástěnka se tady otevře sama, jakmile si stránku Jsme tu otevře někdo z rodiny, kdo ji už má (nebo vy na svém druhém zařízení).", false); return; }
+    if (!rodKlic) { zamceno("Načítám nástěnku…", false); return; }
     zamceno("", false);
     zedOtisk = r.otisk;
+    // Starší nástěnka: klíč na server ještě nikdo nenahrál, ať se další telefony otevřou hned
+    if (!r.klic) zedPost("zedklic", { klic: b64(await crypto.subtle.exportKey("raw", rodKlic)) }).catch(() => {});
     // Předat klíč čekajícím zařízením rodiny
     for (const c of r.cekaji) { if (c.id !== zarizeni.id) await zedPost("zedodemknout", { id: c.id, zabaleny: await zabalit(c.verejny) }).catch(() => {}); }
     if (r.cekaji.some((c) => c.id !== zarizeni.id)) { zedBezi = false; return zedNacist(hloubka + 1); }
@@ -1567,11 +1602,9 @@ async function zedNacist(hloubka) {
           li.appendChild(t);
           if (typeof o.n === "string" && o.n.startsWith("data:image/jpeg;base64,")) { const im = document.createElement("img"); im.src = o.n; im.alt = ""; li.appendChild(im); }
         } catch (e) { t.textContent = "(tento vzkaz nejde přečíst)"; t.className = "muted"; li.appendChild(t); }
-      } else if (z.druh === "zalozeno") {
-        li.textContent = "🔒 " + z.od + " založil(a) nástěnku · " + kdy(z.cas);
       } else {
-        let d = {}; try { d = JSON.parse(z.sifra); } catch (e) { }
-        li.textContent = "🔑 Nové zařízení: " + z.od + " (" + (d.popis || "zařízení") + "). Klíč předal(a): " + (d.odemkl || "rodina") + " · " + kdy(z.cas);
+        // Záznamy o založení a nových zařízeních se neukazují (Staňa 12. 12.: moc složité)
+        continue;
       }
       ul.appendChild(li);
     }
