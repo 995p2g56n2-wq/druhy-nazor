@@ -113,10 +113,7 @@ class DruhyNazorActivity : SeniorActivity() {
         if (oldShortcut("postarano")) icons.addView(Ui.text(this,
             "Na ploše je stará ikonka „Nebojím se“ s malou ručičkou v rohu. Podržte na ní prst a stiskněte Odebrat. " +
             "Pak tady ťukněte na „Dát na plochu ikonku“ a v okénku na Přidat.", 17f, color = Ui.WARN))
-        // Stará obálka (zkratka do 0.86) neukáže číslo nových SMS. Nová obálka je okénko, které ho ukáže.
-        if (oldShortcut("zpravy")) icons.addView(Ui.text(this,
-            "Na ploše je stará obálka Zprávy, která neukazuje počet nových zpráv. Podržte na ní prst a stiskněte Odebrat. " +
-            "Pak tady ťukněte na „Dát na plochu obálku Zprávy“ a v okénku na Přidat.", 17f, color = Ui.WARN))
+        // Stará obálka (zkratka do 0.86) číslo nových SMS ukazuje taky: obrázek jí překresluje ZpravyShortcut.
         root.addView(icons)
 
         // ---- Sváteční výzdoba: Vánoce a Velikonoce ----
