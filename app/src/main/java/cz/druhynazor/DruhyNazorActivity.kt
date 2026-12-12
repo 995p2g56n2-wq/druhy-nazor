@@ -38,6 +38,12 @@ class DruhyNazorActivity : SeniorActivity() {
         // Babička otevřela Zprávy: červené číslo na dlaždici a na ikonce zmizí
         if (onlyMessages) Badges.smsOpened(this)
         render()
+        // Hlídání po spuštění chvilku nabíhá a do té doby se bere jako běžící. Kdyby se nespustilo,
+        // ukázat potom „Ochrana není celá zapnutá“ (překreslit jen při změně a ne pod prstem).
+        val shown = DnSetupActivity.allDone(this)
+        window.decorView.postDelayed({
+            if (!isFinishing && DnSetupActivity.allDone(this) != shown) Ui.whenIdle(this) { render() }
+        }, GuardService.STARTUP_GRACE + 1000)
     }
 
     private fun render() {

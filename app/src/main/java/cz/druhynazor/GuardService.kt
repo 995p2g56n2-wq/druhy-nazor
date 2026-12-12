@@ -164,6 +164,7 @@ class GuardService : Service() {
         fun start(context: Context) {
             if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
             try {
+                if (!alive) startedAt = System.currentTimeMillis()
                 context.startForegroundService(Intent(context, GuardService::class.java))
             } catch (e: Exception) {
                 Log.w("DruhyNazor", "Hlídání nejde spustit z pozadí", e)
@@ -173,7 +174,17 @@ class GuardService : Service() {
         /** Hlídání běží v tomto procesu. Oznámení samo nestačí: na Androidu 14 ho jde odsunout prstem. */
         @Volatile var alive = false
 
+        /**
+         * Kdy jsme hlídání naposledy pouštěli. Po aktualizaci nebo restartu aplikace chvilku nabíhá:
+         * do té doby ho brát jako běžící, ať na úvodní obrazovce na vteřinu neblikne
+         * „Ochrana není celá zapnutá“ (Staňa 12. 12.). Jestli se opravdu nespustí,
+         * kontrola po [STARTUP_GRACE] to ukáže.
+         */
+        @Volatile var startedAt = 0L
+        const val STARTUP_GRACE = 4000L
+
         fun isRunning(context: Context): Boolean = alive ||
+            System.currentTimeMillis() - startedAt in 0 until STARTUP_GRACE ||
             context.getSystemService(NotificationManager::class.java)
                 .activeNotifications.any { it.id == Notify.ID_GUARD }
     }
