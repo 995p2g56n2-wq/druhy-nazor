@@ -40,6 +40,8 @@ class FamilyMailActivity : SeniorActivity() {
     }
     private var currentId: String? = null
     private var album = false
+    /** Společné vlákno celé rodiny (Mezi námi). */
+    private var threadOpen = false
     /** Otevřeno a nic nového nečeká: nahoře velké „Nic nového“. */
     private var nothingNew = false
     private var offline = false
@@ -61,7 +63,11 @@ class FamilyMailActivity : SeniorActivity() {
         album = i?.getBooleanExtra(EXTRA_ALBUM, false) == true
         val items = FamilyMail.items(this)
         currentId = i?.getStringExtra(EXTRA_ID) ?: items.firstOrNull { !it.seen }?.id
-        nothingNew = currentId == null
+        // Nic nového k prohlédnutí, ale rodina napsala do společného vlákna: ukázat rovnou vlákno
+        threadOpen = i?.getBooleanExtra(EXTRA_THREAD, false) == true ||
+            (!album && currentId == null && FamilyMail.threadUnseen(this).isNotEmpty())
+        if (threadOpen) currentId = null
+        nothingNew = currentId == null && !threadOpen
         offline = false
         if (currentId == null) album = true
         render(speak = true)
@@ -69,6 +75,7 @@ class FamilyMailActivity : SeniorActivity() {
         FamilyMail.checkNow(this) { n ->
             if (isFinishing) return@checkNow
             when {
+                n > 0 && threadOpen -> Ui.whenIdle(this) { if (threadOpen) render(speak = false, keep = true) }
                 n > 0 && nothingNew -> {
                     // Mezitím něco přišlo: rovnou to ukázat
                     val fresh = FamilyMail.items(this).firstOrNull { !it.seen }
@@ -97,11 +104,12 @@ class FamilyMailActivity : SeniorActivity() {
         super.onDestroy()
     }
 
-    override val innerStep: Boolean get() = !album
+    override val innerStep: Boolean get() = !album || threadOpen
 
     @Deprecated("Activity API")
     override fun onBackPressed() {
-        if (!album) { stopPlayer(); album = true; render(speak = false) }
+        if (threadOpen) { speaker.stop(); threadOpen = false; album = true; render(speak = false) }
+        else if (!album) { stopPlayer(); album = true; render(speak = false) }
         else { @Suppress("DEPRECATION") super.onBackPressed() }
     }
 
@@ -114,7 +122,8 @@ class FamilyMailActivity : SeniorActivity() {
     private fun render(speak: Boolean, keep: Boolean = false) {
         val root = Ui.column(this, 20, 16).apply { setBackgroundColor(Ui.BG) }
         val item = if (album) null else FamilyMail.items(this).firstOrNull { it.id == currentId }
-        if (item == null) albumScreen(root, speak) else itemScreen(root, item, speak)
+        if (threadOpen) threadScreen(root, speak)
+        else if (item == null) albumScreen(root, speak) else itemScreen(root, item, speak)
         Ui.show(this, root, keep = keep)
     }
 
@@ -314,11 +323,96 @@ class FamilyMailActivity : SeniorActivity() {
         }
     }
 
+    // ---------- Společné vlákno celé rodiny ----------
+
+    private var writing = false
+
+    private fun threadScreen(root: LinearLayout, speak: Boolean) {
+        val fresh = FamilyMail.threadUnseen(this)
+        FamilyMail.markThreadSeen(this)
+        val msgs = FamilyMail.thread(this).sortedByDescending { it.seq }
+        root.addView(Ui.text(this, "💬 Celá rodina", 32f, bold = true, center = true))
+        root.addView(Ui.text(this, "Co tady napíšete, uvidí všichni z rodiny.", 20f, center = true, color = Ui.MUTED))
+
+        val newest = msgs.firstOrNull()
+        if (newest == null) {
+            root.addView(Ui.text(this, "Zatím tu nic není. Napište rodině první.", 24f, center = true))
+        } else root.addView(bubble(newest, big = true))
+
+        // Odpověď jedním ťuknutím
+        if (writing) {
+            val card = Ui.card(this)
+            card.addView(Ui.text(this, "Napište celé rodině:", 22f, bold = true))
+            val input = Ui.input(this, "", "Třeba: Mám se dobře, těším se na vás.", multi = true)
+            card.addView(input)
+            card.addView(Ui.button(this, "Odeslat", Ui.OK, sp = 24f) { btn ->
+                val t = input.text.toString().trim()
+                if (t.isEmpty()) { speaker.say("Nejdřív něco napište."); return@button }
+                btn.isEnabled = false
+                send(t)
+            }.apply { minHeight = dp(90) })
+            card.addView(Ui.button(this, "Zrušit", Ui.BG, Ui.MUTED, sp = 18f) { writing = false; render(speak = false, keep = true) })
+            root.addView(card)
+        } else {
+            root.addView(Ui.button(this, "❤️  Poslat srdíčko", Ui.CARD, Ui.BAD, sp = 26f) { send("❤️") }.apply { minHeight = dp(100) })
+            for (q in QUICK) root.addView(Ui.button(this, q, Ui.CARD, Ui.ACCENT, sp = 24f) { send(q.substringAfter("  ")) }.apply { minHeight = dp(90) })
+            root.addView(Ui.button(this, "✍️  Napsat vlastní vzkaz", Ui.CARD, Ui.ACCENT, sp = 22f) {
+                speaker.stop(); writing = true; render(speak = false, keep = true)
+            })
+        }
+
+        if (msgs.size > 1) {
+            root.addView(Ui.text(this, "Starší vzkazy", 22f, bold = true))
+            for (m in msgs.drop(1).take(30)) root.addView(bubble(m, big = false))
+        }
+        root.addView(Ui.button(this, "⬅  Všechno od rodiny", Ui.CARD, Ui.ACCENT, sp = 19f) {
+            speaker.stop(); threadOpen = false; album = true; render(speak = false)
+        })
+        root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })
+
+        if (speak) {
+            val read = fresh.ifEmpty { listOfNotNull(newest) }.takeLast(5)
+            speaker.say(if (read.isEmpty()) "Celá rodina. Zatím tu nic není. Můžete rodině napsat první."
+                else read.joinToString(" ") { (if (it.mine) "Vy: " else "Píše ${it.from}: ") + spoken(it.text) })
+        }
+    }
+
+    private fun spoken(t: String) = if (t.trim() == "❤️") "srdíčko." else t
+
+    private fun bubble(m: ThreadMsg, big: Boolean): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Ui.rounded(if (m.mine) Ui.OK_SOFT else Ui.CARD, 18, this@FamilyMailActivity, Ui.LINE)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        card.addView(Ui.text(this, (if (m.mine) "Vy" else m.from) + ", " + day(m.time), if (big) 20f else 18f, color = Ui.MUTED))
+        card.addView(Ui.text(this, m.text, if (big) 30f else 24f, bold = big))
+        card.setOnClickListener { speaker.say((if (m.mine) "Vy: " else "Píše ${m.from}: ") + spoken(m.text)) }
+        return card
+    }
+
+    private fun send(text: String) {
+        speaker.stop()
+        FamilyMail.sendToThread(this, text) { ok ->
+            if (isFinishing) return@sendToThread
+            val msg = if (ok) "Odešlo celé rodině." else "Nepodařilo se poslat. Je telefon na internetu?"
+            speaker.say(msg)
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+            if (ok) writing = false
+            render(speak = false, keep = true)
+        }
+    }
+
     // ---------- Album ----------
 
     private fun albumScreen(root: LinearLayout, speak: Boolean) {
         val items = FamilyMail.items(this).sortedByDescending { it.time }
         root.addView(Ui.text(this, "📷 Od rodiny", 32f, bold = true, center = true))
+        val newInThread = FamilyMail.threadUnseen(this).size
+        root.addView(Ui.button(this, if (newInThread > 0) "💬  Celá rodina\n🔴 Nové vzkazy: $newInThread" else "💬  Celá rodina\nVzkazy pro všechny",
+            if (newInThread > 0) Ui.ACCENT else Ui.CARD, if (newInThread > 0) android.graphics.Color.WHITE else Ui.ACCENT, sp = 24f) {
+            speaker.stop(); nothingNew = false; threadOpen = true; render(speak = true, keep = false)
+        }.apply { minHeight = dp(110) })
         if (nothingNew) {
             val card = Ui.card(this)
             card.addView(Ui.text(this, "Nic nového", 34f, bold = true, center = true))
@@ -364,5 +458,8 @@ class FamilyMailActivity : SeniorActivity() {
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_ALBUM = "album"
+        const val EXTRA_THREAD = "vlakno"
+        /** Hotové odpovědi do vlákna rodiny: ikona, dvě mezery, text (odešle se jen text). */
+        val QUICK = listOf("👍  Mám se dobře", "📞  Zavolejte mi", "🙏  Děkuju")
     }
 }

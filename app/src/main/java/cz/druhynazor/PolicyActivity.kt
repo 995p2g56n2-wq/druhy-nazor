@@ -96,6 +96,7 @@ class PolicyActivity : SeniorActivity() {
             "6. Fotky a vzkazy od rodiny, počasí" to
                 "Co: fotky, krátká videa, hlasové a psané vzkazy, které vám pošle rodina přes svůj odkaz, jméno toho, kdo je poslal, " +
                 "a jestli jste je viděli nebo poslali srdíčko. Dále jména lidí z rodiny a to, jak vám říkají (třeba Babička). " +
+                "Ve společném vlákně Celá rodina i vzkazy, které píšete rodině vy (zašifrované, se jménem a časem). " +
                 "Vaše telefonní číslo ani čísla rodiny se na server neposílají.\n" +
                 "Komu: na náš server u Cloudflare (Cloudflare Inc., USA). Vidí to jen lidé z rodiny, kteří mají odkaz.\n" +
                 "Proč: aby vám rodina mohla posílat fotky, videa a vzkazy.\n" +

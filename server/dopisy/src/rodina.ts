@@ -46,6 +46,8 @@ const SIFRA = /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{20,60000}$/;
 const OTISK = /^[0-9a-f]{32}$/;
 /** Klíč nástěnky: 32 bajtů v base64url. */
 const KLIC_ZED = /^[A-Za-z0-9_-]{43}$/;
+/** Vzkazy seniora ve společném vlákně (žádný člověk z rodiny takový klíč mít nemůže). */
+const SENIOR_ZED = "@senior";
 const CESTA_RODINY = /^\/r\/([A-Za-z0-9_-]{16,64})\/([A-Za-z0-9_-]{16,64})$/;
 
 export type ZedStav = {
@@ -111,9 +113,9 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kus (id TEXT, n INTEGER, data BLOB, PRIMARY KEY (id, n))`);
     // Upozornění na telefon rodiny (Web Push): adresa, kam prohlížeč upozornění doručí, a čí je
     this.sql.exec(`CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, klic TEXT, cas INTEGER)`);
-    // Rodinná nástěnka „Mezi námi“: vzkazy mezi lidmi z rodiny. Server má jen zašifrovaný text (sifra),
-    // klíč k němu je jen v telefonech rodiny. Řádky druh = zalozeno/zarizeni jsou nezašifrované záznamy,
-    // kdo nástěnku založil a které zařízení dostalo klíč (ať rodina vidí, kdo všechno může číst).
+    // Rodinná nástěnka „Mezi námi“: společné vlákno rodiny i seniora (klic = "@senior"). Text je zašifrovaný (sifra),
+    // klíč nástěnky je od 12. 12. uložený i tady (meta zed_klic), ať se nový telefon otevře hned.
+    // Řádky druh = zalozeno/zarizeni jsou nezašifrované záznamy o založení a nových zařízeních (neukazují se).
     this.sql.exec(`CREATE TABLE IF NOT EXISTS zed (
       seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE, klic TEXT, od TEXT, druh TEXT, sifra TEXT, cas INTEGER)`);
     // Zařízení (prohlížeč) člověka z rodiny: veřejná část jeho klíče a klíč nástěnky zabalený jen pro něj
@@ -345,6 +347,32 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     return id;
   }
 
+  /**
+   * Aplikace seniora čte společné vlákno (Staňa 12. 12.: „kouzlo celého je, abychom tam byli všichni, i s dědou“).
+   * Dostane klíč nástěnky a zašifrované textové vzkazy. Když nástěnka ještě nemá klíč na serveru, založí se tady.
+   */
+  async zedSenior(po: number): Promise<{ klic: string; zpravy: { seq: number; id: string; od: string; sifra: string; cas: number; moje: boolean }[] }> {
+    this.uklidZed();
+    let k = this.meta("zed_klic");
+    if (!k) {
+      k = b64url(crypto.getRandomValues(new Uint8Array(32)));
+      // Stará nástěnka bez klíče na serveru: její vzkazy už nikdo nový nepřečte, začne se znovu
+      this.sql.exec(`DELETE FROM zed`);
+      this.setMeta("zed_otisk", await otiskKlice(k));
+      this.setMeta("zed_klic", k);
+      po = 0;
+    }
+    const zpravy = this.sql.exec<{ seq: number; id: string; klic: string; od: string; sifra: string; cas: number }>(
+      `SELECT seq, id, klic, od, sifra, cas FROM zed WHERE seq > ? AND druh = 'text' ORDER BY seq DESC LIMIT 100`, po).toArray().reverse();
+    return { klic: k, zpravy: zpravy.map(({ klic: kk, ...z }) => ({ ...z, moje: kk === SENIOR_ZED })) };
+  }
+
+  /** Senior napsal do společného vlákna (zašifrováno už v jeho telefonu). */
+  async zedSeniorPoslat(sifra: string): Promise<string> {
+    const jmeno = (this.meta("senior") ?? "").trim() || "Senior";
+    return this.zedPoslat(SENIOR_ZED, jmeno, sifra);
+  }
+
   /** Nové vzkazy na nástěnce od ostatních od chvíle, kdy tenhle člověk naposledy otevřel stránku. */
   // ---------- Rozcestí (jedna ikona Jsme tu): seznam odkazů na blízké, uložený pod tajným číslem ikony ----------
   // Stejná třída, jiná instance (jméno „rozcesti:<h>“). Díky tomu se nový blízký otevřený v Safari objeví
@@ -488,6 +516,18 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       const f = await box.soubor(url.searchParams.get("id") ?? "");
       if (!f) return json({ ok: false, chyba: "neni" }, 404);
       return new Response(f.data, { headers: { "content-type": f.mime, "cache-control": "no-store" } });
+    }
+    // Společné vlákno rodiny (Mezi námi) i v aplikaci seniora
+    if (cesta === "/rodina/zed" && req.method === "GET") {
+      const po = Number(url.searchParams.get("po") ?? "0") || 0;
+      return json({ ok: true, ...(await box.zedSenior(po)) });
+    }
+    if (cesta === "/rodina/zedposlat" && req.method === "POST") {
+      const v = (await req.json().catch(() => ({}))) as { sifra?: unknown };
+      const sifra = typeof v.sifra === "string" ? v.sifra : "";
+      if (sifra.length > MAX_SIFRA || !SIFRA.test(sifra)) return json({ ok: false, chyba: "velke" }, 400);
+      const id = await box.zedSeniorPoslat(sifra);
+      return id ? json({ ok: true, id }) : json({ ok: false, chyba: "moc" }, 429);
     }
     if (cesta === "/rodina/videno" && req.method === "POST") {
       const v = (await req.json().catch(() => ({}))) as { id?: unknown; srdce?: unknown };
@@ -919,19 +959,19 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <button class="zpet">⬅ Zpět</button>
 <div class="card zed">
   <h2>💬 Mezi námi</h2>
-  <p class="muted">Rychlé vzkazy pro celou rodinu.</p>
+  <p class="muted">Celá rodina v jednom vlákně. {{KDO_JE_VELKE}} to vidí ve svém telefonu v Od rodiny a může odpovědět.</p>
   <div id="zedZamceno" hidden>
     <p class="stav" id="zedZamcenoText"></p>
     <button class="sec" id="zedTady" hidden>Chci nástěnku tady v prohlížeči</button>
   </div>
   <ul id="zedSeznam"></ul>
   <div id="zedPsat" hidden>
-    <textarea id="zedText" rows="2" maxlength="2000" placeholder="Napište vzkaz pro rodinu"></textarea>
-    <button id="zedPoslat">Poslat rodině</button>
+    <textarea id="zedText" rows="2" maxlength="2000" placeholder="Napište vzkaz celé rodině"></textarea>
+    <button id="zedPoslat">Poslat celé rodině</button>
     <p id="zedStav" class="stav"></p>
   </div>
   <details class="zedInfo"><summary class="muted">ⓘ Nápověda</summary>
-    <p class="muted">Vzkazy vidí jen lidé z rodiny, kteří mají svůj odkaz. Jsou uložené zašifrovaně na našem serveru, stejně chráněné jako fotky a vzkazy pro {{KOMU}}.</p>
+    <p class="muted">Vzkazy vidí lidé z rodiny, kteří mají svůj odkaz, a {{KDO_JE}} v aplikaci Nebojím se. Jsou uložené zašifrovaně na našem serveru, stejně chráněné jako fotky a vzkazy pro {{KOMU}}.</p>
     <p class="muted">Vzkazy se samy smažou po 30 dnech.</p>
     <button class="sec maly" id="zedZnovu">Založit nástěnku znovu (staré vzkazy zmizí)</button>
   </details>
