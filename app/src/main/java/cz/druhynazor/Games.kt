@@ -73,9 +73,19 @@ object GameProgress {
     const val OSM = "osm"
     const val KRIZ = "kriz"
 
-    /** Vybraná obtížnost křížovky. Výchozí Střední (Lehká byla podle Staňi „pro malé děcka“). */
-    fun krizLevel(ctx: Context) = prefs(ctx).getInt("kriz_uroven", Puzzles.STREDNI)
-    fun setKrizLevel(ctx: Context, level: Int) = prefs(ctx).edit().putInt("kriz_uroven", level).apply()
+    /**
+     * Jedna obtížnost pro celou Zábavu (Hádanka, Křížovka, Osmisměrka, Pexeso). Výchozí Střední:
+     * Staňa 7. a 12. 12. „je to pro malé děcka, ať je to pro dospělé“. Dřívější volba u křížovky se převezme.
+     */
+    fun level(ctx: Context): Int = prefs(ctx).let { it.getInt("uroven", it.getInt("kriz_uroven", Puzzles.STREDNI)) }
+    fun setLevel(ctx: Context, level: Int) = prefs(ctx).edit().putInt("uroven", level).apply()
+    fun krizLevel(ctx: Context) = level(ctx)
+    fun setKrizLevel(ctx: Context, level: Int) = setLevel(ctx, level)
+    val LEVEL_NAMES = listOf(Puzzles.LEHKA to "Lehká", Puzzles.STREDNI to "Střední", Puzzles.TEZKA to "Těžká")
+
+    /** Osmisměrka má dnešní stav pro každou obtížnost zvlášť. */
+    fun osmGame(level: Int) = if (level == Puzzles.LEHKA) OSM else "$OSM$level"
+    fun osmDoneToday(ctx: Context) = (Puzzles.LEHKA..Puzzles.TEZKA).any { doneToday(ctx, osmGame(it)) }
 
     /** Každá obtížnost má svůj dnešní stav (přepnutím se nic neztratí). */
     fun krizGame(level: Int) = if (level == Puzzles.LEHKA) KRIZ else "$KRIZ$level"

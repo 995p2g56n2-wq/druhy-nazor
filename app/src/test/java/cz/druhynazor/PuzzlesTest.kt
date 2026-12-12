@@ -11,18 +11,31 @@ class PuzzlesTest {
     private val days = (0L until 400L).map { LocalDate.of(2026, 12, 1).plusDays(it).toString() }
 
     @Test fun wordSearchEveryDay() {
-        for (d in days) for (extra in 0..2) {
-            val ws = Puzzles.wordSearch(Puzzles.seed(d, extra))
-            assertEquals(Puzzles.WS_WORDS, ws.words.size)
-            assertTrue(ws.grid.all { r -> r.size == Puzzles.WS_SIZE && r.none { it == ' ' } })
+        for (level in Puzzles.LEHKA..Puzzles.TEZKA) for (d in days.take(200)) for (extra in 0..1) {
+            val ws = Puzzles.wordSearch(Puzzles.seed(d, extra), level)
+            assertEquals(Puzzles.wsWords(level), ws.words.size)
+            assertEquals(Puzzles.wsSize(level), ws.size)
+            assertTrue(ws.grid.size == ws.size && ws.grid.all { r -> r.size == ws.size && r.none { it == ' ' } })
             for (w in ws.words) {
                 val cells = Puzzles.locate(ws, w)
-                assertNotNull("$d $w", cells)
+                assertNotNull("$level $d $w", cells)
                 // Ťuknutí na začátek a konec (i obráceně) slovo najde
                 val (a, b) = cells!!.first() to cells.last()
                 assertEquals(w, Puzzles.wordAt(ws, Puzzles.line(a.first, a.second, b.first, b.second)!!, emptySet()))
                 assertEquals(w, Puzzles.wordAt(ws, Puzzles.line(b.first, b.second, a.first, a.second)!!, emptySet()))
+                // Přejetí prstem taky
+                val path = Puzzles.snap(a.first, a.second, (b.second - a.second) + 0.2f, (b.first - a.first) - 0.2f, ws.size)
+                assertEquals(w, Puzzles.wordAt(ws, path, emptySet()))
             }
+        }
+    }
+
+    @Test fun quizBanksAreClean() {
+        for (level in Puzzles.LEHKA..Puzzles.TEZKA) {
+            val b = Quiz.bank(level)
+            assertTrue(b.size >= 60)
+            assertEquals(b.size, b.map { it.text }.toSet().size)
+            assertTrue(b.all { it.answers.size == 3 && it.answers.toSet().size == 3 })
         }
     }
 

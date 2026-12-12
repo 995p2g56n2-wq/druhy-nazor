@@ -15,6 +15,8 @@ class OsmismerkaActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private lateinit var ws: Puzzles.WordSearch
+    private var level = Puzzles.STREDNI
+    private val game get() = GameProgress.osmGame(level)
     private val found = mutableSetOf<String>()
     private var first: Pair<Int, Int>? = null
     /** Políčka, přes která teď senior táhne prstem (jako když škrtá tužkou). */
@@ -32,16 +34,17 @@ class OsmismerkaActivity : SeniorActivity() {
         speaker = Speaker(this)
         load()
         build()
-        speaker.say(if (done()) "Dnešní osmisměrka je hotová." else "Osmisměrka. Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, jako byste ho škrtali tužkou. Nebo ťukněte na první a pak na poslední písmeno.")
+        speaker.say(if (done()) "Dnešní osmisměrka je hotová." else "Osmisměrka. Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, jako byste ho škrtali tužkou. Nebo ťukněte na první a pak na poslední písmeno." + if (level >= Puzzles.TEZKA) " Slova mohou být i pozpátku." else "")
     }
 
     override fun onPause() { super.onPause(); speaker.stop() }
     override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
 
     private fun load() {
-        ws = Puzzles.wordSearch(Puzzles.seed(Quiz.today(), GameProgress.extra(this, GameProgress.OSM)))
+        level = GameProgress.level(this)
+        ws = Puzzles.wordSearch(Puzzles.seed(Quiz.today(), GameProgress.extra(this, game)), level)
         found.clear()
-        found += GameProgress.state(this, GameProgress.OSM).split(',').filter { it in ws.words }
+        found += GameProgress.state(this, game).split(',').filter { it in ws.words }
         first = null; hint = null
     }
 
@@ -71,11 +74,11 @@ class OsmismerkaActivity : SeniorActivity() {
         status = Ui.text(this, "", 20f, center = true, color = Ui.MUTED).also { root.addView(it) }
 
         // Políčka jsou čtvercová a vyplní celou šířku displeje
-        val side = (resources.displayMetrics.widthPixels - dp(28)) / Puzzles.WS_SIZE
+        val side = (resources.displayMetrics.widthPixels - dp(28)) / ws.size
         val grid = DragGrid().apply { orientation = LinearLayout.VERTICAL }
-        for (r in 0 until Puzzles.WS_SIZE) {
+        for (r in 0 until ws.size) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (c in 0 until Puzzles.WS_SIZE) {
+            for (c in 0 until ws.size) {
                 val b = FitButton(this, 0.66f).apply { setOnClickListener { tap(r, c) } }
                 cells[r to c] = b
                 row.addView(b, LinearLayout.LayoutParams(0, side, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
@@ -86,10 +89,25 @@ class OsmismerkaActivity : SeniorActivity() {
 
         hintBtn = Ui.button(this, "💡 Napovědět", Ui.CARD, Ui.ACCENT, sp = 22f) { giveHint() }.also { root.addView(it) }
         nextBtn = Ui.button(this, "Ještě jedna osmisměrka", sp = 24f) {
-            GameProgress.nextExtra(this, GameProgress.OSM)
+            GameProgress.nextExtra(this, game)
             load(); build()
             speaker.say("Nová osmisměrka. Najděte ${ws.words.size} slov.")
         }.apply { minHeight = dp(90) }.also { root.addView(it) }
+
+        // Obtížnost (společná pro celou Zábavu) až úplně dole
+        root.addView(Ui.text(this, "Obtížnost:", 18f, center = true, color = Ui.MUTED))
+        val lv = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((n, name) in GameProgress.LEVEL_NAMES) {
+            val on = n == level
+            lv.addView(Ui.button(this, name, if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 18f) {
+                if (n == level) return@button
+                GameProgress.setLevel(this, n)
+                load(); build()
+                speaker.say("$name osmisměrka. Najděte ${ws.words.size} slov." + if (n == Puzzles.TEZKA) " Slova mohou být i pozpátku." else "")
+            }.apply { setPadding(dp(4), dp(12), dp(4), dp(12)); contentDescription = "Obtížnost $name" },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        root.addView(lv)
 
         Ui.show(this, root, keep = false)
         update()
@@ -118,7 +136,7 @@ class OsmismerkaActivity : SeniorActivity() {
             text = when {
                 done() -> "🎉 Výborně! Všechna slova nalezena."
                 first != null -> "Teď ťukněte na poslední písmeno slova."
-                found.isEmpty() -> "Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, nebo ťukněte na první a poslední písmeno."
+                found.isEmpty() -> "Najděte ${ws.words.size} slov" + (if (level >= Puzzles.TEZKA) ", i pozpátku" else "") + ". Přejeďte prstem přes slovo, nebo ťukněte na první a poslední písmeno."
                 else -> "Nalezeno ${found.size} ze ${ws.words.size}"
             }
             setTextColor(if (done()) Ui.OK else Ui.MUTED)
@@ -148,9 +166,9 @@ class OsmismerkaActivity : SeniorActivity() {
         if (w != null) {
             found += w
             hint = null
-            GameProgress.save(this, GameProgress.OSM, found.joinToString(","))
+            GameProgress.save(this, game, found.joinToString(","))
             if (done()) {
-                if (GameProgress.extra(this, GameProgress.OSM) == 0) GameProgress.setDone(this, GameProgress.OSM)
+                if (GameProgress.extra(this, game) == 0) GameProgress.setDone(this, game)
                 speaker.say("Výborně! Všechna slova nalezena. Zítra bude nová osmisměrka.")
             } else speaker.say("Výborně! ${w.lowercase()}.")
             update()
@@ -172,10 +190,10 @@ class OsmismerkaActivity : SeniorActivity() {
         private var dragging = false
         private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
-        private fun cellW() = width.toFloat() / Puzzles.WS_SIZE
-        private fun cellH() = height.toFloat() / Puzzles.WS_SIZE
+        private fun cellW() = width.toFloat() / ws.size
+        private fun cellH() = height.toFloat() / ws.size
         private fun cellAt(x: Float, y: Float) =
-            (y / cellH()).toInt().coerceIn(0, Puzzles.WS_SIZE - 1) to (x / cellW()).toInt().coerceIn(0, Puzzles.WS_SIZE - 1)
+            (y / cellH()).toInt().coerceIn(0, ws.size - 1) to (x / cellW()).toInt().coerceIn(0, ws.size - 1)
 
         override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
             when (ev.actionMasked) {
@@ -203,7 +221,7 @@ class OsmismerkaActivity : SeniorActivity() {
                     // Posun počítaný od středu políčka, kde prst začal
                     val dCols = (ev.x - (s.second + 0.5f) * cellW()) / cellW()
                     val dRows = (ev.y - (s.first + 0.5f) * cellH()) / cellH()
-                    val path = Puzzles.snap(s.first, s.second, dCols, dRows)
+                    val path = Puzzles.snap(s.first, s.second, dCols, dRows, ws.size)
                     if (path != drag) { drag = path; update() }
                 }
                 android.view.MotionEvent.ACTION_UP -> {
