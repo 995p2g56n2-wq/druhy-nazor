@@ -262,7 +262,7 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
   }
 
 
-  // ---------- Rodinná nástěnka „Mezi námi“ (jen rodina, senior ji nevidí) ----------
+  // ---------- Rodinná nástěnka „Mezi námi“ ----------
 
   private uklidZed() {
     this.sql.exec(`DELETE FROM zed WHERE cas < ?`, Date.now() - UCHOVAT);
@@ -612,7 +612,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Na dlaždici <b>💬 Mezi námi</b> si můžete psát jen mezi sebou v rodině.</li></ol>` +
+      `<li>Na dlaždici <b>💬 Mezi námi</b> si píšete s celou rodinou.</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
@@ -839,7 +839,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <a class="dl" href="#video"><span class="ik">🎬</span><b>Video</b></a>
   <a class="dl" href="#hlas"><span class="ik">🎤</span><b>Hlasový vzkaz</b></a>
   <a class="dl" href="#text"><span class="ik">✍️</span><b>Napsat vzkaz</b></a>
-  <a class="dl" href="#zed" id="dlZed"><span class="ik">💬</span><b>Mezi námi</b><small>jen rodina</small><span class="pocet" id="zedPocet" hidden></span></a>
+  <a class="dl" href="#zed" id="dlZed"><span class="ik">💬</span><b>Mezi námi</b><small>celá rodina</small><span class="pocet" id="zedPocet" hidden></span></a>
   <a class="dl" href="#seznam"><span class="ik">📋</span><b>Co odešlo</b></a>
   <a class="dl" href="#ulozit" id="dlUlozit"><span class="ik">📌</span><b>Uložit na plochu</b></a>
   <a class="dl" href="#zvonek" id="dlZvonek" hidden><span class="ik">🔔</span><b>Upozornění</b></a>
@@ -919,7 +919,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <button class="zpet">⬅ Zpět</button>
 <div class="card zed">
   <h2>💬 Mezi námi</h2>
-  <p class="muted">Rychlé vzkazy jen pro rodinu. {{KDO_JE_VELKE}} je nevidí.</p>
+  <p class="muted">Rychlé vzkazy pro celou rodinu.</p>
   <div id="zedZamceno" hidden>
     <p class="stav" id="zedZamcenoText"></p>
     <button class="sec" id="zedTady" hidden>Chci nástěnku tady v prohlížeči</button>
@@ -1544,7 +1544,9 @@ function zamceno(text, tady) {
 const iosProhlizec = !zPlochy && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 async function zedNacist(hloubka) {
   hloubka = hloubka || 0;
-  if (zedBezi || hloubka > 3) return; zedBezi = true;
+  if (zedBezi) return;
+  if (hloubka > 3) { if (!rodKlic) zamceno("Nástěnku se nepodařilo načíst. Zkontrolujte internet a zkuste to za chvíli znovu.", false); return; }
+  zedBezi = true;
   try {
     if (!window.crypto || !crypto.subtle || !window.indexedDB) { zamceno("Tento prohlížeč šifrování neumí. Otevřete stránku v Chrome nebo Safari.", false); return; }
     if (!zarizeni) zarizeni = await idb("get", K_ZAR).catch(() => null);
@@ -1574,7 +1576,10 @@ async function zedNacist(hloubka) {
         if ((await otisk(k)) === r.otisk) { rodKlic = k; await idb("put", K_ROD, k); zedBezi = false; return zedNacist(hloubka + 1); }
       } catch (e) { }
     }
-    if (!rodKlic) { zamceno("Načítám nástěnku…", false); return; }
+    // Starší nástěnka bez klíče na serveru a tenhle telefon klíč nemá: nikdy nečekat (Staňa 12. 12. viděl jen „Načítám“).
+    // Založí se znovu s klíčem na serveru; ostatní telefony si nový klíč vezmou samy.
+    if (!rodKlic && !r.klic && hloubka < 3) { if (await zalozit(true)) { zedBezi = false; return zedNacist(hloubka + 1); } }
+    if (!rodKlic) { zamceno("Nástěnku se nepodařilo načíst. Zkontrolujte internet a zkuste to za chvíli znovu.", false); return; }
     zamceno("", false);
     zedOtisk = r.otisk;
     // Starší nástěnka: klíč na server ještě nikdo nenahrál, ať se další telefony otevřou hned
