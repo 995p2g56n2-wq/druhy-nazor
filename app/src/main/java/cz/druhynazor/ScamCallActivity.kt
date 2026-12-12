@@ -23,6 +23,9 @@ private data class Texts(val big: String, val sub: String, val info: String, val
 class ScamCallActivity : SeniorActivity() {
 
     private var tts: TextToSpeech? = null
+    // Varování při podvodném hovoru mluví i ve ztlumené aplikaci (je to poplach).
+    // Když ale babička ťukne tady na Ztlumit, hlas hned zmlkne.
+    private val muteListener = Mute.listen { muted -> if (muted) tts?.stop() }
     private var savedAlarmVolume = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -21,6 +21,8 @@ import cz.druhynazor.Ui.dp
  * Prohrát se nedá napořád: po třetím nezdaru na stejné úrovni přibudou tahy navíc.
  */
 class Match3Activity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     companion object {
         /** Vlastní kamínky: každá barva má i svůj tvar, ať se dají rozlišit i při horším vidění. */

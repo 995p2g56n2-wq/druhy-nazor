@@ -14,6 +14,8 @@ import kotlin.random.Random
  * „Zkuste jiné písmeno“, takže se nic nemusí mazat. Každý den nová, vyrobená v telefonu bez internetu.
  */
 class KrizovkaActivity : SeniorActivity() {
+    // Zvuk tu není důležitý: ztlumení vydrží i přes ráno (Mute)
+    override val importantSound: Boolean get() = false
 
     private lateinit var speaker: Speaker
     private lateinit var cw: Puzzles.Crossword
