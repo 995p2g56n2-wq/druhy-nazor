@@ -98,6 +98,8 @@
         <activity android:name=".QuizActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".KrizovkaActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".OsmismerkaActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".BlocksActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".Match3Activity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".LinkaActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".RadioActivity" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity
