@@ -7,7 +7,7 @@ import kotlin.random.Random
  * vlastní sada dílků podle obtížnosti: Lehká malé dílky (1 až 3 kostky), Střední i čtyřky,
  * Těžká všechny čtyřky a k tomu pár pětek. Logika je bez Androidu, ať jde otestovat.
  */
-class Blocks(val level: Int, seed: Long = System.nanoTime(), val w: Int = 8, val h: Int = 14) {
+class Blocks(val level: Int, seed: Long = System.nanoTime(), val w: Int = 8, val h: Int = 12) {
 
     companion object {
         private fun s(vararg rows: String): List<Pair<Int, Int>> =
