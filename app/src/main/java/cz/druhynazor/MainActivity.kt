@@ -85,7 +85,7 @@ class MainActivity : Activity() {
                 if (homeKey() != shownKey) Ui.whenIdle(this) { if (screen == Screen.HOME) render() }
                 alertFamilyIfNeeded(); announceLetters(); Care.announce(this)
             }
-        }, 3000)
+        }, GuardService.STARTUP_GRACE + 1000)
     }
 
     override fun onPause() {
