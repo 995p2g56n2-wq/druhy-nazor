@@ -135,9 +135,10 @@ object Quiz {
 
     /** Otázky podle obtížnosti Zábavy: Lehká = původní, Střední a Těžká = pro dospělé (QuizHard). */
     fun bank(level: Int): List<QuizQuestion> = when {
-        level <= Puzzles.LEHKA -> BANK
-        level == Puzzles.STREDNI -> QuizHard.MEDIUM
-        else -> QuizHard.HARD
+        // Staňa 12. 12.: „jsou fakt lehké“, proto o stupeň výš: Lehká = dřívější Střední atd.
+        level <= Puzzles.LEHKA -> QuizHard.MEDIUM
+        level == Puzzles.STREDNI -> QuizHard.HARD
+        else -> QuizHard.EXPERT
     }
 
     /** Pořadí otázek: jednou zamíchané, pak se jde postupně dokola. Každá obtížnost má své. */

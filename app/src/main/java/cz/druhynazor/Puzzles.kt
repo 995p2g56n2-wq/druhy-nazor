@@ -166,8 +166,9 @@ object Puzzles {
 
     /** Slova s nápovědami podle obtížnosti: Lehká = jednoduché popisy, Střední a Těžká = těžší nápovědy a další slova. */
     fun cluePool(level: Int): List<Pair<String, String>> =
-        if (level <= LEHKA) GameWords.CLUES
-        else GameWords.CLUES.map { (w, c) -> w to (GameWords.HARD_CLUES[w] ?: c) } + GameWords.HARD_EXTRA
+        // Staňa 12. 12. („primitivní“): Lehká = dřívější Střední, Střední a Těžká = legendy jako pro luštitele
+        if (level <= LEHKA) GameWords.CLUES.map { (w, c) -> w to (GameWords.HARD_CLUES[w] ?: c) }
+        else (GameWords.CLUES + GameWords.HARD_EXTRA).map { (w, c) -> w to (GameWords.CRYPTIC_CLUES[w] ?: c) }
 
     /** Kolik písmen je na výběr: u Těžké víc, ať se nedá hádat. */
     fun keyCount(level: Int) = if (level >= TEZKA) 12 else 8
