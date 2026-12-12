@@ -24,7 +24,7 @@ import cz.druhynazor.Ui.dp
 open class SeniorActivity : Activity() {
 
     private var wrap: NavWrap? = null
-    private var homeBtn: View? = null
+    private var homeBtn: android.widget.Button? = null
     private var born = 0L
 
     /** Obrazovka je teď uvnitř o krok hlouběji (třeba pexeso v Hádance), Zpět ji vrátí o krok. */
