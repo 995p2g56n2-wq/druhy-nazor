@@ -117,7 +117,13 @@ class PuzzlesTest {
         assertTrue(hard.tajenka.length >= 6)
         assertTrue(GameWords.CLUES.all { (w, _) -> GameWords.HARD_CLUES.containsKey(w) })
         assertTrue(GameWords.CLUES.count { (w, c) -> GameWords.HARD_CLUES[w] != c } > 200)
-        assertTrue(easy.rows.all { r -> GameWords.CLUES.toMap()[r.word] == r.clue })
+        assertTrue(easy.rows.all { r -> GameWords.HARD_CLUES[r.word] == r.clue })
+        // Střední a Těžká: legenda pro luštitele u každého slova, slovo samo v legendě není
+        val all = GameWords.CLUES + GameWords.HARD_EXTRA
+        assertTrue(all.all { (w, _) -> GameWords.CRYPTIC_CLUES.containsKey(w) })
+        assertTrue(GameWords.CRYPTIC_CLUES.all { (w, c) -> !c.lowercase().contains(w.lowercase().take(4)) })
+        val mid = Puzzles.crossword(s, Puzzles.STREDNI)
+        assertTrue(mid.rows.all { r -> GameWords.CRYPTIC_CLUES[r.word] == r.clue })
     }
 
     @Test fun hardWordsAreClean() {
