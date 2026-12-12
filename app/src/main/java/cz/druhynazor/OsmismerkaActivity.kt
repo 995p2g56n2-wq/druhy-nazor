@@ -82,7 +82,22 @@ class OsmismerkaActivity : SeniorActivity() {
             root.addView(row)
         }
 
-        status = Ui.text(this, "", 20f, center = true, color = Ui.MUTED).also { root.addView(it) }
+        // Jeden krátký řádek stavu, návod je schovaný pod malou Nápovědou (Staňa 12. 12.: ať se nemusí posouvat)
+        val statusRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        status = Ui.text(this, "", 19f, color = Ui.MUTED).apply {
+            // Vždy jen jeden řádek: mřížka se pod prstem nikdy neposune
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }.also {
+            statusRow.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        statusRow.addView(Ui.helpLink(this, "Osmisměrka",
+            "Najděte v mřížce všechna slova ze seznamu nahoře.",
+            "Přejeďte prstem přes slovo, jako byste ho škrtali tužkou. Nebo ťukněte na první a pak na poslední písmeno slova.",
+            "Slova vedou doprava, dolů a šikmo." + (if (level >= Puzzles.TEZKA) " Na Těžké i pozpátku a všemi směry." else if (level == Puzzles.STREDNI) " Na Střední i šikmo nahoru." else ""),
+            "Za každé slovo jsou body, s nápovědou polovina. Až najdete všechna slova, ze zbylých písmen vyjde tajenka, české přísloví.",
+            "Když osmisměrku vyluštíte každý den, roste vám série dní v řadě 🔥."))
+        root.addView(statusRow)
         // Odměna po dokončení: tajenka, body a série dnů
         reward = Ui.text(this, "", 22f, bold = true, center = true).apply {
             background = Ui.rounded(Ui.WARN_SOFT, 16, context, Ui.WARN)
@@ -90,7 +105,10 @@ class OsmismerkaActivity : SeniorActivity() {
         }.also { root.addView(it) }
 
         // Políčka jsou čtvercová a vyplní celou šířku displeje
-        val side = (resources.displayMetrics.widthPixels - dp(28)) / ws.size
+        // …ale i na výšku se celá mřížka vejde bez posouvání (lišta Zpět, slova a řádek stavu nad ní)
+        val rows = (ws.words.size + perRow - 1) / perRow
+        val fitH = (resources.displayMetrics.heightPixels - dp(190) - rows * dp(42)) / ws.size
+        val side = minOf((resources.displayMetrics.widthPixels - dp(28)) / ws.size - dp(4), maxOf(dp(26), fitH))
         val grid = DragGrid().apply { orientation = LinearLayout.VERTICAL }
         for (r in 0 until ws.size) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -101,7 +119,7 @@ class OsmismerkaActivity : SeniorActivity() {
             }
             grid.addView(row)
         }
-        root.addView(grid)
+        root.addView(grid, LinearLayout.LayoutParams((side + dp(4)) * ws.size, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL })
 
         hintBtn = Ui.button(this, "💡 Napovědět", Ui.CARD, Ui.ACCENT, sp = 22f) { giveHint() }.also { root.addView(it) }
         nextBtn = Ui.button(this, "Ještě jedna osmisměrka", sp = 24f) {
@@ -152,10 +170,9 @@ class OsmismerkaActivity : SeniorActivity() {
         }
         status?.apply {
             text = when {
-                done() -> "🎉 Výborně! Všechna slova nalezena. Žlutá písmena tvoří tajenku."
-                first != null -> "Teď ťukněte na poslední písmeno slova."
-                found.isEmpty() -> "Najděte ${ws.words.size} slov" + (if (level >= Puzzles.TEZKA) ", i pozpátku" else "") + ". Přejeďte prstem přes slovo, nebo ťukněte na první a poslední písmeno. Ze zbylých písmen vyjde tajenka."
-                else -> "Nalezeno ${found.size} z ${ws.words.size}  ·  ⭐ $puzzlePoints bodů"
+                done() -> "🎉 Hotovo! Tajenka:"
+                first != null -> "Ťukněte na poslední písmeno."
+                else -> "Nalezeno ${found.size} z ${ws.words.size}  ·  ⭐ $puzzlePoints"
             }
             setTextColor(if (done()) Ui.OK else Ui.MUTED)
         }
@@ -163,7 +180,7 @@ class OsmismerkaActivity : SeniorActivity() {
             visibility = if (done()) android.view.View.VISIBLE else android.view.View.GONE
             if (done()) {
                 val streak = GameProgress.streak(this@OsmismerkaActivity)
-                text = "Tajenka:\n„${ws.tajenka}“\n\n⭐ $puzzlePoints bodů  ·  celkem ${GameProgress.points(this@OsmismerkaActivity)}" +
+                text = "„${ws.tajenka}“\n⭐ $puzzlePoints bodů  ·  celkem ${GameProgress.points(this@OsmismerkaActivity)}" +
                     (if (streak > 0) "\n🔥 ${GameProgress.days(streak)} v řadě" else "") +
                     GameProgress.bestStreak(this@OsmismerkaActivity).let { if (it > streak) "  (rekord ${GameProgress.days(it)})" else "" }
             }
@@ -207,7 +224,7 @@ class OsmismerkaActivity : SeniorActivity() {
             update()
         } else {
             update()
-            status?.text = "Tohle není žádné z hledaných slov. Zkuste to znovu."
+            status?.text = "Tohle slovo tam není."
             speaker.say("Zkuste to znovu.")
         }
     }
@@ -236,12 +253,14 @@ class OsmismerkaActivity : SeniorActivity() {
                     // Na mřížce prst škrtá, obrazovka se pod ním neposouvá
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
-                android.view.MotionEvent.ACTION_MOVE ->
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
                     if (!dragging && Math.hypot((ev.x - downX).toDouble(), (ev.y - downY).toDouble()) > maxOf(slop.toFloat(), cellW() * 0.45f)) {
                         dragging = true
                         if (!done()) { first = null; hint = null }
                         return true
                     }
+                }
             }
             return false
         }
@@ -249,6 +268,7 @@ class OsmismerkaActivity : SeniorActivity() {
         override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
             val s = start ?: return false
             if (done()) return true
+            parent?.requestDisallowInterceptTouchEvent(true)
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_MOVE -> {
                     // Posun počítaný od středu políčka, kde prst začal
@@ -277,7 +297,7 @@ class OsmismerkaActivity : SeniorActivity() {
         hinted += w
         first = null
         update()
-        status?.text = "Slovo $w začíná na žlutém písmenu."
+        status?.text = "$w začíná na žlutém."
         speaker.say("Slovo ${w.lowercase()} začíná na žlutém písmenu.")
     }
 }

@@ -33,6 +33,8 @@ class QuizActivity : SeniorActivity() {
     private val open = mutableSetOf<Int>()
     private val found = mutableSetOf<Int>()
     private var tries = 0
+    private var newRecord = false
+    private var pxSize = 0
     private var busy = false
     private var cardViews: List<FitButton> = emptyList()
     private var pxTitle: TextView? = null
@@ -118,9 +120,6 @@ class QuizActivity : SeniorActivity() {
         game("🃏  Pexeso\nnajít dvě stejné") { askPexeso() }
         game("🔷  Tři v řadě\núroveň ${Match3Activity.currentLevel(this, GameProgress.level(this))}") {
             startActivity(android.content.Intent(this, Match3Activity::class.java))
-        }
-        game("🧱  Padající kostky\nskládat plné řady") {
-            startActivity(android.content.Intent(this, BlocksActivity::class.java))
         }
 
         // Jedna obtížnost pro všechny hry (Staňa 12. 12.: „ať je to pro dospělé, ne pro děcka“)
@@ -213,7 +212,8 @@ class QuizActivity : SeniorActivity() {
         val sizes = Pexeso.sizes(GameProgress.level(this))
         for ((n, word) in sizes.zip(listOf("snadnější", "těžší", "nejtěžší"))) {
             val on = n == last
-            root.addView(Ui.button(this, "$n kartiček\n$word", if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 26f) {
+            val rec = Pexeso.record(this, GameProgress.level(this), n)
+            root.addView(Ui.button(this, "$n kartiček\n$word" + if (rec > 0) "  ·  🏆 $rec pokusů" else "", if (on) Ui.ACCENT else Ui.CARD, if (on) Color.WHITE else Ui.ACCENT, sp = 26f) {
                 startPexeso(n)
             }.apply { minHeight = dp(110) })
         }
@@ -223,7 +223,7 @@ class QuizActivity : SeniorActivity() {
         Pexeso.setLastSize(this, size)
         val pairs = Pexeso.symbols(GameProgress.level(this)).shuffled().take(size / 2)
         cards = (pairs + pairs).shuffled()
-        open.clear(); found.clear(); tries = 0; busy = false
+        open.clear(); found.clear(); tries = 0; busy = false; newRecord = false; pxSize = size
         mode = Mode.PEXESO
         shownMode = null
         render()
@@ -269,7 +269,12 @@ class QuizActivity : SeniorActivity() {
         // U většího pexesa a po dohrání (kvůli „Hrát znovu“) nadpis uvolní místo, ať kartičky zůstanou velké
         pxTitle?.visibility = if (done || cards.size > 12) View.GONE else View.VISIBLE
         pxStatus?.apply {
-            text = if (done) "🎉 Výborně! Všechno nalezeno.\nPokusů: $tries" else "Najděte dvě stejné kartičky."
+            val rec = Pexeso.record(this@QuizActivity, GameProgress.level(this@QuizActivity), pxSize)
+            text = when {
+                done && newRecord -> "🎉 Hotovo za $tries pokusů.\n🏆 Nový rekord!"
+                done -> "🎉 Hotovo za $tries pokusů.\n🏆 Rekord: $rec"
+                else -> "Pokusů: $tries" + if (rec > 0) "  ·  🏆 rekord $rec" else ""
+            }
             setTextColor(if (done) Ui.OK else Ui.MUTED)
             setTypeface(null, if (done) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
@@ -292,7 +297,16 @@ class QuizActivity : SeniorActivity() {
                 updatePexeso()
                 if (found.size == cards.size) {
                     Pexeso.markPlayed(this)
-                    speaker.say("Výborně! Všechno nalezeno. Pokusů: $tries.")
+                    val level = GameProgress.level(this)
+                    val old = Pexeso.record(this, level, pxSize)
+                    newRecord = old == 0 || tries < old
+                    if (newRecord) Pexeso.setRecord(this, level, pxSize, tries)
+                    updatePexeso()
+                    speaker.say("Výborně! Všechno nalezeno za $tries pokusů." + when {
+                        newRecord && old > 0 -> " To je nový rekord!"
+                        !newRecord -> " Váš rekord je $old."
+                        else -> ""
+                    })
                 } else speaker.say("Dvojice!")
             } else {
                 busy = true
@@ -324,4 +338,8 @@ object Pexeso {
     fun markPlayed(ctx: Context) = prefs(ctx).edit().putBoolean("pexeso_dohrano", true).apply()
     fun lastSize(ctx: Context) = prefs(ctx).getInt("pexeso_velikost", 16)
     fun setLastSize(ctx: Context, n: Int) = prefs(ctx).edit().putInt("pexeso_velikost", n).apply()
+
+    /** Nejméně pokusů pro obtížnost a velikost (0 = ještě nedohráno). Staňa 12. 12.: „ať jsou tam rekordy“. */
+    fun record(ctx: Context, level: Int, size: Int) = prefs(ctx).getInt("pexeso_rekord_${level}_$size", 0)
+    fun setRecord(ctx: Context, level: Int, size: Int, tries: Int) = prefs(ctx).edit().putInt("pexeso_rekord_${level}_$size", tries).apply()
 }
