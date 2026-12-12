@@ -24,7 +24,7 @@ object Mute {
     private const val KEY_FUN = "zabava"
     const val MORNING_HOUR = 7
 
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private val listeners = mutableListOf<java.lang.ref.WeakReference<(Boolean) -> Unit>>()
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
