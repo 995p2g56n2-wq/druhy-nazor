@@ -28,6 +28,9 @@ data class MailItem(
     val isVideo get() = kind == "video"
 }
 
+/** Vzkaz ve společném vlákně rodiny (Mezi námi na stránce Jsme tu). */
+data class ThreadMsg(val seq: Long, val id: String, val from: String, val text: String, val time: Long, val mine: Boolean)
+
 /**
  * Od rodiny: fotky a vzkazy od rodiny.
  *
@@ -104,18 +107,111 @@ object FamilyMail {
         Badges.refresh(ctx)
     }
 
-    fun unseen(ctx: Context) = if (enabled(ctx)) items(ctx).count { !it.seen } else 0
+    fun unseen(ctx: Context) = if (enabled(ctx)) items(ctx).count { !it.seen } + threadUnseen(ctx).size else 0
 
     /** Dlaždice mává, dokud senior Od rodiny neotevře. Pak už ne, i kdyby si všechno hned neprohlédl. */
     fun waving(ctx: Context): Boolean {
         if (!enabled(ctx)) return false
         val opened = prefs(ctx).getLong("otevreno", 0L)
-        return items(ctx).any { !it.seen && it.time > opened }
+        return items(ctx).any { !it.seen && it.time > opened } || threadUnseen(ctx).any { it.time > opened }
     }
 
     fun markOpened(ctx: Context) {
-        val newest = items(ctx).maxOfOrNull { it.time } ?: return
+        val newest = (items(ctx).map { it.time } + thread(ctx).map { it.time }).maxOrNull() ?: return
         prefs(ctx).edit().putLong("otevreno", newest).apply()
+    }
+
+    // ---------- Společné vlákno rodiny (Mezi námi) ----------
+    // Staňa 12. 12.: „kouzlo celého je, abychom tam byli všichni, i s dědou“. Senior ho vidí v Od rodiny.
+
+    fun thread(ctx: Context): List<ThreadMsg> = try {
+        val arr = JSONArray(prefs(ctx).getString("zed", "[]"))
+        (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            ThreadMsg(o.getLong("seq"), o.getString("id"), o.getString("od"), o.getString("t"), o.getLong("cas"), o.optBoolean("m"))
+        }
+    } catch (e: Exception) { emptyList() }
+
+    private fun saveThread(ctx: Context, list: List<ThreadMsg>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("seq", it.seq).put("id", it.id).put("od", it.from).put("t", it.text).put("cas", it.time).put("m", it.mine)) }
+        prefs(ctx).edit().putString("zed", arr.toString()).apply()
+    }
+
+    /** Nové vzkazy od rodiny ve vlákně, které senior ještě neviděl. */
+    fun threadUnseen(ctx: Context): List<ThreadMsg> {
+        val seen = prefs(ctx).getLong("zed_videno", 0L)
+        return thread(ctx).filter { !it.mine && it.seq > seen }
+    }
+
+    fun markThreadSeen(ctx: Context) {
+        val last = thread(ctx).maxOfOrNull { it.seq } ?: return
+        prefs(ctx).edit().putLong("zed_videno", last).apply()
+        Badges.refresh(ctx)
+    }
+
+    /** Stáhnout nové vzkazy z vlákna. Vrací počet nových od rodiny. Běží mimo hlavní vlákno. */
+    private fun syncThread(ctx: Context): Int {
+        val p = prefs(ctx)
+        val res = json(call(ctx, "GET", "/rodina/zed?po=" + p.getLong("zed_po", 0L))) ?: return 0
+        val key = res.optString("klic")
+        if (key.isEmpty()) return 0
+        val stored = p.getString("zed_klic", "") ?: ""
+        val first = stored.isEmpty()
+        if (key != stored) {
+            // Poprvé, nebo rodina nástěnku založila znovu: staré vzkazy pryč, načíst všechno s novým klíčem
+            val hadPo = p.getLong("zed_po", 0L) > 0
+            p.edit().putString("zed_klic", key).putLong("zed_po", 0L).putString("zed", "[]").putLong("zed_videno", 0L).apply()
+            if (hadPo) return syncThread(ctx)
+        }
+        val arr = res.optJSONArray("zpravy") ?: JSONArray()
+        val list = thread(ctx).toMutableList()
+        val box = box(ctx).first
+        var last = p.getLong("zed_po", 0L)
+        var added = 0
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val seq = o.getLong("seq")
+            last = maxOf(last, seq)
+            if (list.any { it.id == o.getString("id") }) continue
+            val plain = ThreadCrypto.decrypt(key, box, o.getString("sifra")) ?: continue
+            val m = try { JSONObject(plain) } catch (e: Exception) { continue }
+            // Kopie toho, co rodina poslala přímo seniorovi: tu už má jako fotku nebo vzkaz, podruhé ne
+            if (m.has("k")) continue
+            val text = m.optString("t").trim()
+            if (text.isEmpty()) continue
+            val mine = o.optBoolean("moje")
+            list += ThreadMsg(seq, o.getString("id"), o.optString("od"), text, o.getLong("cas"), mine)
+            if (!mine) added++
+        }
+        val now = System.currentTimeMillis()
+        saveThread(ctx, list.filter { now - it.time < KEEP }.sortedBy { it.seq }.takeLast(100))
+        p.edit().putLong("zed_po", last).apply()
+        // První načtení po instalaci: staré vzkazy nehlásit jako nové, jen ty z posledních 2 dnů
+        if (first) {
+            val old = list.filter { now - it.time > 2L * 24 * 3600 * 1000 }.maxOfOrNull { it.seq } ?: 0L
+            p.edit().putLong("zed_videno", old).apply()
+        }
+        Badges.refresh(ctx)
+        return added
+    }
+
+    /** Senior píše celé rodině (❤️, hotová věta nebo vlastní text). done(true) = odešlo. */
+    fun sendToThread(ctx: Context, text: String, done: (Boolean) -> Unit) {
+        val app = ctx.applicationContext
+        Thread {
+            val ok = try {
+                if (prefs(app).getString("zed_klic", "").isNullOrEmpty()) syncThread(app)
+                val key = prefs(app).getString("zed_klic", "") ?: ""
+                if (key.isEmpty()) false else {
+                    val sifra = ThreadCrypto.encrypt(key, box(app).first, JSONObject().put("t", text).toString())
+                    val r = json(call(app, "POST", "/rodina/zedposlat", JSONObject().put("sifra", sifra).toString()))?.optBoolean("ok") == true
+                    if (r) syncThread(app)
+                    r
+                }
+            } catch (e: Exception) { Log.w("DruhyNazor", "Vlákno rodiny: neodešlo", e); false }
+            Handler(Looper.getMainLooper()).post { done(ok) }
+        }.start()
     }
 
     fun file(ctx: Context, id: String) = File(File(ctx.filesDir, "rodina"), id.filter { it.isLetterOrDigit() || it == '-' || it == '_' })
@@ -203,6 +299,8 @@ object FamilyMail {
             old.forEach { file(ctx, it.id).delete() }
             save(ctx, keep)
             p.edit().putLong("posledni", last).putLong("spojeno", now).apply()
+            // Vlákno rodiny: chyba v něm nesmí zastavit fotky a vzkazy
+            added += try { syncThread(ctx) } catch (e: Exception) { Log.w("DruhyNazor", "Vlákno rodiny: nenačetlo se", e); 0 }
             added
         } catch (e: Exception) {
             Log.w("DruhyNazor", "Od rodiny: spojení se nepodařilo", e)
@@ -328,7 +426,17 @@ object FamilyMail {
     /** Přišlo něco nového: oznámení, a přes den rovnou obrazovka přes celý displej. */
     fun announce(ctx: Context) {
         val list = items(ctx).filter { !it.seen }
-        if (list.isEmpty()) return
+        if (list.isEmpty()) {
+            val t = threadUnseen(ctx)
+            if (t.isEmpty()) return
+            val what = if (t.size > 1) "Rodina vám napsala ${t.size} vzkazy" else "Píše ${t.last().from}: ${t.last().text.take(80)}"
+            val i = Intent(ctx, FamilyMailActivity::class.java).putExtra(FamilyMailActivity.EXTRA_THREAD, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            Notify.show(ctx, NOTIF, Notify.CH_QUESTION, "💬 Celá rodina", "$what. Ťukněte sem.", i)
+            val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            if (h in 8..20) try { ctx.startActivity(i) } catch (e: Exception) { Log.w("DruhyNazor", "Vlákno rodiny: obrazovka nejde otevřít", e) }
+            return
+        }
         val first = list.first()
         val what = when {
             list.size > 1 -> "Přišlo ${list.size} nových věcí od rodiny"
