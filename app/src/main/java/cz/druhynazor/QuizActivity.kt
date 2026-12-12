@@ -109,7 +109,8 @@ class QuizActivity : SeniorActivity() {
         game("✏️  Křížovka dne\n" + if (GameProgress.krizDoneToday(this)) "✅ dnes hotovo" else "● nová s tajenkou") {
             startActivity(android.content.Intent(this, KrizovkaActivity::class.java))
         }
-        game("🔤  Osmisměrka dne\n" + if (GameProgress.osmDoneToday(this)) "✅ dnes hotovo" else "● nová") {
+        val streak = GameProgress.streak(this).let { if (it > 0) "  ·  🔥 ${GameProgress.days(it)}" else "" }
+        game("🔤  Osmisměrka dne\n" + (if (GameProgress.osmDoneToday(this)) "✅ dnes hotovo" else "● nová s tajenkou") + streak) {
             startActivity(android.content.Intent(this, OsmismerkaActivity::class.java))
         }
         game("🃏  Pexeso\nnajít dvě stejné") { askPexeso() }

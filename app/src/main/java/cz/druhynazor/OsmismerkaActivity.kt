@@ -7,9 +7,10 @@ import android.widget.TextView
 import cz.druhynazor.Ui.dp
 
 /**
- * Osmisměrka dne: mřížka 8 × 8 velkých písmen a 6 českých slov.
- * Senior ťukne na první a pak na poslední písmeno slova. Slova vedou jen doprava, dolů a šikmo dolů,
- * nikdy pozpátku. Každý den nové zadání, vyrobené v telefonu bez internetu.
+ * Osmisměrka dne: mřížka 8 × 8 až 10 × 10 podle obtížnosti a česká slova.
+ * Senior přejede prstem přes slovo, nebo ťukne na první a pak na poslední písmeno.
+ * Za slova jsou body, ze zbylých písmen vyjde tajenka (přísloví) a hotové dny jdou do série.
+ * Každý den nové zadání, vyrobené v telefonu bez internetu.
  */
 class OsmismerkaActivity : SeniorActivity() {
 
@@ -22,10 +23,15 @@ class OsmismerkaActivity : SeniorActivity() {
     /** Políčka, přes která teď senior táhne prstem (jako když škrtá tužkou). */
     private var drag: List<Pair<Int, Int>> = emptyList()
     private var hint: Pair<Int, Int>? = null
+    /** Slova, u kterých senior použil nápovědu (za ně je polovina bodů). */
+    private val hinted = mutableSetOf<String>()
+    /** Body za tuhle osmisměrku. */
+    private var puzzlePoints = 0
 
     private val cells = mutableMapOf<Pair<Int, Int>, FitButton>()
     private val wordViews = mutableMapOf<String, TextView>()
     private var status: TextView? = null
+    private var reward: TextView? = null
     private var hintBtn: android.view.View? = null
     private var nextBtn: android.view.View? = null
 
@@ -34,7 +40,7 @@ class OsmismerkaActivity : SeniorActivity() {
         speaker = Speaker(this)
         load()
         build()
-        speaker.say(if (done()) "Dnešní osmisměrka je hotová." else "Osmisměrka. Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, jako byste ho škrtali tužkou. Nebo ťukněte na první a pak na poslední písmeno." + if (level >= Puzzles.TEZKA) " Slova mohou být i pozpátku." else "")
+        speaker.say(if (done()) "Dnešní osmisměrka je hotová. Tajenka: ${ws.tajenka}" else "Osmisměrka. Najděte ${ws.words.size} slov. Přejeďte prstem přes slovo, jako byste ho škrtali tužkou. Nebo ťukněte na první a pak na poslední písmeno." + (if (level >= Puzzles.TEZKA) " Slova mohou být i pozpátku." else "") + " Ze zbylých písmen vyjde tajenka.")
     }
 
     override fun onPause() { super.onPause(); speaker.stop() }
@@ -43,8 +49,10 @@ class OsmismerkaActivity : SeniorActivity() {
     private fun load() {
         level = GameProgress.level(this)
         ws = Puzzles.wordSearch(Puzzles.seed(Quiz.today(), GameProgress.extra(this, game)), level)
-        found.clear()
-        found += GameProgress.state(this, game).split(',').filter { it in ws.words }
+        found.clear(); hinted.clear()
+        val st = GameProgress.state(this, game).split(';')
+        found += st[0].split(',').filter { it in ws.words }
+        puzzlePoints = st.getOrNull(1)?.toIntOrNull() ?: 0
         first = null; hint = null
     }
 
@@ -55,7 +63,8 @@ class OsmismerkaActivity : SeniorActivity() {
         cells.clear(); wordViews.clear()
         val root = Ui.column(this, 14, 8).apply { setBackgroundColor(Ui.BG) }
         // Bez nadpisu (je na tlačítku v Zábavě), ať se celá mřížka vejde i na menší telefon
-        ws.words.chunked(3).forEach { chunk ->
+        val perRow = if (ws.words.size > 9) 4 else 3
+        ws.words.chunked(perRow).forEach { chunk ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEach { w ->
                 val t = Ui.text(this, w, 22f, bold = true).apply {
@@ -67,11 +76,16 @@ class OsmismerkaActivity : SeniorActivity() {
                 wordViews[w] = t
                 row.addView(t, LinearLayout.LayoutParams(0, dp(34), 1f))
             }
-            repeat(3 - chunk.size) { row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+            repeat(perRow - chunk.size) { row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
             root.addView(row)
         }
 
         status = Ui.text(this, "", 20f, center = true, color = Ui.MUTED).also { root.addView(it) }
+        // Odměna po dokončení: tajenka, body a série dnů
+        reward = Ui.text(this, "", 22f, bold = true, center = true).apply {
+            background = Ui.rounded(Ui.WARN_SOFT, 16, context, Ui.WARN)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }.also { root.addView(it) }
 
         // Políčka jsou čtvercová a vyplní celou šířku displeje
         val side = (resources.displayMetrics.widthPixels - dp(28)) / ws.size
@@ -115,11 +129,13 @@ class OsmismerkaActivity : SeniorActivity() {
 
     private fun update() {
         val foundCells = found.flatMap { Puzzles.locate(ws, it).orEmpty() }.toSet()
+        val tajCells = ws.free.toSet()
         for ((p, b) in cells) {
             val ch = ws.grid[p.first][p.second].toString()
             when {
                 p == first || p in drag -> b.show(ch, Ui.ACCENT, Color.WHITE)
                 p in foundCells -> b.show(ch, Ui.OK_SOFT, Ui.OK, stroke = Ui.OK)
+                done() && p in tajCells -> b.show(ch, Ui.WARN_SOFT, Ui.INK, stroke = Ui.WARN)
                 p == hint -> b.show(ch, Ui.WARN_SOFT, Ui.INK, stroke = Ui.WARN)
                 else -> b.show(ch, Ui.CARD, Ui.INK)
             }
@@ -134,12 +150,21 @@ class OsmismerkaActivity : SeniorActivity() {
         }
         status?.apply {
             text = when {
-                done() -> "🎉 Výborně! Všechna slova nalezena."
+                done() -> "🎉 Výborně! Všechna slova nalezena. Žlutá písmena tvoří tajenku."
                 first != null -> "Teď ťukněte na poslední písmeno slova."
-                found.isEmpty() -> "Najděte ${ws.words.size} slov" + (if (level >= Puzzles.TEZKA) ", i pozpátku" else "") + ". Přejeďte prstem přes slovo, nebo ťukněte na první a poslední písmeno."
-                else -> "Nalezeno ${found.size} ze ${ws.words.size}"
+                found.isEmpty() -> "Najděte ${ws.words.size} slov" + (if (level >= Puzzles.TEZKA) ", i pozpátku" else "") + ". Přejeďte prstem přes slovo, nebo ťukněte na první a poslední písmeno. Ze zbylých písmen vyjde tajenka."
+                else -> "Nalezeno ${found.size} z ${ws.words.size}  ·  ⭐ $puzzlePoints bodů"
             }
             setTextColor(if (done()) Ui.OK else Ui.MUTED)
+        }
+        reward?.apply {
+            visibility = if (done()) android.view.View.VISIBLE else android.view.View.GONE
+            if (done()) {
+                val streak = GameProgress.streak(this@OsmismerkaActivity)
+                text = "Tajenka:\n„${ws.tajenka}“\n\n⭐ $puzzlePoints bodů  ·  celkem ${GameProgress.points(this@OsmismerkaActivity)}" +
+                    (if (streak > 0) "\n🔥 ${GameProgress.days(streak)} v řadě" else "") +
+                    GameProgress.bestStreak(this@OsmismerkaActivity).let { if (it > streak) "  (rekord ${GameProgress.days(it)})" else "" }
+            }
         }
         hintBtn?.visibility = if (done()) android.view.View.GONE else android.view.View.VISIBLE
         nextBtn?.visibility = if (done()) android.view.View.VISIBLE else android.view.View.GONE
@@ -166,11 +191,17 @@ class OsmismerkaActivity : SeniorActivity() {
         if (w != null) {
             found += w
             hint = null
-            GameProgress.save(this, game, found.joinToString(","))
+            var pts = GameProgress.wordPoints(level, w in hinted)
+            if (done()) pts += GameProgress.bonusPoints(level)
+            puzzlePoints += pts
+            GameProgress.addPoints(this, pts)
+            GameProgress.save(this, game, found.joinToString(",") + ";" + puzzlePoints)
             if (done()) {
                 if (GameProgress.extra(this, game) == 0) GameProgress.setDone(this, game)
-                speaker.say("Výborně! Všechna slova nalezena. Zítra bude nová osmisměrka.")
-            } else speaker.say("Výborně! ${w.lowercase()}.")
+                val streak = GameProgress.markStreak(this)
+                val praise = GameProgress.streakPraise(streak)?.let { " $it" } ?: ""
+                speaker.say("Výborně! Všechna slova nalezena. Tajenka zní: ${ws.tajenka} Získali jste $puzzlePoints bodů.$praise")
+            } else speaker.say("Výborně! ${w.lowercase()}. Plus $pts bodů.")
             update()
         } else {
             update()
@@ -241,6 +272,7 @@ class OsmismerkaActivity : SeniorActivity() {
     private fun giveHint() {
         val w = ws.words.firstOrNull { it !in found } ?: return
         hint = Puzzles.locate(ws, w)?.firstOrNull()
+        hinted += w
         first = null
         update()
         status?.text = "Slovo $w začíná na žlutém písmenu."
