@@ -135,7 +135,7 @@ class DruhyNazorActivity : SeniorActivity() {
         // ---- Sváteční výzdoba: Vánoce a Velikonoce ----
         val deco = Ui.card(this)
         deco.addView(Ui.title(this, "Sváteční výzdoba",
-            "O Vánocích zvonky, stromeček s dárky, sníh a občas vykoukne Mikuláš, andělíček nebo čert. O Velikonocích kraslice, košík a občas vykoukne zajíček. Mění se to samo podle data. Postavičky občas v bublině poradí, co aplikace umí."))
+            "O Vánocích zvonky, stromeček s dárky, sníh a občas vykoukne Mikuláš, andělíček nebo čert. O Velikonocích kraslice, košík a občas vykoukne zajíček. Jindy vykukuje sněhulák, ježek, medvídek nebo veverka podle ročního období. Mění se to samo podle data. Postavičky občas v bublině poradí, co aplikace umí."))
         deco.addView(Ui.onOff(this, "Výzdoba", Season.enabled(this)) { on -> Season.setEnabled(this, on); render() })
         root.addView(deco)
 

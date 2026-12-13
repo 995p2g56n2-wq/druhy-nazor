@@ -29,11 +29,8 @@ object Season {
         VELIKONOCE(R.drawable.vyzdoba_velikonoce,
             intArrayOf(R.drawable.vyzdoba_vejce0, 0, R.drawable.vyzdoba_vejce2, R.drawable.vyzdoba_vejce1, 0, 0,
                 R.drawable.vyzdoba_vejce4, 0, R.drawable.vyzdoba_vejce3, 0),
-            R.drawable.vyzdoba_velikonoce_scena, false, listOf(
-                Peeker(R.drawable.vyzdoba_zajic1, null, 0f, 0f, Edge.BOTTOM, look = true),
-                Peeker(R.drawable.vyzdoba_zajic3_telo, R.drawable.vyzdoba_zajic3_ruka, 104 / 300f, 192 / 300f, Edge.RIGHT),
-                Peeker(R.drawable.vyzdoba_zajic2_telo, R.drawable.vyzdoba_zajic2_ruka, 104 / 300f, 192 / 300f, Edge.LEFT),
-            )),
+            // Staňův obrázek zajíčka s kraslicí, vykoukne zprava, zespodu i zleva
+            R.drawable.vyzdoba_velikonoce_scena, false, figure(R.drawable.vyzdoba_zajic)),
         VANOCE(R.drawable.vyzdoba_vanoce,
             intArrayOf(R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0,
                 R.drawable.vyzdoba_vanoce, R.drawable.vyzdoba_snih, 0, R.drawable.vyzdoba_vlocky, 0),
@@ -170,11 +167,23 @@ object Season {
     const val GAP_MS = 40_000L
 
     /**
-     * Kdo vykukuje: o Vánocích Mikuláš, andělíček a čert, o Velikonocích zajíček. Staňa 13. 12. 2026: „zajíček bude
-     * jenom na Velikonoce“, na každé další období vymyslíme vlastní figurku. Do té doby jindy nevykukuje nikdo.
-     * Null, když rodina výzdobu vypnula.
+     * Kdo vykukuje a radí (po celý rok, viz [peekersOf]). Null, když rodina výzdobu vypnula.
      */
-    fun peekers(ctx: Context): List<Peeker>? = if (enabled(ctx)) of(LocalDate.now())?.peekers else null
+    fun peekers(ctx: Context): List<Peeker>? = if (enabled(ctx)) peekersOf(LocalDate.now()) else null
+
+    /**
+     * Každé období má svou figurku (Staňovy obrázky, schváleno 13. 12. 2026): Vánoce Mikuláš, andělíček a čert,
+     * Velikonoce zajíček, jinak zima (po Třech králích do února) sněhulák, jaro (březen až květen) ježek se sněženkami,
+     * léto (červen až srpen) medvídek ve slamáku, podzim (září až do adventu) veverka s oříškem.
+     * Jediná figurka vykoukne pokaždé odjinud: zprava, zespodu, zleva.
+     */
+    fun peekersOf(d: LocalDate): List<Peeker> = of(d)?.peekers ?: when (d.monthValue) {
+        1, 2 -> figure(R.drawable.vyzdoba_snehulak)
+        in 3..5 -> figure(R.drawable.vyzdoba_jezek)
+        in 6..8 -> figure(R.drawable.vyzdoba_medvidek)
+        else -> figure(R.drawable.vyzdoba_veverka)
+    }
+
 
     /** Pořadí rady, která přijde na řadu (pamatuje se, ať se rady střídají i po zavření aplikace). */
     private fun nextTip(ctx: Context, tips: List<String>): String {
@@ -364,3 +373,6 @@ object Season {
         }
     }
 }
+
+/** Jedna celá postava (Staňův obrázek), která vykoukne pokaždé odjinud: zprava, zespodu, zleva. */
+private fun figure(res: Int) = listOf(Season.Edge.RIGHT, Season.Edge.BOTTOM, Season.Edge.LEFT).map { Season.Peeker(res, null, 0f, 0f, it, figure = true) }
