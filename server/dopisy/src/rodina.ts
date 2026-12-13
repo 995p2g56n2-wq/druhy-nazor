@@ -870,7 +870,7 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 a.dl,button.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
 a.dl:active,button.dl:active{background:var(--line)}.dl .ik{font-size:40px;line-height:1.15}.dl b{font-size:22px;line-height:1.2}.dl small{font-size:15px;color:var(--muted);font-weight:400}
 .dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}.dl{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.dl.sfotkou{padding:6px}.dl img.fotka{width:100%;height:clamp(96px,15vh,162px);object-fit:cover;border-radius:16px;display:block;pointer-events:none;-webkit-user-drag:none}.menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}.menu[hidden]{display:none}.menu .card{width:100%;max-width:520px;margin:0}.vol .ik img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}`;
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}.dl{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.dl.sfotkou{padding:6px 6px 4px;gap:2px}a.dl.sfotkou b{font-size:17px}.dl img.fotka{height:clamp(84px,14vh,146px);width:auto;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;display:block;pointer-events:none;-webkit-user-drag:none}.menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}.menu[hidden]{display:none}.menu .card{width:100%;max-width:520px;margin:0}.okno{width:min(78vw,320px);aspect-ratio:1;margin:8px auto;border-radius:18px;overflow:hidden;touch-action:none;background:#000;position:relative}.okno canvas{width:100%;height:100%;display:block}.zoom{display:grid;grid-template-columns:1fr 1fr;gap:10px}.zoom button{margin-top:8px}.vol .ik img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -1731,9 +1731,18 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 <p class="muted" id="fotoTip" hidden>Tip: podržte prst na dlaždici a můžete na ni dát fotku.</p>
 <div id="fotoMenu" class="menu" hidden><div class="card">
   <h2 id="fotoMenuNadpis"></h2>
+  <div id="fotoVolby">
   <label class="btn" for="fotoVyber">📷 Vložit fotku</label>
   <input type="file" id="fotoVyber" accept="image/*" hidden>
   <button class="sec" id="fotoOdebrat" hidden>Odebrat fotku</button>
+  </div>
+  <!-- Staňa 13. 12.: po výběru fotky přiblížit tvář prsty a potvrdit -->
+  <div id="orez" hidden>
+    <p class="muted">Posuňte fotku prstem. Dvěma prsty (nebo tlačítky) přibližte tvář.</p>
+    <div class="okno" id="orezOkno"><canvas id="orezPlatno"></canvas></div>
+    <div class="zoom"><button class="sec" id="orezMinus">➖ Oddálit</button><button class="sec" id="orezPlus">➕ Přiblížit</button></div>
+    <button id="orezOk">✓ Potvrdit</button>
+  </div>
   <button class="sec" id="fotoZrusit">Zrušit</button>
   <p class="stav" id="fotoStav"></p>
 </div></div>
@@ -1833,8 +1842,9 @@ async function vykreslit() {
     const n = document.createElement("span"); n.className = "pocet"; n.hidden = true;
     a.append(ik, b, n);
     // Fotka místo nápisu (Staňa 13. 12.). Nejdřív z paměti telefonu, ať je hned vidět, pak ze serveru.
-    const dejFotku = (f) => { a.querySelectorAll("img.fotka").forEach((i) => i.remove()); a.classList.toggle("sfotkou", !!f); ik.hidden = b.hidden = !!f;
-      if (f) { const im = document.createElement("img"); im.className = "fotka"; im.src = f; im.alt = x.jmeno; a.insertBefore(im, n); } a.dataset.foto = f ? "1" : ""; ukazTip(); };
+    const dejFotku = (f) => { a.querySelectorAll("img.fotka").forEach((i) => i.remove()); a.classList.toggle("sfotkou", !!f); ik.hidden = !!f;
+      // Pod fotkou malé jméno (Staňa 13. 12.)
+      if (f) { const im = document.createElement("img"); im.className = "fotka"; im.src = f; im.alt = ""; a.insertBefore(im, b); } a.dataset.foto = f ? "1" : ""; ukazTip(); };
     let pf = ""; try { pf = localStorage.getItem("jsmetu-foto:" + x.cesta) || ""; } catch (e) { }
     dejFotku(pf);
     fetch(x.cesta + "/foto", { cache: "no-store" }).then((r) => r.json()).then((j) => {
@@ -1879,9 +1889,9 @@ function otevritMenu(x, dejFotku) {
   menuPro = { x, dejFotku };
   $("fotoMenuNadpis").textContent = (IKONA[x.jmeno] || "🧡") + " " + x.jmeno;
   $("fotoOdebrat").hidden = !document.querySelector('#lide a.dl[href^="' + x.cesta + '"][data-foto="1"]');
-  stav($("fotoStav"), "", true); $("fotoVyber").value = ""; $("fotoMenu").hidden = false;
+  stav($("fotoStav"), "", true); $("fotoVyber").value = ""; $("orez").hidden = true; $("fotoVolby").hidden = false; $("fotoMenu").hidden = false;
 }
-function zavritMenu() { $("fotoMenu").hidden = true; menuPro = null; }
+function zavritMenu() { $("fotoMenu").hidden = true; menuPro = null; $("orez").hidden = true; $("fotoVolby").hidden = false; orez = null; }
 $("fotoZrusit").addEventListener("click", zavritMenu);
 $("fotoMenu").addEventListener("click", (e) => { if (e.target === $("fotoMenu")) zavritMenu(); });
 async function ulozitFotku(f) {
@@ -1891,17 +1901,61 @@ async function ulozitFotku(f) {
   try { if (f) localStorage.setItem("jsmetu-foto:" + x.cesta, f); else localStorage.removeItem("jsmetu-foto:" + x.cesta); } catch (e) { }
   dejFotku(f); zavritMenu();
 }
+// Výřez: fotka ve čtverci, posun prstem, přiblížení dvěma prsty nebo tlačítky. tx, ty = posun v px okna, s = zvětšení.
+let orez = null;
+function orezKreslit() {
+  if (!orez) return;
+  const { bmp, V, s } = orez; const c = $("orezPlatno"), d = window.devicePixelRatio || 1;
+  orez.tx = Math.min(0, Math.max(V - bmp.width * s, orez.tx)); orez.ty = Math.min(0, Math.max(V - bmp.height * s, orez.ty));
+  if (c.width !== Math.round(V * d)) { c.width = c.height = Math.round(V * d); }
+  const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, V, V);
+  g.drawImage(bmp, orez.tx, orez.ty, bmp.width * s, bmp.height * s);
+}
+function orezZoom(k, cx, cy) {
+  if (!orez) return;
+  const s2 = Math.min(orez.min * 8, Math.max(orez.min, orez.s * k)); if (cx === undefined) { cx = cy = orez.V / 2; }
+  orez.tx = cx - (cx - orez.tx) * s2 / orez.s; orez.ty = cy - (cy - orez.ty) * s2 / orez.s; orez.s = s2; orezKreslit();
+}
 $("fotoVyber").addEventListener("change", async () => {
   const soubor = $("fotoVyber").files[0]; if (!soubor || !menuPro) return;
-  stav($("fotoStav"), "Ukládám fotku…", true);
   try {
-    // Čtverec ze středu fotky, 360 px: na dlaždici stačí a rychle se načte
     const bmp = await createImageBitmap(soubor);
-    const strana = Math.min(bmp.width, bmp.height), c = document.createElement("canvas"); c.width = c.height = 360;
-    c.getContext("2d").drawImage(bmp, (bmp.width - strana) / 2, (bmp.height - strana) / 2, strana, strana, 0, 0, 360, 360);
+    $("fotoVolby").hidden = true; $("orez").hidden = false; stav($("fotoStav"), "", true);
+    const V = $("orezOkno").clientWidth || 300, min = Math.max(V / bmp.width, V / bmp.height);
+    orez = { bmp, V, min, s: min, tx: (V - bmp.width * min) / 2, ty: (V - bmp.height * min) / 2 };
+    orezKreslit();
+  } catch (e) { stav($("fotoStav"), "Tuhle fotku se nepodařilo otevřít. Zkuste jinou.", false); }
+});
+{
+  const prsty = new Map(); let pred = null;
+  const okno = $("orezOkno");
+  const bod = (e) => { const b = okno.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const stavPrstu = () => { const p = [...prsty.values()]; if (p.length >= 2) return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; return p.length ? { x: p[0].x, y: p[0].y, d: 0 } : null; };
+  okno.addEventListener("pointerdown", (e) => { try { okno.setPointerCapture(e.pointerId); } catch (x) { } prsty.set(e.pointerId, bod(e)); pred = stavPrstu(); e.preventDefault(); });
+  okno.addEventListener("pointermove", (e) => {
+    if (!orez || !prsty.has(e.pointerId)) return;
+    prsty.set(e.pointerId, bod(e)); const t = stavPrstu(); if (!t || !pred) { pred = t; return; }
+    orez.tx += t.x - pred.x; orez.ty += t.y - pred.y;
+    if (t.d && pred.d) orezZoom(t.d / pred.d, t.x, t.y); else orezKreslit();
+    pred = t;
+  });
+  const konec = (e) => { prsty.delete(e.pointerId); pred = stavPrstu(); };
+  ["pointerup", "pointercancel"].forEach((k) => okno.addEventListener(k, konec));
+  okno.addEventListener("wheel", (e) => { e.preventDefault(); const b = bod(e); orezZoom(e.deltaY < 0 ? 1.1 : 1 / 1.1, b.x, b.y); }, { passive: false });
+}
+$("orezPlus").addEventListener("click", () => orezZoom(1.25));
+$("orezMinus").addEventListener("click", () => orezZoom(0.8));
+$("orezOk").addEventListener("click", async () => {
+  if (!orez || !menuPro) return;
+  stav($("fotoStav"), "Ukládám fotku…", true); $("orezOk").disabled = true;
+  try {
+    // Co je vidět v okně, jako čtverec 360 px: na dlaždici stačí a rychle se načte
+    const { bmp, V, s, tx, ty } = orez, c = document.createElement("canvas"); c.width = c.height = 360;
+    c.getContext("2d").drawImage(bmp, -tx / s, -ty / s, V / s, V / s, 0, 0, 360, 360);
     let f = ""; for (const q of [0.8, 0.6, 0.4]) { f = c.toDataURL("image/jpeg", q); if (f.length < 100000) break; }
     await ulozitFotku(f);
-  } catch (e) { stav($("fotoStav"), "Fotku se nepodařilo uložit. Zkuste jinou, nebo to zkuste znovu.", false); }
+  } catch (e) { stav($("fotoStav"), "Fotku se nepodařilo uložit. Zkuste to znovu.", false); }
+  $("orezOk").disabled = false;
 });
 $("fotoOdebrat").addEventListener("click", async () => {
   try { await ulozitFotku(""); } catch (e) { stav($("fotoStav"), "Nepodařilo se, zkuste to znovu.", false); }
