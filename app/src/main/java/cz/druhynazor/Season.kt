@@ -170,14 +170,11 @@ object Season {
     const val GAP_MS = 40_000L
 
     /**
-     * Kdo vykukuje: o Vánocích Mikuláš, andělíček a čert, jindy po celý rok zajíček (přání Staňi 13. 12. 2026:
-     * „vždycky tam bude nějaká figurka, která jim bude radit celý rok“). Null, když rodina výzdobu vypnula.
+     * Kdo vykukuje: o Vánocích Mikuláš, andělíček a čert, o Velikonocích zajíček. Staňa 13. 12. 2026: „zajíček bude
+     * jenom na Velikonoce“, na každé další období vymyslíme vlastní figurku. Do té doby jindy nevykukuje nikdo.
+     * Null, když rodina výzdobu vypnula.
      */
-    fun peekers(ctx: Context): List<Peeker>? = when {
-        !enabled(ctx) -> null
-        of(LocalDate.now()) == Kind.VANOCE -> Kind.VANOCE.peekers
-        else -> Kind.VELIKONOCE.peekers
-    }
+    fun peekers(ctx: Context): List<Peeker>? = if (enabled(ctx)) of(LocalDate.now())?.peekers else null
 
     /** Pořadí rady, která přijde na řadu (pamatuje se, ať se rady střídají i po zavření aplikace). */
     private fun nextTip(ctx: Context, tips: List<String>): String {
