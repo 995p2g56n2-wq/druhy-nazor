@@ -25,6 +25,8 @@ const UCHOVAT = 30 * DEN;
 const MAX_POLOZEK = 40;
 const MAX_ZA_DEN = 40;
 const MAX_SOUBOR = 1_500_000;
+/** Hlasový vzkaz jako WAV 16 kHz: minuta je asi 1,9 MB. */
+const MAX_HLAS = 2_500_000;
 /** Video: v prohlížeči se zmenší (asi 1 Mb/s), originál smí mít nejvýš 20 MB. */
 const MAX_VIDEO = 20_000_000;
 /** Celá schránka nejvýš 300 MB, pak se mažou nejstarší věci. */
@@ -61,7 +63,7 @@ export type ZedStav = {
 const POVOLENE: Record<string, string[]> = {
   foto: ["image/jpeg", "image/png", "image/webp"],
   video: ["video/webm", "video/mp4", "video/quicktime", "video/3gpp"],
-  hlas: ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/x-m4a"],
+  hlas: ["audio/wav", "audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/x-m4a"],
 };
 
 type Clen = { klic: string; jmeno: string };
@@ -776,7 +778,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       if (!f || typeof f === "string") return json({ ok: false, chyba: "chybi-soubor" }, 400);
       mime = (f.type || "").split(";")[0].toLowerCase();
       if (!POVOLENE[druh].includes(mime)) return json({ ok: false, chyba: "typ" }, 415);
-      if (f.size > (druh === "video" ? MAX_VIDEO : MAX_SOUBOR)) return json({ ok: false, chyba: "velke" }, 413);
+      if (f.size > (druh === "video" ? MAX_VIDEO : druh === "hlas" ? MAX_HLAS : MAX_SOUBOR)) return json({ ok: false, chyba: "velke" }, 413);
       data = await f.arrayBuffer();
     } else if (druh === "text") {
       if (!popis) return json({ ok: false, chyba: "prazdne" }, 400);
@@ -1412,22 +1414,50 @@ function zastavitMeric() {
   cancelAnimationFrame(kresleni); $("meric").hidden = true; $("nahrat").classList.remove("bezi");
   if (ac) { ac.close().catch(() => {}); ac = null; }
 }
+// Nahrávku převést na WAV: jeden kanál, 16 000 Hz, 16 bitů (minuta asi 1,9 MB; na řeč stačí)
+async function naWav(blob) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) throw new Error("neumi");
+  const data = await blob.arrayBuffer();
+  const ctx = new OAC(1, 1, 16000);
+  const buf = await new Promise((ok, chyba) => { const p = ctx.decodeAudioData(data, ok, chyba); if (p && p.catch) p.catch(chyba); });
+  const n = buf.length, kan = buf.numberOfChannels, sr = buf.sampleRate;
+  if (!n || buf.duration < 0.3) throw new Error("kratke");
+  const mono = new Float32Array(n);
+  for (let c = 0; c < kan; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / kan; }
+  const out = new DataView(new ArrayBuffer(44 + n * 2));
+  const txt = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+  txt(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); txt(8, "WAVE"); txt(12, "fmt "); out.setUint32(16, 16, true);
+  out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, sr, true); out.setUint32(28, sr * 2, true);
+  out.setUint16(32, 2, true); out.setUint16(34, 16, true); txt(36, "data"); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, mono[i])); out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+  return new Blob([out.buffer], { type: "audio/wav" });
+}
 $("nahrat").addEventListener("click", async () => {
   if (rec && rec.state === "recording") { rec.stop(); return; }
   // AudioContext vytvořit hned po ťuknutí, jinak ho iPhone nechá zamčený
   try { const AC = window.AudioContext || window.webkitAudioContext; ac = AC ? new AC() : null; if (ac && ac.state === "suspended") ac.resume(); } catch (e) { ac = null; }
   try {
-    const proud = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Bez potlačení ozvěny a šumu: to je pro hovory a u nahrávky umí „vystřihnout“ slova (Staňa 13. 12.: chyběla slova)
+    let proud;
+    try { proud = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } }); }
+    catch (e) { proud = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     const typ = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
     rec = new MediaRecorder(proud, typ ? { mimeType: typ } : undefined);
     kusy = [];
     rec.ondataavailable = (e) => { if (e.data.size) kusy.push(e.data); };
     rec.onstop = () => {
       clearTimeout(casovac); zastavitMeric(); proud.getTracks().forEach((t) => t.stop());
-      zvuk = new Blob(kusy, { type: (rec.mimeType || "audio/webm").split(";")[0] });
-      $("poslech").src = URL.createObjectURL(zvuk); $("poslech").hidden = false;
-      $("hlasPoslat").disabled = false; $("nahrat").textContent = "● Nahrát znovu";
-      stav($("hlasStav"), "Nahráno. Můžete si to pustit, pak ťukněte na Poslat vzkaz.", true);
+      const puvodni = new Blob(kusy, { type: (rec.mimeType || "audio/webm").split(";")[0] });
+      stav($("hlasStav"), "Chystám nahrávku…", true);
+      // Staňa 13. 12.: vzkaz z iPhonu se u dědy sekal (každé 2.–3. slovo chybělo). Nahrávka z prohlížeče
+      // (WebM/MP4 z iPhonu) se proto převede na obyčejný zvuk WAV, který každý telefon přehraje plynule.
+      naWav(puvodni).catch(() => puvodni).then((z) => {
+        zvuk = z;
+        $("poslech").src = URL.createObjectURL(zvuk); $("poslech").hidden = false;
+        $("hlasPoslat").disabled = false; $("nahrat").textContent = "● Nahrát znovu";
+        stav($("hlasStav"), "Nahráno. Můžete si to pustit, pak ťukněte na Poslat vzkaz.", true);
+      });
     };
     rec.start(); $("nahrat").textContent = "■ Zastavit nahrávání"; $("nahrat").classList.add("bezi");
     $("poslech").hidden = true; $("hlasPoslat").disabled = true;
