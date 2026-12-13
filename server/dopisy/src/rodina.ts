@@ -994,7 +994,6 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <div class="card">
   <h2>Co už odešlo {{KOMU}}</h2>
   <ul id="seznam"><li class="muted">Načítám…</li></ul>
-  <button class="sec" id="obnovit">Obnovit</button>
 </div>
 </section>
 <section class="obr" id="o-ulozit" hidden>
@@ -1473,7 +1472,6 @@ async function nacist() {
     }
   } catch (e) { }
 }
-$("obnovit").addEventListener("click", nacist);
 
 // Upozornění na srdíčko (Web Push). iPhone je umí jen u stránky otevřené z plochy.
 function klicZ(b64) {
@@ -1507,8 +1505,11 @@ if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in
   });
 }
 nacist();
-// Když je stránka otevřená, každou minutu se podívat, jestli nepřišlo srdíčko
+// Když je stránka otevřená, každou minutu se podívat, jestli nepřišlo srdíčko.
+// Na obrazovce Co odešlo každých 15 s a hned po otevření (Staňa 13. 12.: tlačítko Obnovit bylo zbytečné).
 setInterval(() => { if (!document.hidden) nacist(); }, 60000);
+setInterval(() => { if (!document.hidden && location.hash === "#seznam") nacist(); }, 15000);
+window.addEventListener("hashchange", () => { if (location.hash === "#seznam") nacist(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) nacist(); });
 
 // ---------- Mezi námi: rodinná nástěnka se šifrováním jen v telefonech rodiny ----------
@@ -1673,7 +1674,7 @@ async function zedNacist(hloubka) {
     if (!ul.children.length) ul.innerHTML = '<li class="muted prazdne">Zatím tu nic není. Napište první vzkaz.</li>';
     else if (r.zpravy.length) ul.querySelectorAll(".prazdne").forEach((x) => x.remove());
   } catch (e) {
-    if (!rodKlic) zamceno("Nástěnku se nepodařilo načíst. Zkontrolujte internet a ťukněte na Obnovit.", false);
+    if (!rodKlic) zamceno("Nástěnku se nepodařilo načíst. Zkontrolujte internet a zkuste to za chvíli znovu.", false);
   } finally { zedBezi = false; }
 }
 $("zedTady").addEventListener("click", () => { try { localStorage.setItem("jsmetu-zed-tady", "1"); } catch (e) { } zedNacist(); });
