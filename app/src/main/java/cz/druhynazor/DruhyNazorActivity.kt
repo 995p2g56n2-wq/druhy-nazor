@@ -122,6 +122,15 @@ class DruhyNazorActivity : SeniorActivity() {
         // Stará obálka (zkratka do 0.86) číslo nových SMS ukazuje taky: obrázek jí překresluje ZpravyShortcut.
         root.addView(icons)
 
+        // ---- Řazení dlaždic podle používání ----
+        val order = Ui.card(this)
+        order.addView(Ui.title(this, "Řadit dlaždice podle používání",
+            "Co se používá nejčastěji, je na úvodní obrazovce nahoře, co se nepoužívá, je dole. " +
+                "Pořadí se změní nejvýš jednou za den, při prvním otevření, nikdy pod rukou. Pomoc je vždy nahoře. " +
+                "Vypnuto = dlaždice zůstanou pořád na stejném místě."))
+        order.addView(Ui.onOff(this, "Řadit podle používání", TileOrder.enabled(this)) { on -> TileOrder.setEnabled(this, on); render() })
+        root.addView(order)
+
         // ---- Sváteční výzdoba: Vánoce a Velikonoce ----
         val deco = Ui.card(this)
         deco.addView(Ui.title(this, "Sváteční výzdoba",

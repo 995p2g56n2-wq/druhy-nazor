@@ -63,6 +63,8 @@ class MainActivity : Activity() {
         super.onResume()
         resumed = true
         BackGuide.uiVisible = true
+        // Návrat do aplikace: jen teď se smí (jednou za den) přerovnat dlaždice, nikdy pod rukou
+        mayReorder = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
         // O Vánocích po návratu na úvodní obrazovku zase sněží
@@ -136,6 +138,7 @@ class MainActivity : Activity() {
     }
 
     private var shownScreen: Screen? = null
+    private var mayReorder = false
 
     private fun spacer(root: LinearLayout, dpH: Int = 24) =
         root.addView(View(this), LinearLayout.LayoutParams(1, dp(dpH)))
@@ -410,33 +413,42 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
         }
 
-        // Velký stav. Senior tu nic nenastavuje, jen vidí, že je v bezpečí.
-        val status = Ui.card(this, 8).apply {
-            background = Ui.rounded(if (ok) Ui.OK_SOFT else Ui.WARN_SOFT, 22, this@MainActivity)
-            setPadding(dp(20), dp(28), dp(20), dp(28))
+        // Nahoře velké červené tlačítko Pomoc (přání Staňi 13. 12. 2026). Velký nápis „Jste chránění“ přes půl
+        // obrazovky byl zbytečný; ukáže se jen varování, když ochrana NENÍ celá zapnutá.
+        val season = Season.current(this)
+        if (Care.enabled(this, Care.POMOC)) {
+            val sos = Ui.button(this, "🆘  Pomoc\nZavolá rodině a pošle, kde jste", Ui.BAD, sp = 26f) {
+                TileOrder.record(this, "pomoc")
+                startActivity(Intent(this, HelpActivity::class.java))
+            }.apply {
+                val txt = android.text.SpannableString(text)
+                val nl = txt.indexOf('\n')
+                txt.setSpan(android.text.style.RelativeSizeSpan(0.7f), nl + 1, txt.length, 0)
+                text = txt
+                minHeight = dp(120)
+            }
+            if (season == Season.Kind.VANOCE) {
+                // O Vánocích stromeček v pravém horním rohu (dřív na zelené kartě)
+                val frame = android.widget.FrameLayout(this)
+                frame.addView(sos)
+                frame.addView(decoImage(R.drawable.vyzdoba_strom), android.widget.FrameLayout.LayoutParams(dp(40), dp(40),
+                    android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(8); marginEnd = dp(8) })
+                root.addView(frame)
+            } else root.addView(sos)
         }
-        status.addView(Ui.text(this, if (ok) "✅" else "⚠️", 64f, center = true))
-        status.addView(Ui.text(this, if (ok) "Jste chránění" else "Ochrana není celá zapnutá", 30f, bold = true,
-            center = true, color = if (ok) Ui.OK else Ui.WARN))
-        val sub = when {
-            ok -> "Hovory a zprávy hlídám za vás."
-            else -> "Ťukněte na Dokončit zapnutí. Telefon vás provede."
-        }
-        status.addView(Ui.text(this, sub, 21f, center = true))
-        // Každá obrazovka končí jasným dalším krokem: tady velké tlačítko, které zapnutí dokončí
         if (!ok) {
+            val status = Ui.card(this, 8).apply {
+                background = Ui.rounded(Ui.WARN_SOFT, 22, this@MainActivity)
+                setPadding(dp(20), dp(22), dp(20), dp(22))
+            }
+            status.addView(Ui.text(this, "⚠️", 54f, center = true))
+            status.addView(Ui.text(this, "Ochrana není celá zapnutá", 28f, bold = true, center = true, color = Ui.WARN))
+            status.addView(Ui.text(this, "Ťukněte na Dokončit zapnutí. Telefon vás provede.", 21f, center = true))
+            // Každá obrazovka končí jasným dalším krokem: tady velké tlačítko, které zapnutí dokončí
             status.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
             status.addView(Ui.button(this, "Dokončit zapnutí", Ui.WARN, sp = 24f) { startSetup() })
+            root.addView(status)
         }
-        val season = Season.current(this)
-        if (season == Season.Kind.VANOCE) {
-            // O Vánocích stromeček v pravém horním rohu velké zelené karty
-            val frame = android.widget.FrameLayout(this)
-            frame.addView(status)
-            frame.addView(decoImage(R.drawable.vyzdoba_strom), android.widget.FrameLayout.LayoutParams(dp(46), dp(46),
-                android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(14); marginEnd = dp(10) })
-            root.addView(frame)
-        } else root.addView(status)
 
         // Rodina poslala fotku nebo video přes WhatsApp: velký mávající pruh, ťuknutí otevře ten chat
         WhatsAppNews.current(this)?.let { news ->
@@ -462,46 +474,47 @@ class MainActivity : Activity() {
 
         // Dlaždice jen pro to, na co senior opravdu klepne. Všechny stejně velké, Pomoc je červená.
         // count = červené kolečko s číslem vpravo nahoře (kolik je nového), jako u ikonek v telefonu
-        data class Tile(val label: String, val red: Boolean = false, val wave: Boolean = false, val count: Int = 0, val open: () -> Unit)
+        data class Tile(val id: String, val label: String, val red: Boolean = false, val wave: Boolean = false, val count: Int = 0, val open: () -> Unit)
         val tiles = mutableListOf<Tile>()
         val newSms = Badges.sms(this)
-        tiles += Tile("✉️\nZprávy" + if (newSms > 0) "\n" + newSmsText(newSms) else "", count = newSms) {
+        tiles += Tile("zpravy", "✉️\nZprávy" + if (newSms > 0) "\n" + newSmsText(newSms) else "", count = newSms) {
             startActivity(Intent(this, DruhyNazorActivity::class.java).putExtra(DruhyNazorActivity.EXTRA_ONLY_MESSAGES, true))
         }
-        if (Modules.DOPIS in Modules.installed(this)) tiles += Tile("📄\nDopis") {
+        if (Modules.DOPIS in Modules.installed(this)) tiles += Tile("dopis", "📄\nDopis") {
             startActivity(Intent(this, LetterActivity::class.java))
         }
-        if (Care.enabled(this, Care.LEKY)) tiles += Tile("💊\nLéky") {
+        if (Care.enabled(this, Care.LEKY)) tiles += Tile("leky", "💊\nLéky") {
             startActivity(Intent(this, CareActivity::class.java).putExtra(CareActivity.EXTRA_MODE, CareActivity.MODE_OVERVIEW))
         }
-        if (Care.enabled(this, Care.OK)) tiles += Tile("❤️\nJsem v pořádku") {
+        if (Care.enabled(this, Care.OK)) tiles += Tile("ok", "❤️\nJsem v pořádku") {
             startActivity(Intent(this, CareActivity::class.java).putExtra(CareActivity.EXTRA_MODE, CareActivity.MODE_CHECK)
                 .putExtra(CareActivity.EXTRA_TILE, true))
         }
         if (FamilyMail.enabled(this) && family.isNotEmpty()) {
             val n = FamilyMail.unseen(this)
             val w = FamilyMail.waving(this)
-            tiles += Tile("📷\nOd rodiny" + when { w -> "\nNěco vám přišlo!"; n > 0 -> "\n$n nové"; else -> "" }, wave = w, count = n) {
+            tiles += Tile("rodina", "📷\nOd rodiny" + when { w -> "\nNěco vám přišlo!"; n > 0 -> "\n$n nové"; else -> "" }, wave = w, count = n) {
                 FamilyMail.markOpened(this)
                 startActivity(Intent(this, FamilyMailActivity::class.java))
             }
         }
-        if (Quiz.enabled(this)) tiles += Tile("🎲\nZábava" + if (!Quiz.doneToday(this)) "\n● nové hry" else "") {
+        if (Quiz.enabled(this)) tiles += Tile("zabava", "🎲\nZábava" + if (!Quiz.doneToday(this)) "\n● nové hry" else "") {
             startActivity(Intent(this, QuizActivity::class.java))
         }
-        if (Weather.enabled(this)) tiles += Tile("☀️\nPočasí") {
+        if (Weather.enabled(this)) tiles += Tile("pocasi", "☀️\nPočasí") {
             startActivity(Intent(this, WeatherActivity::class.java))
         }
-        if (Radio.enabled(this)) tiles += Tile(if (Radio.playing) "📻\nRádio hraje" else "📻\nRádio") { Radio.open(this) }
-        if (Care.enabled(this, Care.POMOC)) tiles += Tile("🆘\nPomoc", red = true) {
-            startActivity(Intent(this, HelpActivity::class.java))
-        }
+        if (Radio.enabled(this)) tiles += Tile("radio", if (Radio.playing) "📻\nRádio hraje" else "📻\nRádio") { Radio.open(this) }
         // Popovídat si: Linka seniorů. Úplně dole, je to něco jiného než rodina (přání Staňi 3. 12. 2026).
-        if (Care.enabled(this, Linka.ID)) tiles += Tile("☎️\nPopovídat si") {
+        if (Care.enabled(this, Linka.ID)) tiles += Tile("linka", "☎️\nPopovídat si") {
             startActivity(Intent(this, LinkaActivity::class.java))
         }
         // Další hotoví pomocníci sem přibydou sami.
-        tiles.chunked(2).forEachIndexed { rowIndex, pair ->
+        // Co senior používá nejčastěji, je nahoře (přerovná se jen jednou za den při otevření, viz TileOrder)
+        val order = TileOrder.order(this, tiles.map { it.id }, mayReorder)
+        mayReorder = false
+        val sorted = order.mapNotNull { id -> tiles.firstOrNull { it.id == id } }
+        sorted.chunked(2).forEachIndexed { rowIndex, pair ->
             // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním
             // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
@@ -519,7 +532,7 @@ class MainActivity : Activity() {
                     foreground = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(0x22000000), null,
                         Ui.rounded(android.graphics.Color.BLACK, 22, this@MainActivity))
-                    setOnClickListener { t.open() }
+                    setOnClickListener { TileOrder.record(this@MainActivity, t.id); t.open() }
                     contentDescription = parts.drop(1).joinToString(", ")
                 }
                 if (t.wave) {
