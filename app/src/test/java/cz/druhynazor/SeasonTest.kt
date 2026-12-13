@@ -42,4 +42,20 @@ class SeasonTest {
         for (d in listOf("2027-02-28", "2027-03-01", "2027-06-01", "2027-08-31", "2027-09-01", "2027-11-27"))
             assertNull(d, k(d))
     }
+
+    private fun who(s: String) = Season.peekersOf(LocalDate.parse(s)).map { it.body }.toSet()
+
+    @Test fun figureEveryPeriod() {
+        assertEquals(setOf(R.drawable.vyzdoba_mikulas, R.drawable.vyzdoba_andilek, R.drawable.vyzdoba_cert), who("2026-12-24"))
+        assertEquals(setOf(R.drawable.vyzdoba_mikulas, R.drawable.vyzdoba_andilek, R.drawable.vyzdoba_cert), who("2027-01-06"))
+        assertEquals(setOf(R.drawable.vyzdoba_snehulak), who("2027-01-07"))
+        assertEquals(setOf(R.drawable.vyzdoba_snehulak), who("2027-02-28"))
+        assertEquals(setOf(R.drawable.vyzdoba_jezek), who("2027-03-01"))
+        assertEquals(setOf(R.drawable.vyzdoba_zajic), who("2027-03-28"))
+        assertEquals(setOf(R.drawable.vyzdoba_jezek), who("2027-05-31"))
+        assertEquals(setOf(R.drawable.vyzdoba_medvidek), who("2027-07-15"))
+        assertEquals(setOf(R.drawable.vyzdoba_veverka), who("2027-10-01"))
+        assertEquals(setOf(R.drawable.vyzdoba_veverka), who("2027-11-27"))
+        assertEquals(setOf(R.drawable.vyzdoba_mikulas, R.drawable.vyzdoba_andilek, R.drawable.vyzdoba_cert), who("2027-11-28"))
+    }
 }
