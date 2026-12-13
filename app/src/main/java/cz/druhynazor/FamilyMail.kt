@@ -265,6 +265,7 @@ object FamilyMail {
             sendLinks(ctx)
             // Srdíčka, která se dřív neodeslala (třeba bez internetu)
             pendingHearts(ctx).forEach { sendSeen(ctx, it, true) }
+            pendingDeletes(ctx).forEach { sendDelete(ctx, it) }
             val p = prefs(ctx)
             val after = p.getLong("posledni", 0L)
             val res = json(call(ctx, "GET", "/rodina/nove?po=$after")) ?: return -1
@@ -379,6 +380,31 @@ object FamilyMail {
         // Srdíčko si zapamatovat, dokud ho server nepotvrdí (bez internetu by se ztratilo)
         if (heart) pendingHearts(app, add = id)
         Thread { sendSeen(app, id, heart) }.start()
+    }
+
+    /** Senior vzkaz smaže (Staňa 13. 12.: třeba něco tajného). Z telefonu hned, ze serveru hned nebo při příštím spojení. */
+    fun delete(ctx: Context, id: String) {
+        save(ctx, items(ctx).filter { it.id != id })
+        file(ctx, id).delete()
+        val app = ctx.applicationContext
+        pendingDeletes(app, add = id)
+        Thread { sendDelete(app, id) }.start()
+    }
+
+    private fun sendDelete(app: Context, id: String): Boolean {
+        val ok = try { json(call(app, "POST", "/rodina/smazat", JSONObject().put("id", id).toString()))?.optBoolean("ok") == true }
+            catch (e: Exception) { Log.w("DruhyNazor", "Od rodiny: smazání se neodeslalo", e); false }
+        if (ok) pendingDeletes(app, remove = id)
+        return ok
+    }
+
+    @Synchronized
+    private fun pendingDeletes(ctx: Context, add: String? = null, remove: String? = null): Set<String> {
+        val p = prefs(ctx)
+        val set = (p.getStringSet("smazat_cekaji", emptySet()) ?: emptySet()).toMutableSet()
+        add?.let { set += it }; remove?.let { set -= it }
+        if (add != null || remove != null) p.edit().putStringSet("smazat_cekaji", set).apply()
+        return set
     }
 
     private fun sendSeen(app: Context, id: String, heart: Boolean): Boolean {
