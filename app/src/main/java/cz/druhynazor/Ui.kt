@@ -139,6 +139,36 @@ object Ui {
             }
             return super.dispatchTouchEvent(ev)
         }
+
+        // Posouvání dlaždice prstem: obrazovka se během tahu nepřekreslí (busy) a u horního nebo dolního
+        // okraje sama pomalu roluje, ať jde dlaždice dostat i na místo, které zrovna není vidět.
+        private var edge = 0
+        private val autoScroll = object : Runnable {
+            override fun run() {
+                if (edge == 0) return
+                lastTouch = SystemClock.uptimeMillis()
+                scrollBy(0, edge * (height / 40).coerceAtLeast(8))
+                postOnAnimation(this)
+            }
+        }
+
+        override fun dispatchDragEvent(ev: android.view.DragEvent): Boolean {
+            lastTouch = SystemClock.uptimeMillis()
+            val was = edge
+            edge = when (ev.action) {
+                android.view.DragEvent.ACTION_DRAG_LOCATION -> when {
+                    ev.y < height * 0.15f -> -1
+                    ev.y > height * 0.85f -> 1
+                    else -> 0
+                }
+                android.view.DragEvent.ACTION_DRAG_STARTED -> 0
+                android.view.DragEvent.ACTION_DRAG_ENDED, android.view.DragEvent.ACTION_DROP,
+                android.view.DragEvent.ACTION_DRAG_EXITED -> 0
+                else -> edge
+            }
+            if (edge != 0 && was == 0) postOnAnimation(autoScroll)
+            return super.dispatchDragEvent(ev)
+        }
     }
 
     private fun current(a: Activity): KeepScroll? =

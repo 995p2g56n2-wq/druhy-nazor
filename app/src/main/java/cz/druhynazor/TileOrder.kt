@@ -3,67 +3,45 @@ package cz.druhynazor
 import android.content.Context
 
 /**
- * Dlaždice na úvodní obrazovce se řadí podle toho, jak často je senior používá (přání Staňi 13. 12. 2026):
- * co používá denně, je nahoře, co nepoužívá vůbec, je dole, ať nemusí posouvat.
- *
- * Klidně, aby se mu dlaždice „neutíkaly“ pod rukou: pořadí se přepočítá jen jednou za den,
- * při prvním otevření aplikace ten den. Během dne zůstává pořád stejné.
- * Starší ťuknutí pomalu ztrácejí váhu (za 14 dní poloviční), takže se pořadí časem přizpůsobí.
- * Jde vypnout v Nastavení, pak je pořadí pevné jako dřív.
+ * Pořadí dlaždic na úvodní obrazovce si senior (nebo rodina) nastaví sám: podrží prst na dlaždici
+ * a posune ji, kam chce (přání Staňi 13. 12. 2026). Samo se nic nepřehazuje, staří lidé jsou zvyklí
+ * mít dlaždice pořád na svém místě.
  */
 object TileOrder {
-    const val HALF_LIFE_DAYS = 14.0
-
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("dlazdice", Context.MODE_PRIVATE)
-    private fun today() = System.currentTimeMillis().let { java.util.TimeZone.getDefault().getOffset(it) + it } / 86_400_000L
 
-    fun enabled(ctx: Context) = prefs(ctx).getBoolean("radit", true)
-    fun setEnabled(ctx: Context, on: Boolean) {
-        // Po zapnutí hned seřadit podle toho, co se zatím nasbíralo
-        prefs(ctx).edit().putBoolean("radit", on).remove("den").apply()
+    private fun saved(ctx: Context): List<String> =
+        prefs(ctx).getString("poradi", null)?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
+
+    /** ids = výchozí pořadí (jen zapnuté dlaždice). */
+    fun order(ctx: Context, ids: List<String>): List<String> = arrange(ids, saved(ctx))
+
+    /** Dlaždici [id] přesunout na místo, kde je teď dlaždice [target]. */
+    fun move(ctx: Context, ids: List<String>, id: String, target: String) {
+        val now = order(ctx, ids)
+        val moved = moveIn(now, id, target)
+        // Pamatovat si i vypnuté dlaždice, ať se po zapnutí vrátí na své místo
+        val rest = saved(ctx).filter { it !in moved }
+        prefs(ctx).edit().putString("poradi", (moved + rest).joinToString(",")).apply()
     }
 
-    /** Senior ťukl na dlaždici. Počítá se, i když je řazení vypnuté (po zapnutí to hned sedí). */
-    fun record(ctx: Context, id: String) {
-        val p = prefs(ctx)
-        val d = today()
-        val s = decayed(p.getFloat("s_$id", 0f).toDouble(), p.getLong("d_$id", d), d) + 1.0
-        p.edit().putFloat("s_$id", s.toFloat()).putLong("d_$id", d).apply()
+    fun custom(ctx: Context) = saved(ctx).isNotEmpty()
+    fun reset(ctx: Context) = prefs(ctx).edit().remove("poradi").apply()
+
+    /** Uložené pořadí; dlaždice, které v něm nejsou (nově zapnuté), na své výchozí místo, jinak na konec. */
+    fun arrange(ids: List<String>, saved: List<String>): List<String> {
+        if (saved.isEmpty()) return ids
+        val known = saved.filter { it in ids }
+        return known + ids.filter { it !in saved }
     }
 
-    private fun score(ctx: Context, id: String, day: Long): Double {
-        val p = prefs(ctx)
-        return decayed(p.getFloat("s_$id", 0f).toDouble(), p.getLong("d_$id", day), day)
+    fun moveIn(list: List<String>, id: String, target: String): List<String> {
+        if (id == target || id !in list || target !in list) return list
+        val out = list.toMutableList()
+        out.remove(id)
+        // Posun dolů: za cíl; posun nahoru: před cíl (dlaždice skončí přesně tam, kde byl cíl)
+        val t = out.indexOf(target) + if (list.indexOf(id) < list.indexOf(target)) 1 else 0
+        out.add(t, id)
+        return out
     }
-
-    /**
-     * Pořadí dlaždic. ids = výchozí pořadí. mayReorder = jen při návratu do aplikace, ne při překreslení,
-     * když senior zrovna kouká (třeba přijde SMS).
-     */
-    fun order(ctx: Context, ids: List<String>, mayReorder: Boolean): List<String> {
-        if (!enabled(ctx)) return ids
-        val p = prefs(ctx)
-        val day = today()
-        var saved = p.getString("poradi", null)?.split(",")?.filter { it.isNotEmpty() }
-        if (saved == null || (mayReorder && p.getLong("den", -1) != day)) {
-            saved = sort(ids, ids.associateWith { score(ctx, it, day) })
-            p.edit().putString("poradi", saved.joinToString(",")).putLong("den", day).apply()
-        }
-        return arrange(ids, saved)
-    }
-
-    /** Nejpoužívanější první; při stejném používání zůstane výchozí pořadí. */
-    fun sort(ids: List<String>, scores: Map<String, Double>): List<String> =
-        ids.withIndex().sortedWith(compareByDescending<IndexedValue<String>> { round(scores[it.value] ?: 0.0) }.thenBy { it.index })
-            .map { it.value }
-
-    /** Uložené pořadí; dlaždice, které tehdy nebyly (nově zapnuté), přijdou na konec. */
-    fun arrange(ids: List<String>, saved: List<String>): List<String> =
-        saved.filter { it in ids } + ids.filter { it !in saved }
-
-    fun decayed(s: Double, fromDay: Long, toDay: Long): Double =
-        if (toDay <= fromDay) s else s * Math.pow(0.5, (toDay - fromDay) / HALF_LIFE_DAYS)
-
-    // Malé rozdíly (pár ťuknutí) pořadím nehýbou, ať se dlaždice nepřehazují sem a tam
-    private fun round(s: Double) = Math.floor(s / 2.0)
 }
