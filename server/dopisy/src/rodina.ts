@@ -410,8 +410,11 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     return this.sql.exec<{ cesta: string }>(`SELECT cesta FROM rozcesti ORDER BY cas`).toArray().map((r) => r.cesta);
   }
 
+  /** Nové vzkazy v Celé rodině od chvíle, kdy tenhle člověk vlákno naposledy otevřel (ne jen stránku). */
   async noveZed(klic: string): Promise<{ n: number; od: string }> {
-    const kdy = Number(this.meta("otevreno_" + klic) ?? "0") || 0;
+    // Poprvé (před 13. 12. se vlákno počítalo od otevření stránky): převzít ten čas jednou
+    if (this.meta("zedvideno_" + klic) === null) this.setMeta("zedvideno_" + klic, this.meta("otevreno_" + klic) ?? "0");
+    const kdy = Number(this.meta("zedvideno_" + klic) ?? "0") || 0;
     const r = this.sql.exec<{ od: string }>(`SELECT od FROM zed WHERE cas > ? AND druh = 'text' AND klic != ? ORDER BY seq DESC`, kdy, klic).toArray();
     return { n: r.length, od: r.length ? r[0].od : "" };
   }
@@ -448,6 +451,11 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
   /** Člověk z rodiny otevřel stránku: od teď se srdíčka počítají znovu od nuly (číslo na ikonce). */
   async otevreno(klic: string): Promise<void> {
     this.setMeta("otevreno_" + klic, String(Date.now()));
+  }
+
+  /** Člověk z rodiny má vlákno Celá rodina otevřené: jeho nové vzkazy už viděl. */
+  async zedVideno(klic: string): Promise<void> {
+    this.setMeta("zedvideno_" + klic, String(Date.now()));
   }
 
   /** Úvodní kartu „X si dala ochranu… Co teď“ si člověk z rodiny schoval: pamatovat na serveru,
@@ -744,6 +752,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   }
   if (akce === "/zed" && req.method === "GET") {
     const z = url.searchParams.get("z") ?? "";
+    if (url.searchParams.get("videno") === "1") await box.zedVideno(klic);
     return json({ ok: true, ...(await box.zed(klic, Number(url.searchParams.get("po") ?? "0") || 0, ID.test(z) ? z : "")) });
   }
   if (akce?.startsWith("/zed") && req.method === "POST") {
@@ -827,12 +836,13 @@ const SW = `const ZAKLAD = {{ZAKLAD}}, TEXT = {{TEXT}}, NAZEV = {{NAZEV}};
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (e) => e.waitUntil((async () => {
-  let n = 1, zed = 0, od = "", srdce = 0;
+  let n = 0, zed = 0, od = "", srdce = 0;
   try {
     const j = await (await fetch(ZAKLAD + "/stav", { cache: "no-store" })).json();
-    srdce = j.nove || 0; zed = j.zed || 0; od = j.zedOd || ""; n = srdce + zed || 1;
+    srdce = j.nove || 0; zed = j.zed || 0; od = j.zedOd || ""; n = srdce + zed;
   } catch (x) {}
-  try { if (navigator.setAppBadge) await navigator.setAppBadge(n); } catch (x) {}
+  // Číslo na ikoně jen podle skutečně nových věcí (Staňa 13. 12.: svítila 1 a uvnitř nic nebylo)
+  try { if (n && navigator.setAppBadge) await navigator.setAppBadge(n); } catch (x) {}
   // Text vzkazu se do upozornění nedává: je zašifrovaný a server ho nezná
   const radky = [];
   if (zed) radky.push("💬 " + (zed === 1 ? od + " napsal(a) celé rodině" : zed + " nové vzkazy pro celou rodinu"));
@@ -862,7 +872,7 @@ const STYL = `
 main{max-width:560px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0 4px}p{margin:6px 0}
 .muted{color:var(--muted);font-size:16px}.card{background:var(--card);border-radius:18px;padding:16px;margin:14px 0;border:1px solid var(--line)}
 button,.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:700 20px system-ui,sans-serif;background:var(--accent);color:#fff;cursor:pointer;text-align:center;margin-top:10px}
-button.sec{background:transparent;color:var(--accent);border:2px solid var(--accent)}button.rec{background:var(--bad)}
+button.sec,a.btn.sec{background:transparent;color:var(--accent);border:2px solid var(--accent)}a.btn{text-decoration:none;box-sizing:border-box}button.rec{background:var(--bad)}
 button:disabled{opacity:.5}textarea,input[type=text],input[type=tel]{width:100%;font:18px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 video.nahled{width:100%;max-height:360px;background:#000}img.nahled{max-width:100%;border-radius:12px;margin-top:10px}audio{width:100%;margin-top:10px}
 .stav{font-weight:700;margin-top:10px}.ok{color:var(--ok)}.chyba{color:var(--bad)}
@@ -883,7 +893,7 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 a.dl,button.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
 a.dl:active,button.dl:active{background:var(--line)}.dl .ik{font-size:40px;line-height:1.15}.dl b{font-size:22px;line-height:1.2}.dl small{font-size:15px;color:var(--muted);font-weight:400}
 .dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}.dl{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.dl.sfotkou{padding:6px 6px 4px;gap:2px}a.dl.sfotkou b{font-size:17px}.dl img.fotka{height:clamp(84px,14vh,146px);width:auto;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;display:block;pointer-events:none;-webkit-user-drag:none}.menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}.menu[hidden]{display:none}.menu .card{width:100%;max-width:520px;margin:0}.okno{width:min(78vw,320px);aspect-ratio:1;margin:8px auto;border-radius:18px;overflow:hidden;touch-action:none;background:#000;position:relative}.okno canvas{width:100%;height:100%;display:block}.zoom{display:grid;grid-template-columns:1fr 1fr;gap:10px}.zoom button{margin-top:8px}.vol .ik img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}`;
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}.dl{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.dl.sfotkou{padding:6px 6px 4px;gap:2px}a.dl.sfotkou b{font-size:17px}.dl img.fotka{height:clamp(84px,14vh,146px);width:auto;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;display:block;pointer-events:none;-webkit-user-drag:none}.menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}.menu[hidden]{display:none}.menu .card{width:100%;max-width:520px;margin:0}.okno{width:min(78vw,320px);aspect-ratio:1;margin:8px auto;border-radius:18px;overflow:hidden;touch-action:none;background:#000;position:relative}.okno canvas{width:100%;height:100%;display:block}.zoom{display:grid;grid-template-columns:1fr 1fr;gap:10px}.zoom button{margin-top:8px}a.card.nove{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;color:var(--ink);border:3px solid var(--bad);font-size:20px}a.card.nove .jdi{color:var(--accent);font-weight:700;white-space:nowrap}.dl .co{font-size:15px;color:var(--bad);font-weight:700}.vol .ik img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -902,6 +912,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
 <p>Na tom telefonu otevřete <b>Nastavení</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
+<a class="card nove" id="noveZed" href="#zed" hidden><b>💬 <span id="noveZedText"></span></b><span class="jdi">Otevřít ▶</span></a>
 <!-- Staňa 13. 12.: po ťuknutí na dědu se nejdřív zeptat, komu: celé rodině, nebo jen dědovi. Pokaždé znovu. -->
 <div id="volba">
   <p class="otazka">Komu chcete psát?</p>
@@ -1090,8 +1101,8 @@ function ukazat() {
   const o = id && document.getElementById("o-" + id);
   document.querySelectorAll(".obr").forEach((x) => { x.hidden = x !== o; });
   $("domu").hidden = !!o;
-  if (o) { window.scrollTo(0, 0); if (id === "zed") { if (!rezim && typeof nastavRezim === "function") nastavRezim("rodina"); $("zedPocet").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
-  if (!o) zDomu = false;
+  if (o) { window.scrollTo(0, 0); if (id === "zed") { if (!rezim && typeof nastavRezim === "function") nastavRezim("rodina"); $("zedPocet").hidden = true; $("noveZed").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
+  if (!o) { zDomu = false; if (typeof nacist === "function") nacist(); }
 }
 function zpet() { if (zDomu) history.back(); else { history.replaceState(null, "", location.pathname); ukazat(); } }
 window.addEventListener("hashchange", ukazat);
@@ -1522,6 +1533,9 @@ async function nacist() {
     }
     box.hidden = !srdce.length;
     $("zedPocet").hidden = !j.zed || location.hash === "#zed";
+    // Nové vzkazy v Celé rodině hned nahoře, ať je vidět, kam ťuknout (Staňa 13. 12.)
+    $("noveZed").hidden = !j.zed || location.hash === "#zed";
+    $("noveZedText").textContent = j.zed === 1 ? (j.zedOd || "Někdo") + " napsal(a) celé rodině" : j.zed + " nové vzkazy pro celou rodinu";
     $("zedPocet").textContent = j.zed > 9 ? "9+" : String(j.zed || "");
     // Telefon seniora se dlouho neozval (víc než 2 dny): nejspíš přeinstalace, tahle schránka je opuštěná
     const ticho = j.telefon ? Date.now() - j.telefon : 0;
@@ -1679,7 +1693,7 @@ async function zedNacist(hloubka) {
       await noveZarizeni();
     }
     if (!rodKlic) rodKlic = await idb("get", K_ROD).catch(() => null);
-    const r = await (await fetch(zaklad + "/zed?z=" + encodeURIComponent(zarizeni.id) + "&po=" + (rodKlic ? zedPo : 0), { cache: "no-store" })).json();
+    const r = await (await fetch(zaklad + "/zed?z=" + encodeURIComponent(zarizeni.id) + "&po=" + (rodKlic ? zedPo : 0) + (location.hash === "#zed" && !document.hidden ? "&videno=1" : ""), { cache: "no-store" })).json();
     if (r.muj === null) { await noveZarizeni(); zedBezi = false; return zedNacist(hloubka + 1); }
     if (!r.otisk) {
       // Nástěnku ještě nikdo nezaložil: založí ji tohle zařízení
@@ -1774,7 +1788,6 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 <link rel="manifest" href="/jsme-tu/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <div id="domu">
 <h1>Jsme tu</h1>
-<p class="muted">Komu chcete něco poslat?</p>
 <div class="dlazdice" id="lide"></div>
 <p class="muted" id="fotoTip" hidden>Tip: podržte prst na dlaždici a můžete na ni dát fotku.</p>
 <div id="fotoMenu" class="menu" hidden><div class="card">
@@ -1794,6 +1807,7 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
   <button class="sec" id="fotoZrusit">Zrušit</button>
   <p class="stav" id="fotoStav"></p>
 </div></div>
+<a class="btn sec" id="pozvatBtn" href="#pozvat" hidden>👪 Pozvat do rodiny</a>
 <button class="odkaz" id="upravit" hidden>Upravit seznam</button>
 <div class="card" id="naPlochu" hidden><b>📌 Uložte si to na plochu</b>
 <p class="muted">iPhone: dole <b>Sdílet</b> (čtvereček se šipkou) → <b>Přidat na plochu</b> → <b>Přidat</b>. Android: vpravo nahoře <b>⋮</b> → <b>Přidat na plochu</b>.</p></div>
@@ -1876,19 +1890,29 @@ async function pridat(text) {
   try {
     const j = await (await fetch(m[0] + "/stav", { cache: "no-store" })).json();
     if (!j.ok) throw 0;
-    const sez = seznam().filter((x) => x.cesta !== m[0]); sez.push({ cesta: m[0], jmeno: j.kdo || "Váš blízký", cas: Date.now() }); ulozit(sez);
+    // Kdo už v seznamu je, zůstane na svém místě (dlaždice se nepřehazují)
+    const sez = seznam(), i = sez.findIndex((x) => x.cesta === m[0]), novy = { cesta: m[0], jmeno: j.kdo || "Váš blízký", cas: Date.now() };
+    if (i >= 0) sez[i] = Object.assign(sez[i], { jmeno: novy.jmeno }); else sez.push(novy); ulozit(sez);
     serverPost("pridat", m[0]);
     return "";
   } catch (e) { return "Tento odkaz už neplatí, nebo není internet. Požádejte o nový odkaz (na telefonu blízkého: Nastavení, Od rodiny, Poslat odkaz znovu)."; }
 }
+// Číslo na ikoně = součet nového u všech blízkých (stejné jako červená čísla na dlaždicích)
+const pocty = new Map();
+function cisloNaIkone() {
+  let k = 0; for (const v of pocty.values()) k += v;
+  try { if (k && navigator.setAppBadge) navigator.setAppBadge(k).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) { }
+}
 async function vykreslit() {
-  const sez = seznam(), box = $("lide"); box.innerHTML = "";
+  const sez = seznam(), box = $("lide"); box.innerHTML = ""; pocty.clear();
   for (const x of sez) {
     const a = document.createElement("a"); a.className = "dl"; a.href = x.cesta + "?z=rozcesti";
     const ik = document.createElement("span"); ik.className = "ik"; ik.textContent = IKONA[x.jmeno] || "🧡";
     const b = document.createElement("b"); b.textContent = x.jmeno;
     const n = document.createElement("span"); n.className = "pocet"; n.hidden = true;
-    a.append(ik, b, n);
+    // Pod jménem, co nového přišlo (Staňa 13. 12.: svítila 1 a nevěděl, kam ťuknout)
+    const co = document.createElement("small"); co.className = "co"; co.hidden = true;
+    a.append(ik, b, co, n);
     // Fotka místo nápisu (Staňa 13. 12.). Nejdřív z paměti telefonu, ať je hned vidět, pak ze serveru.
     const dejFotku = (f) => { a.querySelectorAll("img.fotka").forEach((i) => i.remove()); a.classList.toggle("sfotkou", !!f); ik.hidden = !!f;
       // Pod fotkou malé jméno (Staňa 13. 12.)
@@ -1910,14 +1934,15 @@ async function vykreslit() {
     box.appendChild(a);
     fetch(x.cesta + "/stav", { cache: "no-store" }).then((r) => r.json()).then((j) => {
       const k = (j.nove || 0) + (j.zed || 0); if (k) { n.textContent = k > 9 ? "9+" : String(k); n.hidden = false; }
+      const radky = []; if (j.nove) radky.push("❤️ srdíčko"); if (j.zed) radky.push("💬 " + (j.zed === 1 ? "nová zpráva" : j.zed + " zprávy"));
+      co.textContent = radky.join(" · "); co.hidden = !radky.length;
+      pocty.set(x.cesta, k); cisloNaIkone();
       if (j.kdo && j.kdo !== x.jmeno) { b.textContent = j.kdo; ik.textContent = IKONA[j.kdo] || "🧡"; ulozit(seznam().map((y) => y.cesta === x.cesta ? Object.assign(y, { jmeno: j.kdo }) : y)); }
     }).catch(() => {});
   }
   // Pozvat jde jen tam, kde je člověk zapsaný v aplikaci seniora (pozvaný už dál nezve)
-  if (sez.length) {
-    const p = document.createElement("a"); p.className = "dl"; p.href = "#pozvat";
-    p.innerHTML = '<span class="ik">👪</span><b>Pozvat do rodiny</b>'; box.appendChild(p);
-  }
+  // Dlaždice jsou jen lidé (Staňa 13. 12.). Pozvat do rodiny je tlačítko pod nimi.
+  $("pozvatBtn").hidden = !sez.length;
   $("upravit").hidden = !sez.length; $("upravit").textContent = upravy ? "Hotovo" : "Upravit seznam";
 }
 // ---------- Fotka na dlaždici: podržet prst ----------
