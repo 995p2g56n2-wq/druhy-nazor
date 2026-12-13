@@ -914,8 +914,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <p>Na tom telefonu otevřete <b>Nastavení</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
 <!-- Staňa 13. 12.: po ťuknutí na dědu se nejdřív zeptat, komu: celé rodině, nebo jen dědovi. Pokaždé znovu. -->
-<div id="volba">
-  <p class="otazka">Komu chcete psát?</p>
+<div id="volba"><!-- Bez nadpisu (Staňa 13. 12.: každému je jasné, že ťukne na dlaždici) -->
   <div class="dlazdice">
     <button class="dl vol" data-rezim="rodina"><span class="ik">👪</span><b>Celé rodině</b><small>uvidí všichni, i {{KDO_JE}}</small><span class="pocet" id="zedPocet" hidden></span></button>
     <button class="dl vol" data-rezim="senior"><span class="ik">{{IKONA_SENIORA}}</span><b class="komuVelke">Jen {{KOMU}}</b><small>uvidí jen {{KDO_JE}}</small><span class="pocet" id="srdcePocet" hidden></span></button>
@@ -1127,7 +1126,7 @@ let rezim = null;
 function nastavRezim(r) {
   rezim = r;
   $("volba").hidden = !!r; $("rezimHlava").hidden = !r; $("rezimDlazdice").hidden = !r;
-  if (r) $("rezimText").textContent = r === "rodina" ? "👪 Píšete celé rodině" : "Píšete jen " + KOMU;
+  if (r) $("rezimText").textContent = r === "rodina" ? "👪 Celé rodině" : "Jen " + KOMU;
   document.querySelectorAll("[data-jen]").forEach((x) => { x.hidden = x.dataset.jen !== r; });
   document.querySelectorAll('.komu input[value="' + (r || "senior") + '"]').forEach((x) => { x.checked = true; });
 }
