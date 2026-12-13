@@ -1425,6 +1425,13 @@ async function naWav(blob) {
   if (!n || buf.duration < 0.3) throw new Error("kratke");
   const mono = new Float32Array(n);
   for (let c = 0; c < kan; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / kan; }
+  // Zesílit (Staňa 13. 12.: u dědy to hrálo strašně potichu). Nejhlasitější místa (bez ojedinělých špiček)
+  // na 90 %, nejvýš 30×, a co by přeteklo, jemně zaoblit, ať to nechrčí.
+  const abs = new Float32Array(n); for (let i = 0; i < n; i++) abs[i] = Math.abs(mono[i]);
+  const vzorek = Array.from(abs.filter((_, i) => i % 8 === 0)).sort((x, y) => x - y);
+  const spicka = vzorek[Math.floor(vzorek.length * 0.999)] || 0;
+  const zisk = spicka > 0.0005 ? Math.min(30, 0.9 / spicka) : 1;
+  for (let i = 0; i < n; i++) { const v = mono[i] * zisk; mono[i] = Math.abs(v) <= 0.9 ? v : Math.sign(v) * (0.9 + 0.1 * Math.tanh((Math.abs(v) - 0.9) / 0.1)); }
   const out = new DataView(new ArrayBuffer(44 + n * 2));
   const txt = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
   txt(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); txt(8, "WAVE"); txt(12, "fmt "); out.setUint32(16, 16, true);
