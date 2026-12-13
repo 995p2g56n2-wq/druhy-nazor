@@ -645,18 +645,18 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const coSeDeje = kdo.host ? `<p><b>Jste v rodinné skupině ${esc(gen ?? "vašeho blízkého")}.</b> Co tu jde:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Na dlaždici <b>💬 Mezi námi</b> si píšete s celou rodinou.</li></ol>` +
+      `<li>Nahoře vyberte, komu píšete: <b>👪 Celé rodině</b> (uvidí to všichni), nebo <b>Jen ${esc(komu)}</b>.</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>` :
       `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
       `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Na dlaždici <b>💬 Mezi námi</b> si píšete s celou rodinou.</li></ol>` +
+      `<li>Nahoře vyberte, komu píšete: <b>👪 Celé rodině</b> (uvidí to všichni), nebo <b>Jen ${esc(komu)}</b>.</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
-    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe)).replaceAll("{{KOMU}}", esc(komu)).replaceAll("{{KDO_JE_VELKE_JSON}}", JSON.stringify(kdoJe)).replaceAll("{{KOMU_JSON}}", JSON.stringify(komu).replace(/</g, "\\u003c"))
+    const html = STRANKA.replaceAll("{{SRDCE_JSON}}", JSON.stringify(srdceText).replace(/</g, "\\u003c")).replaceAll("{{NADPIS}}", esc(nadpis)).replaceAll("{{CO_SE_DEJE}}", coSeDeje).replaceAll("{{UVOD}}", esc(uvod)).replaceAll("{{ZAKLAD}}", `/r/${s}/${klic}`).replaceAll("{{IKONA}}", esc(nazevIkony(kdo.senior))).replaceAll("{{KDO_JE}}", esc(Object.hasOwn(DATIV, kdo.senior) ? kdo.senior.toLowerCase() : "váš blízký")).replaceAll("{{GEN_TEL}}", esc(gen ?? "vašeho blízkého")).replaceAll("{{KDO_JE_VELKE}}", esc(kdoJe)).replaceAll("{{IKONA_SENIORA}}", IKONA_SENIORA[kdo.senior] ?? "🧡").replaceAll("{{KOMU}}", esc(komu)).replaceAll("{{KDO_JE_VELKE_JSON}}", JSON.stringify(kdoJe)).replaceAll("{{KOMU_JSON}}", JSON.stringify(komu).replace(/</g, "\\u003c"))
       .replaceAll("{{UVOD_SCHOVANO}}", (await box.uvodSchovano(klic)) ? "true" : "false");
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
@@ -780,6 +780,7 @@ const GENITIV: Record<string, string> = {
 };
 
 /** Tatáž oslovení ve 3. pádě a zájmeno: „Co pošlete mamce, ukáže se jí…“. */
+const IKONA_SENIORA: Record<string, string> = { "Babička": "👵", "Děda": "👴", "Mamka": "👩", "Taťka": "👨" };
 const DATIV: Record<string, [string, string]> = {
   "Mamka": ["mamce", "jí"], "Taťka": ["taťkovi", "mu"], "Babička": ["babičce", "jí"], "Děda": ["dědovi", "mu"],
   "Váš blízký": ["vašemu blízkému", "mu"],
@@ -807,7 +808,7 @@ self.addEventListener("push", (e) => e.waitUntil((async () => {
   try { if (navigator.setAppBadge) await navigator.setAppBadge(n); } catch (x) {}
   // Text vzkazu se do upozornění nedává: je zašifrovaný a server ho nezná
   const radky = [];
-  if (zed) radky.push("💬 " + (zed === 1 ? od + " napsal(a) do Mezi námi" : zed + " nové vzkazy v Mezi námi"));
+  if (zed) radky.push("💬 " + (zed === 1 ? od + " napsal(a) celé rodině" : zed + " nové vzkazy pro celou rodinu"));
   if (srdce || !zed) radky.push(TEXT);
   await self.registration.showNotification(NAZEV, { body: radky.join("\\n"), icon: "/ikona/jsme-tu-192.png?v=4", tag: "jsmetu-srdce", data: { zed: zed > 0 } });
 })()));
@@ -852,10 +853,10 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 #zedSeznam li.moje{margin:8px 0 8px 40px;background:color-mix(in srgb,var(--accent) 12%,var(--card))}#zedSeznam li small{display:block;color:var(--muted);font-size:14px}
 #zedSeznam li.zs{font-size:14px;text-align:center}#zedSeznam li div{white-space:pre-wrap;overflow-wrap:anywhere}
 .dlazdice{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
-a.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
-a.dl:active{background:var(--line)}a.dl .ik{font-size:40px;line-height:1.15}a.dl b{font-size:22px;line-height:1.2}a.dl small{font-size:15px;color:var(--muted)}
-a.dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}`;
+a.dl,button.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
+a.dl:active,button.dl:active{background:var(--line)}.dl .ik{font-size:40px;line-height:1.15}.dl b{font-size:22px;line-height:1.2}.dl small{font-size:15px;color:var(--muted);font-weight:400}
+.dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -874,13 +875,24 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
 <p>Na tom telefonu otevřete <b>Nastavení</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
-<div class="dlazdice">
+<!-- Staňa 13. 12.: po ťuknutí na dědu se nejdřív zeptat, komu: celé rodině, nebo jen dědovi. Pokaždé znovu. -->
+<div id="volba">
+  <p class="otazka">Komu chcete psát?</p>
+  <div class="dlazdice">
+    <button class="dl vol" data-rezim="rodina"><span class="ik">👪</span><b>Celé rodině</b><small>uvidí všichni, i {{KDO_JE}}</small><span class="pocet" id="zedPocet" hidden></span></button>
+    <button class="dl vol" data-rezim="senior"><span class="ik">{{IKONA_SENIORA}}</span><b class="komuVelke">Jen {{KOMU}}</b><small>uvidí jen {{KDO_JE}}</small></button>
+  </div>
+</div>
+<div id="rezimHlava" hidden><p class="rezim"><span id="rezimText"></span> <button class="odkaz" id="rezimZmenit">Změnit</button></p></div>
+<div class="dlazdice" id="rezimDlazdice" hidden>
+  <a class="dl" href="#zed" data-jen="rodina"><span class="ik">✍️</span><b>Napsat</b><small>do společného vlákna</small></a>
+  <a class="dl" href="#text" data-jen="senior"><span class="ik">✍️</span><b>Napsat vzkaz</b></a>
   <a class="dl" href="#foto"><span class="ik">📷</span><b>Fotka</b></a>
   <a class="dl" href="#video"><span class="ik">🎬</span><b>Video</b></a>
   <a class="dl" href="#hlas"><span class="ik">🎤</span><b>Hlasový vzkaz</b></a>
-  <a class="dl" href="#text"><span class="ik">✍️</span><b>Napsat vzkaz</b></a>
-  <a class="dl" href="#zed" id="dlZed"><span class="ik">💬</span><b>Mezi námi</b><small>celá rodina</small><span class="pocet" id="zedPocet" hidden></span></a>
   <a class="dl" href="#seznam"><span class="ik">📋</span><b>Co odešlo</b></a>
+</div>
+<div class="dlazdice">
   <a class="dl" href="#ulozit" id="dlUlozit"><span class="ik">📌</span><b>Uložit na plochu</b></a>
   <a class="dl" href="#zvonek" id="dlZvonek" hidden><span class="ik">🔔</span><b>Upozornění</b></a>
 </div>
@@ -898,7 +910,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <img id="nahled" class="nahled" alt="" hidden>
   <p class="muted">Můžete připsat pár slov, přečtou se nahlas:</p>
   <input type="text" id="fotoPopis" maxlength="300" placeholder="Třeba: Tady je Anička na výletě">
-  <div class="komu" data-druh="foto">
+  <div class="komu" hidden data-druh="foto">
     <label><input type="radio" name="komu-foto" value="senior" checked><span>Jen {{KOMU}}</span></label>
     <label><input type="radio" name="komu-foto" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
   </div>
@@ -916,7 +928,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <input type="file" id="video" accept="video/*">
   <video id="videoNahled" class="nahled" controls playsinline hidden></video>
   <input type="text" id="videoPopis" maxlength="300" placeholder="Můžete připsat pár slov">
-  <div class="komu" data-druh="video">
+  <div class="komu" hidden data-druh="video">
     <label><input type="radio" name="komu-video" value="senior" checked><span>Jen {{KOMU}}</span></label>
     <label><input type="radio" name="komu-video" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
   </div>
@@ -933,7 +945,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
   <button id="nahrat" class="rec">● Začít nahrávat</button>
   <div class="meric" id="meric" hidden><span class="tecka"></span><canvas id="vlny" height="56"></canvas><b id="cas">0:00</b></div>
   <audio id="poslech" controls hidden></audio>
-  <div class="komu" data-druh="hlas">
+  <div class="komu" hidden data-druh="hlas">
     <label><input type="radio" name="komu-hlas" value="senior" checked><span>Jen {{KOMU}}</span></label>
     <label><input type="radio" name="komu-hlas" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
   </div>
@@ -947,7 +959,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <div class="card">
   <h2>✍️ Napsat vzkaz</h2>
   <textarea id="text" rows="3" maxlength="300" placeholder="Třeba: Ahoj, v neděli přijedeme na oběd."></textarea>
-  <div class="komu" data-druh="text">
+  <div class="komu" hidden data-druh="text">
     <label><input type="radio" name="komu-text" value="senior" checked><span>Jen {{KOMU}}</span></label>
     <label><input type="radio" name="komu-text" value="rodina"><span>{{KOMU}} i celé rodině<small>kopie do 💬 Mezi námi</small></span></label>
   </div>
@@ -958,7 +970,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <section class="obr" id="o-zed" hidden>
 <button class="zpet">⬅ Zpět</button>
 <div class="card zed">
-  <h2>💬 Mezi námi</h2>
+  <h2>👪 Celá rodina</h2>
   <p class="muted">Celá rodina v jednom vlákně. {{KDO_JE_VELKE}} to vidí ve svém telefonu v Od rodiny a může odpovědět.</p>
   <div id="zedZamceno" hidden>
     <p class="stav" id="zedZamcenoText"></p>
@@ -1036,7 +1048,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 </section>
 <section class="obr" id="o-zvonek" hidden>
 <button class="zpet">⬅ Zpět</button>
-<div class="card" id="zvonek"><h2>🔔 Upozornění</h2><p>Chcete vědět, když vám {{KDO_JE}} pošle srdíčko nebo vám někdo napíše do Mezi námi?</p>
+<div class="card" id="zvonek"><h2>🔔 Upozornění</h2><p>Chcete vědět, když vám {{KDO_JE}} pošle srdíčko nebo někdo napíše celé rodině?</p>
 <p class="muted">Na ikonce na ploše se pak ukáže červené číslo a telefon vám to krátce oznámí.</p>
 <button id="zvonekZapnout">Zapnout upozornění</button><p class="stav" id="zvonekStav"></p></div>
 </section>
@@ -1052,7 +1064,7 @@ function ukazat() {
   const o = id && document.getElementById("o-" + id);
   document.querySelectorAll(".obr").forEach((x) => { x.hidden = x !== o; });
   $("domu").hidden = !!o;
-  if (o) { window.scrollTo(0, 0); if (id === "zed") { $("zedPocet").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
+  if (o) { window.scrollTo(0, 0); if (id === "zed") { if (!rezim && typeof nastavRezim === "function") nastavRezim("rodina"); $("zedPocet").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
   if (!o) zDomu = false;
 }
 function zpet() { if (zDomu) history.back(); else { history.replaceState(null, "", location.pathname); ukazat(); } }
@@ -1071,16 +1083,21 @@ document.addEventListener("click", (e) => {
   if (e.target.closest && e.target.closest("button.zpet")) zpet();
 });
 function stav(el, text, ok) { el.textContent = text; el.className = "stav " + (ok ? "ok" : "chyba"); }
-// Komu: jen seniorovi, nebo i kopie celé rodině do Mezi námi (Staňa 11. 12.). Volba se pamatuje.
+// Komu: jen seniorovi, nebo celé rodině (kopie do společného vlákna). Volí se po otevření stránky (Staňa 13. 12.).
 const KOMU = {{KOMU_JSON}};
-function komuVolba(druh) { const x = document.querySelector('input[name="komu-' + druh + '"]:checked'); return x ? x.value : "senior"; }
-document.querySelectorAll(".komu input").forEach((i) => {
-  try { if (localStorage.getItem("jsmetu-komu") === i.value) i.checked = true; } catch (e) { }
-  i.addEventListener("change", () => {
-    try { localStorage.setItem("jsmetu-komu", i.value); } catch (e) { }
-    document.querySelectorAll('.komu input[value="' + i.value + '"]').forEach((x) => { x.checked = true; });
-  });
-});
+// Komu se píše, rozhoduje volba po otevření (Celé rodině / Jen seniorovi). Nepamatuje se, ptá se pokaždé.
+let rezim = null;
+function nastavRezim(r) {
+  rezim = r;
+  $("volba").hidden = !!r; $("rezimHlava").hidden = !r; $("rezimDlazdice").hidden = !r;
+  if (r) $("rezimText").textContent = r === "rodina" ? "👪 Píšete celé rodině" : "Píšete jen " + KOMU;
+  document.querySelectorAll("[data-jen]").forEach((x) => { x.hidden = x.dataset.jen !== r; });
+  document.querySelectorAll('.komu input[value="' + (r || "senior") + '"]').forEach((x) => { x.checked = true; });
+}
+document.querySelectorAll("button.vol").forEach((b) => b.addEventListener("click", () => nastavRezim(b.dataset.rezim)));
+$("rezimZmenit").addEventListener("click", () => nastavRezim(null));
+function komuVolba(druh) { return rezim === "rodina" ? "rodina" : "senior"; }
+nastavRezim(null);
 async function nahledFotky(blob) {
   const bmp = await createImageBitmap(blob);
   const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
@@ -1106,12 +1123,12 @@ async function poslat(fd, el, tlacitko, zprava) {
     const r = await fetch(zaklad + "/poslat", { method: "POST", body: fd });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      stav(el, "✓ Odesláno. Na telefonu se to ukáže do 15 minut.", true); nacist();
+      stav(el, "✓ Odesláno " + (rezim === "rodina" ? "" : "jen ") + KOMU + ". Na telefonu se to ukáže do 15 minut.", true); nacist();
       const druh = String(fd.get("druh") || "");
       if (komuVolba(druh) === "rodina") {
         const ok = await sdiletRodine(druh, String(fd.get("popis") || ""), druh === "foto" ? fd.get("soubor") : null);
-        if (ok) stav(el, "✓ Odesláno " + KOMU + " a kopie do Mezi námi.", true);
-        else stav(el, "✓ " + KOMU.charAt(0).toUpperCase() + KOMU.slice(1) + " odesláno. Do Mezi námi ne: nástěnka tady ještě není odemčená (ťukněte na dlaždici Mezi námi).", false);
+        if (ok) stav(el, "✓ Odesláno celé rodině.", true);
+        else stav(el, "✓ " + KOMU.charAt(0).toUpperCase() + KOMU.slice(1) + " odesláno. Ostatním z rodiny se to teď poslat nepodařilo, zkuste to znovu za chvíli.", false);
       }
       return true;
     }
@@ -1699,7 +1716,7 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 <section class="obr" id="o-pozvat" hidden>
 <button class="zpet">⬅ Zpět</button>
 <div class="card"><h2>👪 Pozvat do rodiny</h2>
-<p>Třeba manželka: bude s vámi v <b>💬 Mezi námi</b> a může posílat fotky a vzkazy babičce a dědovi.</p>
+<p>Třeba manželka: bude s vámi ve společném vlákně <b>👪 Celá rodina</b> a může posílat fotky a vzkazy babičce a dědovi.</p>
 <p class="muted">Jméno, jak ho uvidí ostatní:</p>
 <input type="text" id="pJmeno" maxlength="40" placeholder="Třeba: Jana">
 <p class="muted">Telefon (pozvánka mu odejde v SMS z vašeho telefonu):</p>
