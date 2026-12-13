@@ -444,6 +444,12 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
 
   /** Úvodní kartu „X si dala ochranu… Co teď“ si člověk z rodiny schoval: pamatovat na serveru,
    *  ať se nevrací v jiném prohlížeči ani z ikony na ploše (Staňa 10. 12.: „ať to potvrdím jen jednou“). */
+  /** Fotka blízkého na dlaždici v Jsme tu (Staňa 13. 12.: místo nápisu děda jeho fotka). Každý z rodiny si dává svou. */
+  async foto(klic: string): Promise<string> { return this.meta("foto_" + klic) ?? ""; }
+  async fotoNastavit(klic: string, foto: string): Promise<void> {
+    if (foto) this.setMeta("foto_" + klic, foto); else this.sql.exec(`DELETE FROM meta WHERE k = ?`, "foto_" + klic);
+  }
+
   async uvodSchovano(klic: string): Promise<boolean> {
     return this.meta("uvod_" + klic) === "1";
   }
@@ -687,6 +693,14 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     });
   }
   if (akce === "/push" && req.method === "GET") return json({ ok: true, klic: await box.vapidVerejny() });
+  if (akce === "/foto" && req.method === "GET") return json({ ok: true, foto: await box.foto(klic) });
+  if (akce === "/foto" && req.method === "POST") {
+    const v = (await req.json().catch(() => ({}))) as { foto?: unknown };
+    const f = typeof v.foto === "string" ? v.foto : "";
+    if (f && (f.length > 120_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f))) return json({ ok: false, chyba: "velke" }, 400);
+    await box.fotoNastavit(klic, f);
+    return json({ ok: true });
+  }
   if (akce === "/uvod" && req.method === "POST") {
     const v = (await req.json().catch(() => ({}))) as { schovano?: unknown };
     await box.uvodNastavit(klic, v.schovano === true);
@@ -856,7 +870,7 @@ button.odkaz{background:transparent;color:var(--accent);font:600 17px system-ui,
 a.dl,button.dl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:clamp(110px,17vh,175px);padding:16px 6px 10px;background:var(--card);border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
 a.dl:active,button.dl:active{background:var(--line)}.dl .ik{font-size:40px;line-height:1.15}.dl b{font-size:22px;line-height:1.2}.dl small{font-size:15px;color:var(--muted);font-weight:400}
 .dl .pocet{position:absolute;top:6px;right:6px;min-width:44px;height:44px;padding:0 10px;border-radius:22px;background:var(--bad);color:#fff;font:700 22px/38px system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}`;
+button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:22px;text-align:left;padding:14px 18px;margin:0 0 6px}.zedInfo{margin-top:12px}li.host{display:flex;align-items:center;gap:10px;justify-content:space-between}li.host button{width:auto;margin:0;padding:8px 14px}a.dl small.odebrat{color:var(--bad);font-weight:700}a.vsichni{display:block;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:700 22px system-ui,sans-serif;padding:14px 18px;margin:0 0 10px;text-decoration:none}.komu{display:grid;gap:8px;margin-top:12px}.komu label{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}.komu label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.komu input{width:24px;height:24px;flex:none;accent-color:var(--accent)}.komu span::first-letter{text-transform:uppercase}.komu small{display:block;font-weight:400;color:var(--muted);font-size:15px}#zedSeznam img{max-width:100%;border-radius:10px;margin-top:6px;display:block}.obr .card h2{margin:0 0 8px}button.dl{font:inherit;width:auto;margin:0;cursor:pointer;box-shadow:none}button.dl.vol{border:3px solid var(--accent);min-height:clamp(130px,20vh,190px)}.otazka{font:700 24px system-ui,sans-serif;margin:10px 0 0}p.rezim{font:700 22px system-ui,sans-serif;margin:12px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}p.rezim .odkaz{width:auto;margin:0}.dl{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.dl.sfotkou{padding:6px}.dl img.fotka{width:100%;height:clamp(96px,15vh,162px);object-fit:cover;border-radius:16px;display:block;pointer-events:none;-webkit-user-drag:none}.menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}.menu[hidden]{display:none}.menu .card{width:100%;max-width:520px;margin:0}.vol .ik img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}`;
 
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
@@ -1094,6 +1108,11 @@ function nastavRezim(r) {
   document.querySelectorAll('.komu input[value="' + (r || "senior") + '"]').forEach((x) => { x.checked = true; });
 }
 document.querySelectorAll("button.vol").forEach((b) => b.addEventListener("click", () => nastavRezim(b.dataset.rezim)));
+// Fotka blízkého (z dlaždice v Jsme tu) i na volbě Jen …
+fetch(zaklad + "/foto", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+  if (!j.foto) return; const ik = document.querySelector('button.vol[data-rezim="senior"] .ik'); if (!ik) return;
+  const im = document.createElement("img"); im.src = j.foto; im.alt = ""; ik.textContent = ""; ik.appendChild(im);
+}).catch(() => {});
 $("rezimZmenit").addEventListener("click", () => nastavRezim(null));
 function komuVolba(druh) { return rezim === "rodina" ? "rodina" : "senior"; }
 nastavRezim(null);
@@ -1709,6 +1728,15 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 <h1>Jsme tu</h1>
 <p class="muted">Komu chcete něco poslat?</p>
 <div class="dlazdice" id="lide"></div>
+<p class="muted" id="fotoTip" hidden>Tip: podržte prst na dlaždici a můžete na ni dát fotku.</p>
+<div id="fotoMenu" class="menu" hidden><div class="card">
+  <h2 id="fotoMenuNadpis"></h2>
+  <label class="btn" for="fotoVyber">📷 Vložit fotku</label>
+  <input type="file" id="fotoVyber" accept="image/*" hidden>
+  <button class="sec" id="fotoOdebrat" hidden>Odebrat fotku</button>
+  <button class="sec" id="fotoZrusit">Zrušit</button>
+  <p class="stav" id="fotoStav"></p>
+</div></div>
 <button class="odkaz" id="upravit" hidden>Upravit seznam</button>
 <div class="card" id="naPlochu" hidden><b>📌 Uložte si to na plochu</b>
 <p class="muted">iPhone: dole <b>Sdílet</b> (čtvereček se šipkou) → <b>Přidat na plochu</b> → <b>Přidat</b>. Android: vpravo nahoře <b>⋮</b> → <b>Přidat na plochu</b>.</p></div>
@@ -1804,6 +1832,17 @@ async function vykreslit() {
     const b = document.createElement("b"); b.textContent = x.jmeno;
     const n = document.createElement("span"); n.className = "pocet"; n.hidden = true;
     a.append(ik, b, n);
+    // Fotka místo nápisu (Staňa 13. 12.). Nejdřív z paměti telefonu, ať je hned vidět, pak ze serveru.
+    const dejFotku = (f) => { a.querySelectorAll("img.fotka").forEach((i) => i.remove()); a.classList.toggle("sfotkou", !!f); ik.hidden = b.hidden = !!f;
+      if (f) { const im = document.createElement("img"); im.className = "fotka"; im.src = f; im.alt = x.jmeno; a.insertBefore(im, n); } a.dataset.foto = f ? "1" : ""; ukazTip(); };
+    let pf = ""; try { pf = localStorage.getItem("jsmetu-foto:" + x.cesta) || ""; } catch (e) { }
+    dejFotku(pf);
+    fetch(x.cesta + "/foto", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+      if (!j.ok) return; const f = j.foto || "";
+      try { if (f) localStorage.setItem("jsmetu-foto:" + x.cesta, f); else localStorage.removeItem("jsmetu-foto:" + x.cesta); } catch (e) { }
+      if (f !== pf) dejFotku(f);
+    }).catch(() => {});
+    if (!upravy) podrzet(a, () => otevritMenu(x, dejFotku));
     if (upravy) {
       const del = document.createElement("small"); del.textContent = "✕ Odebrat z ikony"; del.className = "odebrat"; a.appendChild(del);
       a.addEventListener("click", (e) => { e.preventDefault(); ulozit(seznam().filter((y) => y.cesta !== x.cesta)); serverPost("odebrat", x.cesta); vykreslit(); });
@@ -1823,6 +1862,50 @@ async function vykreslit() {
   }
   $("upravit").hidden = !sez.length; $("upravit").textContent = upravy ? "Hotovo" : "Upravit seznam";
 }
+// ---------- Fotka na dlaždici: podržet prst ----------
+function ukazTip() { $("fotoTip").hidden = !document.querySelector("#lide a.dl[data-foto='']"); }
+let podrzeno = false;
+function podrzet(el, akce) {
+  let t = null, x0 = 0, y0 = 0;
+  const pryc = () => { clearTimeout(t); t = null; };
+  el.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; podrzeno = false; pryc(); t = setTimeout(() => { podrzeno = true; t = null; if (navigator.vibrate) navigator.vibrate(30); akce(); }, 600); });
+  el.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 12) pryc(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((k) => el.addEventListener(k, pryc));
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("click", (e) => { if (podrzeno) { e.preventDefault(); e.stopImmediatePropagation(); podrzeno = false; } }, true);
+}
+let menuPro = null;
+function otevritMenu(x, dejFotku) {
+  menuPro = { x, dejFotku };
+  $("fotoMenuNadpis").textContent = (IKONA[x.jmeno] || "🧡") + " " + x.jmeno;
+  $("fotoOdebrat").hidden = !document.querySelector('#lide a.dl[href^="' + x.cesta + '"][data-foto="1"]');
+  stav($("fotoStav"), "", true); $("fotoVyber").value = ""; $("fotoMenu").hidden = false;
+}
+function zavritMenu() { $("fotoMenu").hidden = true; menuPro = null; }
+$("fotoZrusit").addEventListener("click", zavritMenu);
+$("fotoMenu").addEventListener("click", (e) => { if (e.target === $("fotoMenu")) zavritMenu(); });
+async function ulozitFotku(f) {
+  const { x, dejFotku } = menuPro;
+  const r = await fetch(x.cesta + "/foto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ foto: f }) });
+  if (!r.ok) throw 0;
+  try { if (f) localStorage.setItem("jsmetu-foto:" + x.cesta, f); else localStorage.removeItem("jsmetu-foto:" + x.cesta); } catch (e) { }
+  dejFotku(f); zavritMenu();
+}
+$("fotoVyber").addEventListener("change", async () => {
+  const soubor = $("fotoVyber").files[0]; if (!soubor || !menuPro) return;
+  stav($("fotoStav"), "Ukládám fotku…", true);
+  try {
+    // Čtverec ze středu fotky, 360 px: na dlaždici stačí a rychle se načte
+    const bmp = await createImageBitmap(soubor);
+    const strana = Math.min(bmp.width, bmp.height), c = document.createElement("canvas"); c.width = c.height = 360;
+    c.getContext("2d").drawImage(bmp, (bmp.width - strana) / 2, (bmp.height - strana) / 2, strana, strana, 0, 0, 360, 360);
+    let f = ""; for (const q of [0.8, 0.6, 0.4]) { f = c.toDataURL("image/jpeg", q); if (f.length < 100000) break; }
+    await ulozitFotku(f);
+  } catch (e) { stav($("fotoStav"), "Fotku se nepodařilo uložit. Zkuste jinou, nebo to zkuste znovu.", false); }
+});
+$("fotoOdebrat").addEventListener("click", async () => {
+  try { await ulozitFotku(""); } catch (e) { stav($("fotoStav"), "Nepodařilo se, zkuste to znovu.", false); }
+});
 function ukazat() {
   const pr = location.hash === "#pridat", po = location.hash === "#pozvat";
   $("o-pridat").hidden = !pr; $("o-pozvat").hidden = !po; $("domu").hidden = pr || po;
