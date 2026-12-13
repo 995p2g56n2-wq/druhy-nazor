@@ -256,6 +256,12 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     return { mime: r[0].mime, data: vse.buffer };
   }
 
+  /** Senior vzkaz smazal (Staňa 13. 12.: třeba něco tajného). Zmizí i ze serveru a z Co odešlo u rodiny. */
+  async smazat(id: string): Promise<void> {
+    this.sql.exec(`DELETE FROM polozka WHERE id = ?`, id);
+    this.sql.exec(`DELETE FROM kus WHERE id = ?`, id);
+  }
+
   async videno(id: string, srdce: boolean): Promise<void> {
     this.sql.exec(`UPDATE polozka SET videno = CASE WHEN videno = 0 THEN ? ELSE videno END WHERE id = ?`, Date.now(), id);
     if (!srdce) return;
@@ -536,6 +542,11 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
       if (sifra.length > MAX_SIFRA || !SIFRA.test(sifra)) return json({ ok: false, chyba: "velke" }, 400);
       const id = await box.zedSeniorPoslat(sifra);
       return id ? json({ ok: true, id }) : json({ ok: false, chyba: "moc" }, 429);
+    }
+    if (cesta === "/rodina/smazat" && req.method === "POST") {
+      const v = (await req.json().catch(() => ({}))) as { id?: unknown };
+      if (typeof v.id === "string") await box.smazat(v.id);
+      return json({ ok: true });
     }
     if (cesta === "/rodina/videno" && req.method === "POST") {
       const v = (await req.json().catch(() => ({}))) as { id?: unknown; srdce?: unknown };

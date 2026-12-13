@@ -232,9 +232,25 @@ class FamilyMailActivity : SeniorActivity() {
         root.addView(Ui.button(this, "🖼️  Všechno od rodiny", Ui.CARD, Ui.ACCENT, sp = 19f) {
             stopPlayer(); album = true; render(speak = false)
         })
+        // Smazat (Staňa 13. 12.: třeba něco tajného). Zmizí z telefonu i ze stránky rodiny.
+        root.addView(Ui.button(this, "🗑️  Smazat", Ui.CARD, Ui.BAD, sp = 20f) {
+            speaker.stop()
+            Ui.confirm(this, "Smazat to? Zmizí z telefonu i u rodiny.", "Ano, smazat") {
+                stopPlayer()
+                FamilyMail.delete(this, item.id)
+                speaker.say("Smazáno.")
+                android.widget.Toast.makeText(this, "Smazáno.", android.widget.Toast.LENGTH_SHORT).show()
+                val after = FamilyMail.items(this).firstOrNull { !it.seen }
+                if (after != null) { currentId = after.id; render(speak = true) } else { album = true; render(speak = false) }
+            }
+        }.apply { minHeight = dp(80) })
         root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })
 
-        if (speak) {
+        if (speak && (item.isVoice || item.isVideo)) {
+            // Hlasový vzkaz a video hned hrají, bez ohlášení (Staňa 13. 12.: ohlášení se v půlce usekne a mate)
+            speaker.stop()
+            if (item.isVoice) play(item) else video?.play()
+        } else if (speak) {
             val what = when {
                 item.isPhoto -> "Fotka. Posílá ${item.from}. ${item.caption}"
                 item.isVoice -> "Hlasový vzkaz. Posílá ${item.from}."
@@ -242,13 +258,6 @@ class FamilyMailActivity : SeniorActivity() {
                 else -> "Vzkaz. Posílá ${item.from}. ${item.caption}"
             }
             speaker.say(what)
-            // Během ohlášení před vzkazem nebo videem už připomínky taky počkají
-            if (item.isVoice || item.isVideo) Playback.playing(15_000L + item.caption.length * 60L)
-            // Hlas rodiny pustit až po krátkém ohlášení
-            if (item.isVoice) window.decorView.postDelayed({ if (!isFinishing && currentId == item.id && !album) play(item) }, 3000)
-            if (item.isVideo) window.decorView.postDelayed({
-                if (!isFinishing && currentId == item.id && !album) { speaker.stop(); video?.play() }
-            }, 3000 + item.caption.length * 60L)
         }
     }
 
