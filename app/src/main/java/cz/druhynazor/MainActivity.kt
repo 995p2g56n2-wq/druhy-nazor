@@ -63,8 +63,6 @@ class MainActivity : Activity() {
         super.onResume()
         resumed = true
         BackGuide.uiVisible = true
-        // Návrat do aplikace: jen teď se smí (jednou za den) přerovnat dlaždice, nikdy pod rukou
-        mayReorder = true
         if (Modules.DN in Modules.installed(this) && DnSetupActivity.permsGranted(this)) GuardService.start(this)
         render()
         // O Vánocích po návratu na úvodní obrazovku zase sněží
@@ -138,7 +136,6 @@ class MainActivity : Activity() {
     }
 
     private var shownScreen: Screen? = null
-    private var mayReorder = false
 
     private fun spacer(root: LinearLayout, dpH: Int = 24) =
         root.addView(View(this), LinearLayout.LayoutParams(1, dp(dpH)))
@@ -418,7 +415,6 @@ class MainActivity : Activity() {
         val season = Season.current(this)
         if (Care.enabled(this, Care.POMOC)) {
             val sos = Ui.button(this, "🆘  Pomoc\nZavolá rodině a pošle, kde jste", Ui.BAD, sp = 26f) {
-                TileOrder.record(this, "pomoc")
                 startActivity(Intent(this, HelpActivity::class.java))
             }.apply {
                 val txt = android.text.SpannableString(text)
@@ -510,10 +506,9 @@ class MainActivity : Activity() {
             startActivity(Intent(this, LinkaActivity::class.java))
         }
         // Další hotoví pomocníci sem přibydou sami.
-        // Co senior používá nejčastěji, je nahoře (přerovná se jen jednou za den při otevření, viz TileOrder)
-        val order = TileOrder.order(this, tiles.map { it.id }, mayReorder)
-        mayReorder = false
-        val sorted = order.mapNotNull { id -> tiles.firstOrNull { it.id == id } }
+        // Pořadí si senior nastaví sám: podrží prst na dlaždici a posune ji (viz TileOrder). Samo se nic nepřehazuje.
+        val ids = tiles.map { it.id }
+        val sorted = TileOrder.order(this, ids).mapNotNull { id -> tiles.firstOrNull { it.id == id } }
         sorted.chunked(2).forEachIndexed { rowIndex, pair ->
             // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním
             // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.
@@ -532,7 +527,7 @@ class MainActivity : Activity() {
                     foreground = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(0x22000000), null,
                         Ui.rounded(android.graphics.Color.BLACK, 22, this@MainActivity))
-                    setOnClickListener { TileOrder.record(this@MainActivity, t.id); t.open() }
+                    setOnClickListener { t.open() }
                     contentDescription = parts.drop(1).joinToString(", ")
                 }
                 if (t.wave) {
@@ -563,6 +558,7 @@ class MainActivity : Activity() {
                 if (t.count > 0) cell.addView(countBubble(t.count), android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                     android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
+                dragTile(tile, cell, t.id, ids)
                 row.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (i == 0) marginEnd = dp(14)
                 })
@@ -583,6 +579,43 @@ class MainActivity : Activity() {
         root.addView(Ui.button(this, "⚙️ Nastavení", Ui.BG, Ui.MUTED, sp = 16f) {
             startActivity(Intent(this, DruhyNazorActivity::class.java))
         })
+    }
+
+    /**
+     * Podržet prst na dlaždici a posunout ji jinam (přání Staňi 13. 12. 2026). Pustí-li ji na jinou dlaždici,
+     * zařadí se na její místo; pořadí se uloží a zůstane, dokud ho někdo zase sám nezmění.
+     */
+    private fun dragTile(tile: View, cell: android.widget.FrameLayout, id: String, ids: List<String>) {
+        tile.setOnLongClickListener {
+            val shadow = View.DragShadowBuilder(cell)
+            val ok = cell.startDragAndDrop(android.content.ClipData.newPlainText("dlazdice", id), shadow, id, 0)
+            if (ok) {
+                cell.alpha = 0.3f
+                Toast.makeText(this, "Posuňte dlaždici na nové místo a pusťte", Toast.LENGTH_SHORT).show()
+            }
+            ok
+        }
+        cell.setOnDragListener { v, e ->
+            val dragged = e.localState as? String
+            when (e.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> dragged != null
+                android.view.DragEvent.ACTION_DRAG_ENTERED -> { if (dragged != id) v.foreground = Ui.rounded(0x332F6FB0, 22, this, Ui.ACCENT); true }
+                android.view.DragEvent.ACTION_DRAG_EXITED -> { v.foreground = null; true }
+                android.view.DragEvent.ACTION_DROP -> {
+                    v.foreground = null
+                    if (dragged != null && dragged != id) TileOrder.move(this, ids, dragged, id)
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    v.foreground = null
+                    v.alpha = 1f
+                    // Překreslit až po skončení tahu (všechny dlaždice dostanou ENDED, stačí jedno překreslení)
+                    if (dragged == id) v.post { if (screen == Screen.HOME && !isFinishing) render() }
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     /** Malý ozdobný obrázek: na dotyk nereaguje a čtečka obrazovky ho přeskočí. */
