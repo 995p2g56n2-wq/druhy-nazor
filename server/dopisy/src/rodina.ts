@@ -744,10 +744,11 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
   if (akce === "/rozcesti" && req.method === "GET") return json({ ok: true, hs: await box.rozcestiClena(klic) });
   if (akce === "/stav" && req.method === "GET") {
     const zed = await box.noveZed(klic);
+    const noveSrdce = await box.noveSrdce(klic);
     if (url.searchParams.get("otevreno") === "1") await box.otevreno(klic);
     const p = await box.posledni();
     return json({ ok: true, kdo: Object.hasOwn(DATIV, kdo.senior) ? kdo.senior : "Váš blízký",
-      telefon: await box.telefonNaposledy(), nove: await box.noveSrdce(klic), zed: zed.n, zedOd: zed.od,
+      telefon: await box.telefonNaposledy(), nove: noveSrdce, zed: zed.n, zedOd: zed.od,
       polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
   }
   if (akce === "/zed" && req.method === "GET") {
@@ -912,23 +913,22 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
 <p>Na tom telefonu otevřete <b>Nastavení</b>, sjeďte k části <b>Od rodiny</b> a ťukněte na <b>Poslat odkaz znovu v SMS</b>. Pak otevřete nový odkaz z SMS.</p></div>
 <div class="card srdce" id="srdce" hidden></div>
-<a class="card nove" id="noveZed" href="#zed" hidden><b>💬 <span id="noveZedText"></span></b><span class="jdi">Otevřít ▶</span></a>
 <!-- Staňa 13. 12.: po ťuknutí na dědu se nejdřív zeptat, komu: celé rodině, nebo jen dědovi. Pokaždé znovu. -->
 <div id="volba">
   <p class="otazka">Komu chcete psát?</p>
   <div class="dlazdice">
     <button class="dl vol" data-rezim="rodina"><span class="ik">👪</span><b>Celé rodině</b><small>uvidí všichni, i {{KDO_JE}}</small><span class="pocet" id="zedPocet" hidden></span></button>
-    <button class="dl vol" data-rezim="senior"><span class="ik">{{IKONA_SENIORA}}</span><b class="komuVelke">Jen {{KOMU}}</b><small>uvidí jen {{KDO_JE}}</small></button>
+    <button class="dl vol" data-rezim="senior"><span class="ik">{{IKONA_SENIORA}}</span><b class="komuVelke">Jen {{KOMU}}</b><small>uvidí jen {{KDO_JE}}</small><span class="pocet" id="srdcePocet" hidden></span></button>
   </div>
 </div>
 <div id="rezimHlava" hidden><p class="rezim"><span id="rezimText"></span> <button class="odkaz" id="rezimZmenit">Změnit</button></p></div>
 <div class="dlazdice" id="rezimDlazdice" hidden>
-  <a class="dl" href="#zed" data-jen="rodina"><span class="ik">✍️</span><b>Napsat</b><small>do společného vlákna</small></a>
+  <a class="dl" href="#zed" data-jen="rodina"><span class="ik">✍️</span><b>Napsat</b><small>do společného vlákna</small><span class="pocet" id="zedPocetNapsat" hidden></span></a>
   <a class="dl" href="#text" data-jen="senior"><span class="ik">✍️</span><b>Napsat vzkaz</b></a>
   <a class="dl" href="#foto"><span class="ik">📷</span><b>Fotka</b></a>
   <a class="dl" href="#video"><span class="ik">🎬</span><b>Video</b></a>
   <a class="dl" href="#hlas"><span class="ik">🎤</span><b>Hlasový vzkaz</b></a>
-  <a class="dl" href="#seznam"><span class="ik">📋</span><b>Co odešlo</b></a>
+  <a class="dl" href="#seznam"><span class="ik">📋</span><b>Co odešlo</b><span class="pocet" id="srdcePocet2" hidden></span></a>
 </div>
 <div class="dlazdice">
   <a class="dl" href="#ulozit" id="dlUlozit"><span class="ik">📌</span><b>Uložit na plochu</b></a>
@@ -1101,7 +1101,7 @@ function ukazat() {
   const o = id && document.getElementById("o-" + id);
   document.querySelectorAll(".obr").forEach((x) => { x.hidden = x !== o; });
   $("domu").hidden = !!o;
-  if (o) { window.scrollTo(0, 0); if (id === "zed") { if (!rezim && typeof nastavRezim === "function") nastavRezim("rodina"); $("zedPocet").hidden = true; $("noveZed").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
+  if (o) { window.scrollTo(0, 0); if (id === "zed") { if (!rezim && typeof nastavRezim === "function") nastavRezim("rodina"); $("zedPocet").hidden = true; $("zedPocetNapsat").hidden = true; if (typeof zedNacist === "function") zedNacist(); } }
   if (!o) { zDomu = false; if (typeof nacist === "function") nacist(); }
 }
 function zpet() { if (zDomu) history.back(); else { history.replaceState(null, "", location.pathname); ukazat(); } }
@@ -1516,8 +1516,8 @@ function kdy(ms) { const d = new Date(ms); return d.toLocaleDateString("cs-CZ") 
 async function nacist() {
   try {
     // Stránka je vidět: srdíčka považovat za přečtená a smazat červené číslo na ikonce
-    const j = await (await fetch(zaklad + "/stav" + (document.hidden ? "" : "?otevreno=1"), { cache: "no-store" })).json();
-    if (!document.hidden && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    // Srdíčka jsou přečtená, až když člověk otevře Co odešlo (do té doby červené číslo na dlaždici)
+    const j = await (await fetch(zaklad + "/stav" + (location.hash === "#seznam" && !document.hidden ? "?otevreno=1" : ""), { cache: "no-store" })).json();
     const ul = $("seznam"); ul.innerHTML = "";
     // Srdíčka za posledních 7 dní ukázat hned pod nadpisem
     const tyden = Date.now() - 7 * 864e5;
@@ -1531,11 +1531,13 @@ async function nacist() {
         box.appendChild(r);
       }
     }
-    box.hidden = !srdce.length;
+    // Staňa 13. 12.: žádné rámečky nahoře, jen červená čísla na dlaždicích (srdíčka jsou v Co odešlo)
+    box.hidden = true;
     $("zedPocet").hidden = !j.zed || location.hash === "#zed";
-    // Nové vzkazy v Celé rodině hned nahoře, ať je vidět, kam ťuknout (Staňa 13. 12.)
-    $("noveZed").hidden = !j.zed || location.hash === "#zed";
-    $("noveZedText").textContent = j.zed === 1 ? (j.zedOd || "Někdo") + " napsal(a) celé rodině" : j.zed + " nové vzkazy pro celou rodinu";
+    // Červená čísla přímo na dlaždicích, kam něco přišlo (Staňa 13. 12.: žádný rámeček nahoře)
+    const cislo = (id, n) => { const el = $(id); if (!el) return; el.hidden = !n; el.textContent = n > 9 ? "9+" : String(n || ""); };
+    cislo("zedPocetNapsat", location.hash === "#zed" ? 0 : j.zed);
+    cislo("srdcePocet", j.nove); cislo("srdcePocet2", j.nove);
     $("zedPocet").textContent = j.zed > 9 ? "9+" : String(j.zed || "");
     // Telefon seniora se dlouho neozval (víc než 2 dny): nejspíš přeinstalace, tahle schránka je opuštěná
     const ticho = j.telefon ? Date.now() - j.telefon : 0;
