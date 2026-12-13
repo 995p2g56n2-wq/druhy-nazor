@@ -631,15 +631,34 @@ class MainActivity : Activity() {
      * Jinde než na úvodní obrazovce (a mimo Vánoce nebo s vypnutou výzdobou) se vrstva odebere.
      */
     private var peek: Season.Peek? = null
-    private var peekKind: Season.Kind? = null
+    private var peekKind: List<Season.Peeker>? = null
 
     /** Mikuláš, andělíček, čert / zajíček občas vykoukne, jen na úvodní obrazovce, když je vidět. */
     private fun updatePeek() {
         val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return
-        val kind = if (screen == Screen.HOME && resumed) Season.current(this) else null
+        val kind = if (screen == Screen.HOME && resumed) Season.peekers(this) else null
         if (kind == peekKind && peek != null) return
         peek?.stop(); peek = null; peekKind = kind
-        if (kind != null) peek = Season.Peek(content, kind).also { it.start() }
+        if (kind != null) peek = Season.Peek(content, kind) { tips() }.also { it.start() }
+    }
+
+    /**
+     * Krátké rady, které postavička občas řekne v bublině (přání Staňi 13. 12. 2026), jen k tomu, co senior
+     * na úvodní obrazovce opravdu má. Střídají se popořadě.
+     */
+    private fun tips(): List<String> {
+        val t = mutableListOf("Dlaždice si můžete přeskládat. Podržte na ní prst a posuňte ji, kam chcete.")
+        if (Care.enabled(this, Care.POMOC)) t += "Když vám není dobře, ťukněte nahoře na červené Pomoc. Zavolá rodině a pošle, kde jste."
+        t += "Ve Zprávách jsou vaše SMS. Když je zpráva podezřelá, upozorním vás."
+        if (Modules.DOPIS in Modules.installed(this)) t += "Přišel vám dopis a nevíte, co s ním? Ťukněte na Dopis a já vám ho přečtu."
+        if (FamilyMail.enabled(this) && Prefs(this).familyContacts.isNotEmpty()) t += "V Od rodiny najdete fotky a vzkazy od vašich blízkých."
+        if (Care.enabled(this, Care.LEKY)) t += "V Lécích máte prášky. Připomenu vám, kdy si je máte vzít."
+        if (Care.enabled(this, Care.OK)) t += "Když se vás zeptám, jak se máte, ťukněte na Dobře. Rodina pak ví, že je vše v pořádku."
+        if (Quiz.enabled(this)) t += "V Zábavě máte každý den nové hry, třeba pexeso."
+        if (Weather.enabled(this)) t += "Ťukněte na Počasí a uvidíte, jak bude venku."
+        if (Radio.enabled(this)) t += "Ťukněte na Rádio a pusťte si muziku."
+        if (Care.enabled(this, Linka.ID)) t += "Chcete si popovídat? Ťukněte na Popovídat si a zavoláte na Linku seniorů."
+        return t
     }
 
     private var resumed = false
