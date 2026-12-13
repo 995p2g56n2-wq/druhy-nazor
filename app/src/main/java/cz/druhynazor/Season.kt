@@ -178,11 +178,17 @@ object Season {
      * Jediná figurka vykoukne pokaždé odjinud: zprava, zespodu, zleva.
      */
     fun peekersOf(d: LocalDate): List<Peeker> = of(d)?.peekers ?: when (d.monthValue) {
-        1, 2 -> figure(R.drawable.vyzdoba_snehulak)
-        in 3..5 -> figure(R.drawable.vyzdoba_jezek)
-        in 6..8 -> figure(R.drawable.vyzdoba_medvidek)
-        else -> figure(R.drawable.vyzdoba_veverka)
+        1, 2 -> ZIMA
+        in 3..5 -> JARO
+        in 6..8 -> LETO
+        else -> PODZIM
     }
+
+    // Stále stejné seznamy (ne nové při každém vykreslení), jinak by se vykukování pořád restartovalo
+    private val ZIMA = figure(R.drawable.vyzdoba_snehulak)
+    private val JARO = figure(R.drawable.vyzdoba_jezek)
+    private val LETO = figure(R.drawable.vyzdoba_medvidek)
+    private val PODZIM = figure(R.drawable.vyzdoba_veverka)
 
 
     /** Pořadí rady, která přijde na řadu (pamatuje se, ať se rady střídají i po zavření aplikace). */
