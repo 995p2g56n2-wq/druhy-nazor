@@ -170,123 +170,200 @@ object Season {
     const val GAP_MS = 40_000L
 
     /**
-     * Občas (poprvé 5 s po otevření úvodní obrazovky, pak každých 40 s, postupně všechny) vykoukne z kraje obrazovky
-     * Mikuláš, andělíček nebo čert (Vánoce) či zajíček (Velikonoce), usměje se, zamává a zase zaleze. Trvá to asi 4 vteřiny. Na dotyky nereaguje,
-     * tlačítka pod ním fungují dál. Když obrazovka není vidět, nic neplánuje.
+     * Kdo vykukuje: o Vánocích Mikuláš, andělíček a čert, jindy po celý rok zajíček (přání Staňi 13. 12. 2026:
+     * „vždycky tam bude nějaká figurka, která jim bude radit celý rok“). Null, když rodina výzdobu vypnula.
      */
-    class Peek(private val content: android.widget.FrameLayout, private val kind: Kind) {
+    fun peekers(ctx: Context): List<Peeker>? = when {
+        !enabled(ctx) -> null
+        of(LocalDate.now()) == Kind.VANOCE -> Kind.VANOCE.peekers
+        else -> Kind.VELIKONOCE.peekers
+    }
+
+    /** Pořadí rady, která přijde na řadu (pamatuje se, ať se rady střídají i po zavření aplikace). */
+    private fun nextTip(ctx: Context, tips: List<String>): String {
+        val i = prefs(ctx).getInt("rada", 0)
+        prefs(ctx).edit().putInt("rada", i + 1).apply()
+        return tips[i % tips.size]
+    }
+
+    /**
+     * Občas (poprvé 5 s po otevření úvodní obrazovky, pak každých 40 s, postupně všechny) vykoukne z kraje obrazovky
+     * postavička, pozdraví a zase zaleze (asi 4 vteřiny, na dotyky nereaguje, tlačítka pod ní fungují dál).
+     * Každé třetí vykouknutí (druhé, páté, osmé…) navíc v bublině krátce poradí, co aplikace umí (přání Staňi):
+     * pak zůstane déle, asi 10 vteřin, a ťuknutím na bublinu nebo na postavičku hned zmizí.
+     * Když obrazovka není vidět, nic neplánuje.
+     */
+    class Peek(private val content: android.widget.FrameLayout, private val peekers: List<Peeker>, private val tips: () -> List<String>) {
         private val ctx = content.context
         private val handler = android.os.Handler(android.os.Looper.getMainLooper())
         private var last = -1
+        private var shown = 0
         private var actor: View? = null
+        private var bubble: View? = null
         private val next = Runnable { show(); schedule(GAP_MS) }
 
         fun start() { stop(); schedule(FIRST_MS) }
         fun stop() {
             handler.removeCallbacksAndMessages(null)
-            actor?.let { it.animate().cancel(); content.removeView(it) }
-            actor = null
+            clear()
         }
         private fun schedule(ms: Long) { handler.postDelayed(next, ms) }
 
-        /** Je postavička zrovna venku? (aktivita se při návratu ptá, jestli vykukování běží) */
+        /** Je vykukování naplánované? (aktivita se při návratu ptá, jestli běží) */
         val running: Boolean get() = handler.hasCallbacks(next)
+
+        private fun clear() {
+            actor?.let { it.animate().cancel(); content.removeView(it) }
+            bubble?.let { it.animate().cancel(); content.removeView(it) }
+            actor = null; bubble = null
+        }
 
         private fun show() {
             // Zbytek po minulé postavičce (třeba se přerušila animace) uklidit, nikdy nesmí zůstat viset
-            actor?.let { it.animate().cancel(); content.removeView(it) }
-            actor = null
-            if (!content.isShown || content.width == 0) return
-            // Postupně všechny po řadě (na telefonu vylezl pořád jen čert), začíná se pokaždé jinou
-            val i = if (last < 0) Random.nextInt(kind.peekers.size) else (last + 1) % kind.peekers.size
+            clear()
+            if (!content.isShown || content.width == 0 || peekers.isEmpty()) return
+            // Postupně všechny po řadě, začíná se pokaždé jinou
+            val i = if (last < 0) Random.nextInt(peekers.size) else (last + 1) % peekers.size
             last = i
-            val p = kind.peekers[i]
-            if (p.figure) { showFigure(p); return }
+            val p = peekers[i]
+            // Ne pokaždé mluví: poprvé jen vykoukne, podruhé poradí, pak dvakrát zase jen vykoukne…
+            val tipList = tips()
+            val tip = if (shown++ % 3 == 1 && tipList.isNotEmpty()) nextTip(ctx, tipList) else null
             val d = ctx.resources.displayMetrics.density
-            val size = (minOf(content.width, content.height) * 0.5f).coerceAtMost(230 * d).toInt()
-            val box = android.widget.FrameLayout(ctx).apply {
-                isClickable = false; isFocusable = false
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                if (p.edge == Edge.LEFT) scaleX = -1f
-            }
-            fun img(res: Int) = android.widget.ImageView(ctx).apply { setImageResource(res); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }
-            box.addView(img(p.body), android.widget.FrameLayout.LayoutParams(size, size))
-            val hand = p.hand?.let { h -> img(h).also {
-                box.addView(it, android.widget.FrameLayout.LayoutParams(size, size))
-                it.pivotX = size * p.pivotX; it.pivotY = size * p.pivotY
-            } }
-            content.addView(box, android.widget.FrameLayout.LayoutParams(size, size))
-            actor = box
             val w = content.width.toFloat(); val h = content.height.toFloat()
-            val (fromX, fromY, toX, toY) = when (p.edge) {
-                Edge.RIGHT -> listOf(w, h * 0.42f, w - size * 0.68f, h * 0.42f)
-                Edge.LEFT -> listOf(-size.toFloat(), h * 0.3f, -size * 0.32f, h * 0.3f)
-                else -> listOf((w - size) / 2, h, (w - size) / 2, h - size * 0.78f)
-            }
-            box.translationX = fromX; box.translationY = fromY
-            val ease = android.view.animation.AccelerateDecelerateInterpolator()
-            // Pevný časový plán přes handler (ne přes konec animace, ten se na telefonu nemusí zavolat):
-            // 0 s vyleze, 0,7 s mává, 3,3 s zaleze, 4,2 s zmizí úplně.
-            box.animate().translationX(toX).translationY(toY).setDuration(700).setInterpolator(ease).start()
-            handler.postDelayed({
-                if (actor !== box) return@postDelayed
-                box.translationX = toX; box.translationY = toY
-                hand?.let { android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -15f, 14f, -14f, 13f, -12f, 8f, 0f).apply { duration = 2400; start() } }
-                if (p.look) { handler.postDelayed({ box.scaleX = -1f }, 900); handler.postDelayed({ box.scaleX = 1f }, 1900) }
-            }, 700)
-            handler.postDelayed({
-                if (actor !== box) return@postDelayed
-                box.animate().translationX(fromX).translationY(fromY).setDuration(700).setInterpolator(ease).start()
-            }, 3300)
-            handler.postDelayed({
-                box.animate().cancel(); content.removeView(box)
-                if (actor === box) actor = null
-            }, 4200)
-        }
 
-        /** Celá postava (Staňovy obrázky): vykoukne z kraje, nakloní se k důchodci, dvakrát kývne na pozdrav a zase zaleze. */
-        private fun showFigure(p: Peeker) {
-            val dr = ctx.getDrawable(p.body) ?: return
-            val ratio = dr.intrinsicWidth.toFloat() / dr.intrinsicHeight
-            val d = ctx.resources.displayMetrics.density
-            val w = content.width.toFloat(); val h = content.height.toFloat()
-            val bh = (h * 0.5f).coerceAtMost(380 * d)
-            val bw = bh * ratio
-            val img = android.widget.ImageView(ctx).apply {
-                setImageDrawable(dr); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                isClickable = false; isFocusable = false
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                pivotX = bw / 2; pivotY = bh
+            // Postavička: celá postava (Staňovy obrázky), nebo čtvercový obrázek se zvlášť mávající ručičkou
+            val view: View; val bw: Float; val bh: Float; var hand: View? = null
+            if (p.figure) {
+                val dr = ctx.getDrawable(p.body) ?: return
+                bh = (h * 0.5f).coerceAtMost(380 * d)
+                bw = bh * dr.intrinsicWidth / dr.intrinsicHeight
+                view = android.widget.ImageView(ctx).apply {
+                    setImageDrawable(dr); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    pivotX = bw / 2; pivotY = bh
+                }
+            } else {
+                bw = (minOf(w, h) * 0.5f).coerceAtMost(230 * d); bh = bw
+                val size = bw.toInt()
+                fun img(res: Int) = android.widget.ImageView(ctx).apply { setImageResource(res); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }
+                val frame = android.widget.FrameLayout(ctx).apply { if (p.edge == Edge.LEFT) scaleX = -1f }
+                view = frame
+                frame.addView(img(p.body), android.widget.FrameLayout.LayoutParams(size, size))
+                hand = p.hand?.let { r -> img(r).also {
+                    frame.addView(it, android.widget.FrameLayout.LayoutParams(size, size))
+                    it.pivotX = size * p.pivotX; it.pivotY = size * p.pivotY
+                } }
             }
-            content.addView(img, android.widget.FrameLayout.LayoutParams(bw.toInt(), bh.toInt()))
-            actor = img
-            // Kde začne (schovaný za krajem) a kam vykoukne; lean = náklon do obrazovky
-            val (fromX, fromY, toX, toY) = when (p.edge) {
+            view.isClickable = false; view.isFocusable = false
+            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            content.addView(view, android.widget.FrameLayout.LayoutParams(bw.toInt(), bh.toInt()))
+            actor = view
+
+            // Kde začne (schovaná za krajem) a kam vykoukne; lean = náklon celé postavy do obrazovky
+            val (fromX, fromY, toX, toY) = if (p.figure) when (p.edge) {
                 Edge.RIGHT -> listOf(w, h * 0.36f, w - bw * 0.88f, h * 0.36f)
                 Edge.LEFT -> listOf(-bw, h * 0.3f, -bw * 0.22f, h * 0.3f)
                 else -> listOf(w * 0.55f - bw / 2, h, w * 0.55f - bw / 2, h - bh * 0.62f)
+            } else when (p.edge) {
+                Edge.RIGHT -> listOf(w, h * 0.42f, w - bw * 0.68f, h * 0.42f)
+                Edge.LEFT -> listOf(-bw, h * 0.3f, -bw * 0.32f, h * 0.3f)
+                else -> listOf((w - bw) / 2, h, (w - bw) / 2, h - bh * 0.78f)
             }
-            val lean = when (p.edge) { Edge.RIGHT -> -7f; Edge.LEFT -> 7f; else -> 0f }
-            img.translationX = fromX; img.translationY = fromY
+            val lean = if (!p.figure) 0f else when (p.edge) { Edge.RIGHT -> -7f; Edge.LEFT -> 7f; else -> 0f }
+            view.translationX = fromX; view.translationY = fromY
             val ease = android.view.animation.AccelerateDecelerateInterpolator()
-            // Stejný pevný plán jako u ostatních: 0 s vyleze, 0,8 s kývá, 3,4 s zaleze, 4,4 s zmizí
-            img.animate().translationX(toX).translationY(toY).rotation(lean).setDuration(800).setInterpolator(ease).start()
+
+            // Pevný časový plán přes handler (ne přes konec animace, ten se na telefonu nemusí zavolat):
+            // vyleze (0,8 s), pozdraví, zůstane (bez rady 2,6 s, s radou 10 s), zaleze (0,8 s), zmizí.
+            var gone = false
+            fun leave() {
+                if (gone || actor !== view) return
+                gone = true
+                bubble?.let { b -> bubble = null; b.animate().cancel(); content.removeView(b) }
+                view.animate().translationX(fromX).translationY(fromY).rotation(0f).setDuration(800).setInterpolator(ease).start()
+                handler.postDelayed({
+                    view.animate().cancel(); content.removeView(view)
+                    if (actor === view) actor = null
+                }, 900)
+            }
+            view.animate().translationX(toX).translationY(toY).rotation(lean).setDuration(800).setInterpolator(ease).start()
             handler.postDelayed({
-                if (actor !== img) return@postDelayed
-                img.translationX = toX; img.translationY = toY; img.rotation = lean
-                val nod = if (lean == 0f) 5f else lean * 0.6f
-                android.animation.ObjectAnimator.ofFloat(img, View.ROTATION, lean, lean + nod, lean, lean + nod, lean).apply {
-                    duration = 2400; interpolator = ease; start()
+                if (actor !== view || gone) return@postDelayed
+                view.translationX = toX; view.translationY = toY; view.rotation = lean
+                hand?.let { android.animation.ObjectAnimator.ofFloat(it, View.ROTATION, 0f, -15f, 14f, -14f, 13f, -12f, 8f, 0f).apply { duration = 2400; start() } }
+                if (p.figure) {
+                    val nod = if (lean == 0f) 5f else lean * 0.6f
+                    android.animation.ObjectAnimator.ofFloat(view, View.ROTATION, lean, lean + nod, lean, lean + nod, lean).apply {
+                        duration = 2400; interpolator = ease; start()
+                    }
+                }
+                if (p.look) { handler.postDelayed({ if (!gone) view.scaleX = -1f }, 900); handler.postDelayed({ if (!gone) view.scaleX = 1f }, 1900) }
+                if (tip != null) {
+                    // Ťuknutí na postavičku nebo na bublinu: obojí hned zmizí
+                    view.isClickable = true
+                    view.setOnClickListener { leave() }
+                    showBubble(tip, toX, toY, bw, ::leave)
                 }
             }, 800)
-            handler.postDelayed({
-                if (actor !== img) return@postDelayed
-                img.animate().translationX(fromX).translationY(fromY).rotation(0f).setDuration(800).setInterpolator(ease).start()
-            }, 3400)
-            handler.postDelayed({
-                img.animate().cancel(); content.removeView(img)
-                if (actor === img) actor = null
-            }, 4400)
+            handler.postDelayed({ leave() }, if (tip != null) 10_800L else 3_400L)
+        }
+
+        /** Bublina s radou nad postavičkou, velkým písmem, s cípkem dolů k postavičce. */
+        private fun showBubble(text: String, figX: Float, figY: Float, figW: Float, onTap: () -> Unit) {
+            val d = ctx.resources.displayMetrics.density
+            val w = content.width.toFloat()
+            val margin = 12 * d
+            val maxW = (w - 2 * margin).coerceAtMost(420 * d)
+            val label = android.widget.TextView(ctx).apply {
+                this.text = text
+                textSize = 21f
+                setTextColor(Ui.INK)
+                setLineSpacing(0f, 1.1f)
+                setPadding((18 * d).toInt(), (14 * d).toInt(), (18 * d).toInt(), (14 * d).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.WHITE); cornerRadius = 22 * d
+                    setStroke((3 * d).toInt(), Ui.ACCENT)
+                }
+            }
+            // Viditelná část postavičky (u kraje obrazovky je kus schovaný), nad její střed míří cípek
+            val visL = figX.coerceAtLeast(0f); val visR = (figX + figW).coerceAtMost(w)
+            val tipX = (visL + visR) / 2
+            val tail = object : View(ctx) {
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(c: android.graphics.Canvas) {
+                    val path = android.graphics.Path().apply {
+                        moveTo(0f, 0f); lineTo(width.toFloat(), 0f); lineTo(width / 2f, height.toFloat()); close()
+                    }
+                    paint.color = Ui.ACCENT; c.drawPath(path, paint)
+                    val inset = 3 * d
+                    val inner = android.graphics.Path().apply {
+                        moveTo(inset * 1.6f, 0f); lineTo(width - inset * 1.6f, 0f); lineTo(width / 2f, height - inset * 1.8f); close()
+                    }
+                    paint.color = android.graphics.Color.WHITE; c.drawPath(inner, paint)
+                }
+            }
+            val box = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                isClickable = true
+                contentDescription = text
+                setOnClickListener { onTap() }
+            }
+            box.addView(label, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            val tailW = (26 * d).toInt(); val tailH = (16 * d).toInt()
+            box.addView(tail, android.widget.LinearLayout.LayoutParams(tailW, tailH).apply { topMargin = (-3 * d).toInt() })
+            box.measure(View.MeasureSpec.makeMeasureSpec(maxW.toInt(), View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val bubW = box.measuredWidth.toFloat(); val bubH = box.measuredHeight.toFloat()
+            val x = (tipX - bubW / 2).coerceIn(margin, w - margin - bubW)
+            val y = (figY - bubH + 6 * d).coerceAtLeast(margin)
+            (tail.layoutParams as android.widget.LinearLayout.LayoutParams).leftMargin =
+                (tipX - x - tailW / 2).coerceIn(18 * d, maxOf(18 * d, bubW - 18 * d - tailW)).toInt()
+            content.addView(box, android.widget.FrameLayout.LayoutParams(bubW.toInt(), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT))
+            box.translationX = x; box.translationY = y
+            box.alpha = 0f; box.scaleX = 0.85f; box.scaleY = 0.85f
+            box.pivotX = tipX - x; box.pivotY = bubH
+            box.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(300).start()
+            bubble = box
         }
     }
 }
