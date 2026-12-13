@@ -28,4 +28,9 @@ class TileOrderTest {
         assertEquals(5.0, TileOrder.decayed(10.0, 0, 14), 1e-9)
         assertEquals(10.0, TileOrder.decayed(10.0, 5, 5), 1e-9)
     }
+
+    @Test fun noveVeciHnedNahoru() {
+        assertEquals(listOf("rodina", "zpravy", "dopis", "leky"),
+            TileOrder.newFirst(listOf("zpravy", "dopis", "rodina", "leky")) { it == "rodina" })
+    }
 }

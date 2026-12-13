@@ -513,7 +513,10 @@ class MainActivity : Activity() {
         // Co senior používá nejčastěji, je nahoře (přerovná se jen jednou za den při otevření, viz TileOrder)
         val order = TileOrder.order(this, tiles.map { it.id }, mayReorder)
         mayReorder = false
-        val sorted = order.mapNotNull { id -> tiles.firstOrNull { it.id == id } }
+        val byUse = order.mapNotNull { id -> tiles.firstOrNull { it.id == id } }
+        // Přišlo něco nového (červené číslo nebo mávající ručička): ta dlaždice hned úplně nahoru,
+        // ať ji senior vidí bez posouvání (přání Staňi 13. 12. 2026). Po přečtení se vrátí na své místo.
+        val sorted = TileOrder.newFirst(byUse) { it.count > 0 || it.wave }
         sorted.chunked(2).forEachIndexed { rowIndex, pair ->
             // Všechny dlaždice stejně velké, ikona vždy na stejném místě nahoře, pod ní název, pod ním
             // případně malý červený štítek. isBaselineAligned = false, jinak se pravý sloupec posune dolů.

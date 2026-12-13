@@ -61,6 +61,10 @@ object TileOrder {
     fun arrange(ids: List<String>, saved: List<String>): List<String> =
         saved.filter { it in ids } + ids.filter { it !in saved }
 
+    /** Dlaždice, kde je něco nového, jdou hned na začátek (i když je řazení podle používání vypnuté). */
+    fun <T> newFirst(tiles: List<T>, isNew: (T) -> Boolean): List<T> =
+        tiles.filter(isNew) + tiles.filterNot(isNew)
+
     fun decayed(s: Double, fromDay: Long, toDay: Long): Double =
         if (toDay <= fromDay) s else s * Math.pow(0.5, (toDay - fromDay) / HALF_LIFE_DAYS)
 
