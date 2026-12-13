@@ -672,14 +672,14 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const coSeDeje = kdo.host ? `<p><b>Jste v rodinné skupině ${esc(gen ?? "vašeho blízkého")}.</b> Co tu jde:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Nahoře vyberte, komu píšete: <b>👪 Celé rodině</b> (uvidí to všichni), nebo <b>Jen ${esc(komu)}</b>.</li></ol>` +
+      `<li>Nahoře vyberte dlaždici: <b>👪 Rodina</b> (uvidí to všichni), nebo <b>${esc(kdoJe)}</b> (uvidí jen ${muz ? "on" : "ona"}).</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>` :
       `<p><b>${esc(kdoJe)} si do telefonu ${muz ? "dal" : "dala"} ochranu před podvody „Nebojím se“.</b> ` +
       `Nejvíc pomůže, když jste v tom spolu. Co teď:</p><ol>` +
       `<li class="krok-ulozit">Uložte si tuhle stránku na plochu: ťukněte na dlaždici <b>📌 Uložit na plochu</b>.</li>` +
       `<li>Když ${zajmeno} přijde něco podezřelého, dostanete SMS. Odpovězte <b>ANO</b> (v pořádku), nebo <b>NE</b> (podvod) a číslo, které v SMS je.</li>` +
       `<li>Tady ${zajmeno} můžete posílat fotky, videa a vzkazy.</li>` +
-      `<li>Nahoře vyberte, komu píšete: <b>👪 Celé rodině</b> (uvidí to všichni), nebo <b>Jen ${esc(komu)}</b>.</li></ol>` +
+      `<li>Nahoře vyberte dlaždici: <b>👪 Rodina</b> (uvidí to všichni), nebo <b>${esc(kdoJe)}</b> (uvidí jen ${muz ? "on" : "ona"}).</li></ol>` +
       `<button class="sec maly" id="uvodSchovat">Rozumím, schovat</button>`;
     // Srdíčko od seniora musí být na stránce hned vidět (Staňa 6. 12.: „kam ta srdíčka mají dojít?“)
     const srdceText = `${kdoJe} vám ${muz ? "poslal" : "poslala"} srdíčko`;
@@ -832,8 +832,25 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+/** Číslo na ikoně Jsme tu = součet nového u VŠECH blízkých (Staňa 13. 12.).
+ *  Každý blízký má svůj service worker; počty si proto ukládají do společné paměti (Cache) a sčítají. */
+const POCTY_JS = `async function pocetNaIkone(cesta, n) {
+  try {
+    const c = await caches.open("jsmetu-pocty");
+    if (cesta) await c.put(new Request(location.origin + "/_pocet" + cesta), new Response(String(n || 0)));
+    let k = 0;
+    for (const r of await c.keys()) k += parseInt(await (await c.match(r)).text(), 10) || 0;
+    if (k && navigator.setAppBadge) await navigator.setAppBadge(k); else if (navigator.clearAppBadge) await navigator.clearAppBadge();
+  } catch (x) {}
+}
+async function pocetZapomenout(cesty) {
+  try { const c = await caches.open("jsmetu-pocty"); for (const r of await c.keys()) if (!cesty.has(new URL(r.url).pathname.slice(7))) await c.delete(r); } catch (x) {}
+}
+`;
+
 /** Service worker stránky Jsme tu: upozornění na srdíčko a červené číslo na ikonce. */
 const SW = `const ZAKLAD = {{ZAKLAD}}, TEXT = {{TEXT}}, NAZEV = {{NAZEV}};
+${POCTY_JS}
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (e) => e.waitUntil((async () => {
@@ -843,7 +860,8 @@ self.addEventListener("push", (e) => e.waitUntil((async () => {
     srdce = j.nove || 0; zed = j.zed || 0; od = j.zedOd || ""; n = srdce + zed;
   } catch (x) {}
   // Číslo na ikoně jen podle skutečně nových věcí (Staňa 13. 12.: svítila 1 a uvnitř nic nebylo)
-  try { if (n && navigator.setAppBadge) await navigator.setAppBadge(n); } catch (x) {}
+  // Na ikoně součet za všechny blízké, ne jen za tohohle (jinak by se čísla přepisovala)
+  await pocetNaIkone(ZAKLAD, n);
   // Text vzkazu se do upozornění nedává: je zašifrovaný a server ho nezná
   const radky = [];
   if (zed) radky.push("💬 " + (zed === 1 ? od + " napsal(a) celé rodině" : zed + " nové vzkazy pro celou rodinu"));
@@ -916,8 +934,8 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <!-- Staňa 13. 12.: po ťuknutí na dědu se nejdřív zeptat, komu: celé rodině, nebo jen dědovi. Pokaždé znovu. -->
 <div id="volba"><!-- Bez nadpisu (Staňa 13. 12.: každému je jasné, že ťukne na dlaždici) -->
   <div class="dlazdice">
-    <button class="dl vol" data-rezim="rodina"><span class="ik">👪</span><b>Celé rodině</b><small>uvidí všichni, i {{KDO_JE}}</small><span class="pocet" id="zedPocet" hidden></span></button>
-    <button class="dl vol" data-rezim="senior"><span class="ik">{{IKONA_SENIORA}}</span><b class="komuVelke">Jen {{KOMU}}</b><small>uvidí jen {{KDO_JE}}</small><span class="pocet" id="srdcePocet" hidden></span></button>
+    <button class="dl vol" data-rezim="rodina"><span class="ik">👪</span><b>Rodina</b><small>uvidí všichni, i {{KDO_JE}}</small><span class="pocet" id="zedPocet" hidden></span></button>
+    <button class="dl vol" data-rezim="senior"><span class="ik">{{IKONA_SENIORA}}</span><b class="komuVelke">{{KDO_JE_VELKE}}</b><small>uvidí jen {{KDO_JE}}</small><span class="pocet" id="srdcePocet" hidden></span></button>
   </div>
 </div>
 <div id="rezimHlava" hidden><p class="rezim"><span id="rezimText"></span> <button class="odkaz" id="rezimZmenit">Změnit</button></p></div>
@@ -1090,6 +1108,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 </section>
 </main>
 <script>
+${POCTY_JS}
 const zaklad = location.pathname.replace(/\\/$/, "");
 const $ = (id) => document.getElementById(id);
 // Obrazovky jako v aplikaci u babičky: úvod s dlaždicemi, každá dlaždice otevře svou obrazovku s velkým Zpět.
@@ -1126,7 +1145,7 @@ let rezim = null;
 function nastavRezim(r) {
   rezim = r;
   $("volba").hidden = !!r; $("rezimHlava").hidden = !r; $("rezimDlazdice").hidden = !r;
-  if (r) $("rezimText").textContent = r === "rodina" ? "👪 Celé rodině" : "Jen " + KOMU;
+  if (r) $("rezimText").textContent = r === "rodina" ? "👪 Rodina" : {{KDO_JE_VELKE_JSON}};
   document.querySelectorAll("[data-jen]").forEach((x) => { x.hidden = x.dataset.jen !== r; });
   document.querySelectorAll('.komu input[value="' + (r || "senior") + '"]').forEach((x) => { x.checked = true; });
 }
@@ -1538,6 +1557,8 @@ async function nacist() {
     cislo("zedPocetNapsat", location.hash === "#zed" ? 0 : j.zed);
     cislo("srdcePocet", j.nove); cislo("srdcePocet2", j.nove);
     $("zedPocet").textContent = j.zed > 9 ? "9+" : String(j.zed || "");
+    // Číslo na ikoně na ploše: co tu ještě zbývá otevřít (+ ostatní blízcí)
+    pocetNaIkone(zaklad, (location.hash === "#seznam" ? 0 : j.nove || 0) + (location.hash === "#zed" ? 0 : j.zed || 0));
     // Telefon seniora se dlouho neozval (víc než 2 dny): nejspíš přeinstalace, tahle schránka je opuštěná
     const ticho = j.telefon ? Date.now() - j.telefon : 0;
     if (ticho > 2 * 864e5) { const d = Math.floor(ticho / 864e5); $("tichoDny").textContent = d + (d < 5 ? " dny" : " dní"); }
@@ -1591,7 +1612,8 @@ nacist();
 // Na obrazovce Co odešlo každých 15 s a hned po otevření (Staňa 13. 12.: tlačítko Obnovit bylo zbytečné).
 setInterval(() => { if (!document.hidden) nacist(); }, 60000);
 setInterval(() => { if (!document.hidden && location.hash === "#seznam") nacist(); }, 15000);
-window.addEventListener("hashchange", () => { if (location.hash === "#seznam") nacist(); });
+// Při každém přepnutí obrazovky přepočítat čísla (i na ikoně na ploše), třeba po otevření vlákna
+window.addEventListener("hashchange", () => nacist());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) nacist(); });
 
 // ---------- Mezi námi: rodinná nástěnka se šifrováním jen v telefonech rodiny ----------
@@ -1808,6 +1830,8 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
   <button class="sec" id="fotoZrusit">Zrušit</button>
   <p class="stav" id="fotoStav"></p>
 </div></div>
+<div id="zvonekBox" hidden><button id="zvonekZapnout">🔔 Zapnout upozornění</button>
+<p class="muted">Pak uvidíte červené číslo i na ikoně Jsme tu na ploše, když vám něco přijde.</p><p class="stav" id="zvonekStav"></p></div>
 <a class="btn sec" id="pozvatBtn" href="#pozvat" hidden>👪 Pozvat do rodiny</a>
 <button class="odkaz" id="upravit" hidden>Upravit seznam</button>
 <div class="card" id="naPlochu" hidden><b>📌 Uložte si to na plochu</b>
@@ -1844,6 +1868,7 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 </section>
 </main>
 <script>
+${POCTY_JS}
 const $ = (id) => document.getElementById(id);
 function stav(el, text, ok) { el.textContent = text; el.className = "stav " + (ok ? "ok" : "chyba"); }
 const CESTA = /\\/r\\/[A-Za-z0-9_-]{16,64}\\/[A-Za-z0-9_-]{16,64}/;
@@ -1900,12 +1925,10 @@ async function pridat(text) {
 }
 // Číslo na ikoně = součet nového u všech blízkých (stejné jako červená čísla na dlaždicích)
 const pocty = new Map();
-function cisloNaIkone() {
-  let k = 0; for (const v of pocty.values()) k += v;
-  try { if (k && navigator.setAppBadge) navigator.setAppBadge(k).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) { }
-}
+function cisloNaIkone() { }
 async function vykreslit() {
   const sez = seznam(), box = $("lide"); box.innerHTML = ""; pocty.clear();
+  pocetZapomenout(new Set(sez.map((x) => x.cesta)));
   for (const x of sez) {
     const a = document.createElement("a"); a.className = "dl"; a.href = x.cesta + "?z=rozcesti";
     const ik = document.createElement("span"); ik.className = "ik"; ik.textContent = IKONA[x.jmeno] || "🧡";
@@ -1937,7 +1960,7 @@ async function vykreslit() {
       const k = (j.nove || 0) + (j.zed || 0); if (k) { n.textContent = k > 9 ? "9+" : String(k); n.hidden = false; }
       const radky = []; if (j.nove) radky.push("❤️ srdíčko"); if (j.zed) radky.push("💬 " + (j.zed === 1 ? "nová zpráva" : j.zed + " zprávy"));
       co.textContent = radky.join(" · "); co.hidden = !radky.length;
-      pocty.set(x.cesta, k); cisloNaIkone();
+      pocty.set(x.cesta, k); pocetNaIkone(x.cesta, k);
       if (j.kdo && j.kdo !== x.jmeno) { b.textContent = j.kdo; ik.textContent = IKONA[j.kdo] || "🧡"; ulozit(seznam().map((y) => y.cesta === x.cesta ? Object.assign(y, { jmeno: j.kdo }) : y)); }
     }).catch(() => {});
   }
@@ -1945,7 +1968,59 @@ async function vykreslit() {
   // Dlaždice jsou jen lidé (Staňa 13. 12.). Pozvat do rodiny je tlačítko pod nimi.
   $("pozvatBtn").hidden = !sez.length;
   $("upravit").hidden = !sez.length; $("upravit").textContent = upravy ? "Hotovo" : "Upravit seznam";
+  zvonek();
 }
+// ---------- Upozornění a číslo na ikoně na ploše (Staňa 13. 12.) ----------
+// Každý blízký má svůj service worker a své přihlášení k upozorněním. Z jedné ikony se proto
+// přihlásí všichni blízcí najednou, ne jen ten, jehož stránku člověk zrovna otevřel.
+function klicZ(b64) {
+  const t = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4));
+  return Uint8Array.from(t, (c) => c.charCodeAt(0));
+}
+const umiUpozorneni = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function aktivni(reg) {
+  if (reg.active) return reg;
+  const sw = reg.installing || reg.waiting;
+  await new Promise((ok) => { const t = setTimeout(ok, 8000); sw.addEventListener("statechange", () => { if (sw.state === "activated") { clearTimeout(t); ok(); } }); });
+  return reg;
+}
+async function prihlasitJednoho(cesta) {
+  const reg = await aktivni(await navigator.serviceWorker.register(cesta + "/sw", { scope: cesta }));
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const k = await (await fetch(cesta + "/push", { cache: "no-store" })).json();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: klicZ(k.klic) });
+  }
+  const r = await fetch(cesta + "/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+  return r.ok;
+}
+async function prihlasitVse() {
+  const v = await Promise.all(seznam().map((x) => prihlasitJednoho(x.cesta).catch(() => false)));
+  return v.length > 0 && v.every(Boolean);
+}
+function zvonek() {
+  // iPhone umí upozornění jen v ikoně na ploše, v Safari tlačítko nemá smysl
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), plocha = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const p = umiUpozorneni ? Notification.permission : "";
+  $("zvonekBox").hidden = !(seznam().length && umiUpozorneni && (p === "default" || p === "denied") && (plocha || !ios));
+  // Kdysi zakázané: tlačítko nic neudělá, poradit, kde to zapnout
+  $("zvonekZapnout").hidden = p === "denied";
+  if (p === "denied") stav($("zvonekStav"), "Upozornění jsou vypnutá. Zapnete je v Nastavení telefonu → Oznámení → Jsme tu.", false);
+  // Už povoleno: potichu přihlásit i blízké, kteří přibyli (jednou za otevření)
+  if (p === "granted" && seznam().length && !zvonekHotovo) { zvonekHotovo = true; prihlasitVse().catch(() => {}); }
+}
+let zvonekHotovo = false;
+$("zvonekZapnout").addEventListener("click", async () => {
+  $("zvonekZapnout").disabled = true;
+  try {
+    const p = await Notification.requestPermission();
+    if (p !== "granted") stav($("zvonekStav"), "Upozornění nejsou povolená. Zapnete je v Nastavení telefonu → Oznámení → Jsme tu.", false);
+    else if (await prihlasitVse()) { stav($("zvonekStav"), "✓ Zapnuto. Číslo uvidíte i na ikoně.", true); setTimeout(() => { $("zvonekBox").hidden = true; }, 3000); }
+    else stav($("zvonekStav"), "Nepodařilo se, zkuste to znovu.", false);
+  } catch (e) { stav($("zvonekStav"), "Nepodařilo se, zkuste to znovu.", false); }
+  $("zvonekZapnout").disabled = false;
+});
+
 // ---------- Fotka na dlaždici: podržet prst ----------
 function ukazTip() { $("fotoTip").hidden = !document.querySelector("#lide a.dl[data-foto='']"); }
 let podrzeno = false;
