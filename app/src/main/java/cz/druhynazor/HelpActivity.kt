@@ -43,7 +43,7 @@ class HelpActivity : SeniorActivity() {
             // takže senior nedosáhl na Zrušit, když posunul dolů.
             countView?.text = "$left"
             // Odpočet nahlas: deset a pak posledních pět vteřin
-            if (left == 10 || left <= 5) speaker.say(NUMBERS[left] ?: "$left")
+            if (left == 10 || left <= 5) speaker.read(NUMBERS[left] ?: "$left")
             window.decorView.postDelayed(this, 1000)
         }
     }
@@ -57,7 +57,7 @@ class HelpActivity : SeniorActivity() {
         if (!test && !Care.enabled(this, Care.POMOC)) { finish(); return }
         render()
         val prefs = Prefs(this)
-        speaker.say("Za patnáct vteřin zavolám: ${prefs.familyFirstName}, a pošlu, kde jste. Když jste zmáčkli omylem, ťukněte na velké bílé tlačítko Zrušit.")
+        speaker.read("Za patnáct vteřin zavolám: ${prefs.familyFirstName}, a pošlu, kde jste. Když jste zmáčkli omylem, ťukněte na velké bílé tlačítko Zrušit.")
         window.decorView.postDelayed(tick, 1000)
     }
 

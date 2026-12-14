@@ -27,7 +27,7 @@ class CareActivity : SeniorActivity() {
     private var test = false
     private var testMed: String? = null
     private var tile = false
-    private val repeat = Runnable { lastSaid?.let { if (!isFinishing) speaker.say(it) } }
+    private val repeat = Runnable { lastSaid?.let { if (!isFinishing) speaker.read(it) } }
     private var lastSaid: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,10 +66,15 @@ class CareActivity : SeniorActivity() {
         super.onDestroy()
     }
 
-    /** Říct nahlas a po 30 vteřinách ještě jednou, kdyby to senior napoprvé neslyšel. */
+    /**
+     * Říct nahlas a po 30 vteřinách ještě jednou, kdyby to senior napoprvé neslyšel.
+     * Nahlas jen samotná připomínka (lék, jak se máte). Ostatní (přehled, poděkování) se už
+     * nekomentuje, to bylo otravné (přání Staňi 14. 12. 2026).
+     */
     private fun say(text: String, again: Boolean = true) {
+        if (!again) return
         lastSaid = text
-        speaker.say(text)
+        speaker.read(text)
         window.decorView.removeCallbacks(repeat)
         if (again) window.decorView.postDelayed(repeat, 30_000)
     }
@@ -103,7 +108,7 @@ class CareActivity : SeniorActivity() {
             thanks("Děkuji, zapsáno.", Ui.OK_SOFT)
         })
         show(root, Ui.BG)
-        say("Je čas na lék. $names. Až si ho vezmete, ťukněte dole na $label.")
+        say("Je čas na lék. $names.")
     }
 
     // ---------- Jsem v pořádku ----------
@@ -126,7 +131,7 @@ class CareActivity : SeniorActivity() {
             notWell()
         })
         show(root, Ui.BG)
-        say("$hello, jak se máte? Ťukněte dole na Dobře, nebo na Není mi dobře.")
+        say("$hello, jak se máte?")
     }
 
     /** Dlaždice Léky: co se dnes bere a kdy. Senior tu nic nenastavuje. */

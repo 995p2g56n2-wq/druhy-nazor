@@ -34,7 +34,7 @@ object FunUi {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "📷  Od rodiny",
             "Pošlete ${prefs.seniorGenitive.let { if (it == "vašeho blízkého") "svému blízkému" else "na telefon $it" }} fotku, krátké video, " +
-                "hlasový nebo psaný vzkaz. Ukáže se přes celou obrazovku a přečte se nahlas. Odpovědět může srdíčkem nebo vám zavolá. " +
+                "hlasový nebo psaný vzkaz. Ukáže se přes celou obrazovku. Odpovědět může srdíčkem nebo vám zavolá. " +
                 "Každý z rodiny má vlastní odkaz, přijde mu jednou v SMS. Telefon se dívá na novinky každých 15 minut, potřebuje internet.",
             "Fotky a vzkazy se samy smažou po 30 dnech. Odkaz nikomu cizímu neposílejte."))
         card.addView(toggle(a, FamilyMail.ID, "Zapnout Od rodiny", onChanged))
@@ -100,7 +100,7 @@ object FunUi {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "☀️  Počasí a výstrahy",
             "Ráno v 8:00 se podívá na předpověď. Když hrozí vedro (od 31 °C), náledí, mráz, silný vítr nebo bouřky, " +
-                "řekne nahlas jednou větou, co dělat. Dlaždice Počasí řekne předpověď na dnes a zítra kdykoli.",
+                "ukáže přes celou obrazovku jednou větou, co dělat. Dlaždice Počasí ukáže předpověď na dnes a zítra kdykoli.",
             "Místo: počasí se hlásí tam, kde je telefon. Jen když chcete jiné místo, ťukněte na Jiné místo a napište obec.",
             "Předpověď: Open-Meteo.com (CC BY 4.0). Pošle se jen přibližné místo (asi na 1 km). " +
                 "Varování jsou pomůcka, ne oficiální výstrahy ČHMÚ."))
