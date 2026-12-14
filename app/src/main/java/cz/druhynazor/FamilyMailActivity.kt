@@ -30,6 +30,10 @@ class FamilyMailActivity : SeniorActivity() {
 
     private lateinit var speaker: Speaker
     private var player: MediaPlayer? = null
+    /** Hlasový vzkaz dohrál do konce (další zmáčknutí ho pustí od začátku). */
+    private var voiceDone = false
+    /** Jedno velké tlačítko pro vzkaz i video: Pustit / Pozastavit / Pokračovat (Staňa 14. 12.). */
+    private var playBtn: android.widget.Button? = null
     /** Video přehrává ExoPlayer: starý přehrávač Androidu se u videí z prohlížeče sekal a zamrzal. */
     private var video: ExoPlayer? = null
     // Ztlumit: vzkaz i video hrají dál, jen potichu (a po zapnutí zvuku je zase slyšet)
@@ -92,9 +96,10 @@ class FamilyMailActivity : SeniorActivity() {
     override fun onPause() {
         super.onPause()
         speaker.stop()
-        player?.pause()
+        try { player?.pause() } catch (_: Exception) { }
         video?.pause()
         Playback.stopped()
+        if (video == null) voiceLabel()
     }
 
     override fun onDestroy() {
@@ -120,6 +125,7 @@ class FamilyMailActivity : SeniorActivity() {
     }
 
     private fun render(speak: Boolean, keep: Boolean = false) {
+        playBtn = null
         val root = Ui.column(this, 20, 16).apply { setBackgroundColor(Ui.BG) }
         val item = if (album) null else FamilyMail.items(this).firstOrNull { it.id == currentId }
         if (threadOpen) threadScreen(root, speak)
@@ -178,7 +184,9 @@ class FamilyMailActivity : SeniorActivity() {
                     volume = if (Mute.on(this@FamilyMailActivity)) 0f else 1f
                     addListener(object : Player.Listener {
                         override fun onVideoSizeChanged(size: VideoSize) = fit(frame, surface, size)
+                        override fun onPlaybackStateChanged(state: Int) = videoLabel()
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            videoLabel()
                             if (isPlaying) {
                                 val left = if (duration > 0) duration - currentPosition else 3 * 60_000L
                                 Playback.playing(left + 5_000L)
@@ -191,11 +199,13 @@ class FamilyMailActivity : SeniorActivity() {
                     prepare()
                 }
                 video = p
-                frame.setOnClickListener { if (p.isPlaying) p.pause() else p.play() }
+                frame.setOnClickListener { toggleVideo() }
                 // Výška podle šířky displeje (16:9 se vejde, na výšku natočené se zmenší)
                 val h = (resources.displayMetrics.heightPixels * 0.55).toInt()
                 root.addView(frame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h).apply { gravity = Gravity.CENTER })
-                root.addView(Ui.button(this, "▶  Pustit znovu", sp = 26f) { speaker.stop(); p.seekTo(0); p.play() }.apply { minHeight = dp(110) })
+                playBtn = Ui.button(this, "▶  Pustit", sp = 26f) { toggleVideo() }.apply { minHeight = dp(110) }
+                root.addView(playBtn)
+                videoLabel()
             } else root.addView(Ui.text(this, "Video se nepodařilo otevřít.", 20f, center = true, color = Ui.WARN))
         }
         if (item.caption.isNotBlank()) {
@@ -204,7 +214,9 @@ class FamilyMailActivity : SeniorActivity() {
             root.addView(card)
         }
         if (item.isVoice) {
-            root.addView(Ui.button(this, "▶  Pustit znovu", sp = 26f) { play(item) }.apply { minHeight = dp(110) })
+            playBtn = Ui.button(this, "▶  Pustit", sp = 26f) { toggleVoice(item) }.apply { minHeight = dp(110) }
+            root.addView(playBtn)
+            voiceLabel()
         }
 
         // Odpověď
@@ -293,22 +305,71 @@ class FamilyMailActivity : SeniorActivity() {
         root.addView(card)
     }
 
+    private fun toggleVoice(item: MailItem) {
+        val p = player
+        if (p == null || voiceDone) { play(item); return }
+        try {
+            if (p.isPlaying) {
+                p.pause()
+                Playback.stopped()
+            } else {
+                speaker.stop()
+                p.start()
+                Playback.playing((p.duration - p.currentPosition).toLong() + 5_000L)
+            }
+        } catch (e: Exception) { play(item); return }
+        voiceLabel()
+    }
+
+    private fun voiceLabel() {
+        val p = player
+        val playing = try { p?.isPlaying == true } catch (_: Exception) { false }
+        playBtn?.text = when {
+            playing -> "⏸  Pozastavit"
+            p == null -> "▶  Pustit"
+            voiceDone -> "▶  Pustit znovu"
+            else -> "▶  Pokračovat"
+        }
+    }
+
+    private fun toggleVideo() {
+        val p = video ?: return
+        when {
+            p.isPlaying -> p.pause()
+            p.playbackState == Player.STATE_ENDED -> { speaker.stop(); p.seekTo(0); p.play() }
+            else -> { speaker.stop(); p.play() }
+        }
+    }
+
+    private fun videoLabel() {
+        val p = video ?: return
+        playBtn?.text = when {
+            p.isPlaying -> "⏸  Pozastavit"
+            p.playbackState == Player.STATE_ENDED -> "▶  Pustit znovu"
+            p.currentPosition > 0 -> "▶  Pokračovat"
+            else -> "▶  Pustit"
+        }
+    }
+
     private fun play(item: MailItem) {
         speaker.stop()
         stopPlayer()
+        voiceDone = false
         val f = FamilyMail.file(this, item.id)
         if (!f.exists()) return
         try {
             player = MediaPlayer().apply {
                 setDataSource(f.path)
-                setOnCompletionListener { Playback.stopped() }
+                setOnCompletionListener { voiceDone = true; Playback.stopped(); voiceLabel() }
                 prepare()
                 if (Mute.on(this@FamilyMailActivity)) setVolume(0f, 0f)
                 start()
                 Playback.playing(duration.toLong() + 5_000L)
             }
+            voiceLabel()
         } catch (e: Exception) {
             Playback.stopped()
+            voiceLabel()
             android.util.Log.w("DruhyNazor", "Od rodiny: vzkaz nejde přehrát", e)
             speaker.say("Vzkaz se nepodařilo přehrát.")
         }

@@ -52,6 +52,27 @@ object Ui {
             if (stroke != null) setStroke(ctx.dp(2), stroke)
         }
 
+    /**
+     * Pozadí tlačítka, které při zmáčknutí viditelně ztmavne (Staňa 14. 12.: u děda nešlo poznat, jestli tlačítko zmáčkl).
+     */
+    fun pressable(color: Int, radiusDp: Int, ctx: Context, stroke: Int? = null): android.graphics.drawable.StateListDrawable =
+        android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), rounded(pressedColor(color), radiusDp, ctx, stroke))
+            addState(intArrayOf(), rounded(color, radiusDp, ctx, stroke))
+            setExitFadeDuration(150)
+        }
+
+    /** Tmavé barvy při zmáčknutí ztmavnou, světlé (bílá, světle modrá) zmodrají, aby byl rozdíl vidět. */
+    fun pressedColor(c: Int): Int {
+        val light = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > 160
+        return if (light) blend(c, ACCENT, 0.30f) else blend(c, Color.BLACK, 0.35f)
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
+
     fun column(ctx: Context, padDp: Int = 0, gapDp: Int = 12): LinearLayout =
         LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -77,13 +98,13 @@ object Ui {
         }
 
     fun button(ctx: Context, label: String, bg: Int = ACCENT, fg: Int = Color.WHITE, sp: Float = 21f, onClick: (View) -> Unit): Button =
-        Button(ctx).apply {
+        PressButton(ctx).apply {
             text = label
             isAllCaps = false
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(fg)
-            background = rounded(bg, 18, ctx, if (bg == CARD) ACCENT else null)
+            background = pressable(bg, 18, ctx, if (bg == CARD) ACCENT else null)
             setPadding(ctx.dp(16), ctx.dp(18), ctx.dp(16), ctx.dp(18))
             stateListAnimator = null
             // Text tlačítka se nikdy nezkracuje na „…“, při velkém písmu se raději zalomí
@@ -270,5 +291,16 @@ object Ui {
         val v = current(a)
         if (v != null && v.busy && tries > 0) { v.postDelayed({ whenIdle(a, tries - 1, action) }, 700); return }
         action()
+    }
+}
+
+/** Tlačítko, které se při zmáčknutí trochu zmenší, aby senior viděl, že ho opravdu zmáčkl. */
+class PressButton(ctx: Context) : Button(ctx) {
+    override fun setPressed(pressed: Boolean) {
+        val was = isPressed
+        super.setPressed(pressed)
+        if (was == pressed) return
+        val s = if (pressed) 0.94f else 1f
+        animate().scaleX(s).scaleY(s).setDuration(if (pressed) 60 else 140).start()
     }
 }
