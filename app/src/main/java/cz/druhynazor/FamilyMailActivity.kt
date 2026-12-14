@@ -193,7 +193,7 @@ class FamilyMailActivity : SeniorActivity() {
                             } else Playback.stopped()
                         }
                         override fun onPlayerError(error: PlaybackException) {
-                            speaker.say("Video se nepodařilo přehrát.")
+                            android.widget.Toast.makeText(this@FamilyMailActivity, "Video se nepodařilo přehrát.", android.widget.Toast.LENGTH_LONG).show()
                         }
                     })
                     prepare()
@@ -291,7 +291,7 @@ class FamilyMailActivity : SeniorActivity() {
         card.addView(input)
         card.addView(Ui.button(this, "Odeslat", Ui.OK, sp = 22f) { btn ->
             val t = input.text.toString().trim()
-            if (t.isEmpty()) { speaker.say("Nejdřív něco napište."); return@button }
+            if (t.isEmpty()) { android.widget.Toast.makeText(this@FamilyMailActivity, "Nejdřív něco napište.", android.widget.Toast.LENGTH_LONG).show(); return@button }
             btn.isEnabled = false
             Family.sendSms(this, contact.phone, t, maxParts = 2, quick = true) { ok ->
                 replyOpenFor = null
@@ -371,7 +371,7 @@ class FamilyMailActivity : SeniorActivity() {
             Playback.stopped()
             voiceLabel()
             android.util.Log.w("DruhyNazor", "Od rodiny: vzkaz nejde přehrát", e)
-            speaker.say("Vzkaz se nepodařilo přehrát.")
+            android.widget.Toast.makeText(this@FamilyMailActivity, "Vzkaz se nepodařilo přehrát.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -417,7 +417,7 @@ class FamilyMailActivity : SeniorActivity() {
             card.addView(input)
             card.addView(Ui.button(this, "Odeslat", Ui.OK, sp = 24f) { btn ->
                 val t = input.text.toString().trim()
-                if (t.isEmpty()) { speaker.say("Nejdřív něco napište."); return@button }
+                if (t.isEmpty()) { android.widget.Toast.makeText(this@FamilyMailActivity, "Nejdřív něco napište.", android.widget.Toast.LENGTH_LONG).show(); return@button }
                 btn.isEnabled = false
                 send(t)
             }.apply { minHeight = dp(90) })

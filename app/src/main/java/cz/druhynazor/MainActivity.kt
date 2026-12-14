@@ -33,7 +33,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notify.setup(this)
-        speaker = Speaker(this)
+        speaker = Speaker(this, guide = true)
         screen = if (Modules.onboarded(this)) Screen.HOME else Screen.START
         // Po odinstalování a nové instalaci Google obnoví nastavení ze zálohy (rodina, „už prošel úvodem“),
         // ale povolení telefon nikdy neobnoví. Pak začít úvodem: jedno tlačítko Zapnout ochranu dovede
@@ -406,7 +406,7 @@ class MainActivity : Activity() {
         // Úvodní obrazovka sama nemluví, tak tu tlačítko Ztlumit není, když je zvuk zapnutý.
         if (Mute.on(this)) {
             root.addView(Ui.button(this, "🔇  Zvuk je vypnutý\nŤukněte pro zapnutí", Ui.WARN, sp = 21f) {
-                Mute.set(this, false); render(); speaker.say("Zvuk je zapnutý.")
+                Mute.set(this, false); render()
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
         }
 

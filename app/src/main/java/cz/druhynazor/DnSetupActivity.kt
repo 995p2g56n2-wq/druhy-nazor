@@ -106,7 +106,7 @@ class DnSetupActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notify.setup(this)
-        speaker = Speaker(this)
+        speaker = Speaker(this, guide = true)
         setContentView(Ui.column(this, 20, 18).apply {
             setBackgroundColor(Ui.BG)
             addView(Ui.text(this@DnSetupActivity, "Chvilku…", 24f, center = true))
@@ -308,7 +308,7 @@ class DnSetupActivity : Activity() {
     private fun sayBox(text: String): View {
         val box = Ui.card(this, 8).apply { background = Ui.rounded(Ui.ACCENT_SOFT, 18, this@DnSetupActivity) }
         box.addView(Ui.text(this, text, 20f))
-        box.addView(Ui.button(this, "🔊  Přečíst nahlas", Ui.CARD, Ui.ACCENT, sp = 17f) { speaker.say(text) })
+        box.addView(Ui.button(this, "🔊  Přečíst nahlas", Ui.CARD, Ui.ACCENT, sp = 17f) { speaker.read(text) })
         return box
     }
 

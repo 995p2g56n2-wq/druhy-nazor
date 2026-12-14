@@ -86,7 +86,7 @@ object BackGuide {
         comeBack(app)
         pending?.let { main.removeCallbacks(it) }
         speaker?.shutdown()
-        val sp = if (Prefs(app).voiceOk) Speaker(app) else null
+        val sp = if (Prefs(app).voiceOk) Speaker(app, guide = true) else null
         speaker = sp
         var n = 0
         val say = object : Runnable {

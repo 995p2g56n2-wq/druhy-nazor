@@ -176,10 +176,14 @@ class LetterActivity : SeniorActivity() {
     }
     override fun onDestroy() { speaker.shutdown(); super.onDestroy() }
 
-    private fun say(text: String) {
-        if (spoken == text || !Prefs(this).voiceOk) return
+    /**
+     * Aplikace už nekomentuje nahlas, co se děje (přání Staňi 14. 12. 2026). Nahlas se čte jen
+     * obsah dopisu (o co jde, co udělat) a připomínka termínu: [important] = true.
+     */
+    private fun say(text: String, important: Boolean = false) {
+        if (!important || spoken == text || !Prefs(this).voiceOk) return
         spoken = text
-        speaker.say(text)
+        speaker.read(text)
     }
 
     // ---------- Fotoaparát ----------
@@ -410,7 +414,8 @@ class LetterActivity : SeniorActivity() {
         root.addView(card)
         root.addView(Ui.text(this, next, 21f, center = true))
         // Po ťuknutí na Poslat rodině říct jen novinku, ne znovu celý dopis
-        say(if (sending || sendFailed || sentToFamily || reminded || waOpened) next else "$about $verdict $todo $next")
+        // Nahlas jen samotný dopis, jednou. Po ťuknutí na Poslat rodině apod. už nic.
+        if (!(sending || sendFailed || sentToFamily || reminded || waOpened)) say("$about $verdict $todo", important = true)
 
         root.addView(Ui.text(this, "👇", 40f, center = true))
         if (canRemind) root.addView(Ui.button(this, "⏰  Připomenout", Ui.OK) { remindMe(l) })
@@ -469,15 +474,15 @@ class LetterActivity : SeniorActivity() {
         photoView(s)?.let { root.addView(it) }
         val next = "Až bude zaplaceno, ťukněte dole na Už je zaplaceno."
         root.addView(Ui.text(this, next, 21f, center = true))
-        say("Připomínám. ${s.about} ${s.todo(LocalDate.now())} $next")
+        say("Připomínám. ${s.about} ${s.todo(LocalDate.now())}", important = true)
         root.addView(Ui.text(this, "👇", 40f, center = true))
         root.addView(Ui.button(this, "✅  Už je zaplaceno", Ui.OK) {
             LetterStore.done(this, s.id); LetterReminder.cancel(this, s.id); finish()
         })
         if (prefs.familyContacts.isNotEmpty()) root.addView(Ui.button(this, "👨‍👩‍👧  Poslat rodině", Ui.CARD, Ui.INK) {
-            speaker.say("Posílám to rodině.")
+            toast("Posílám to rodině.")
             Family.sms(this, s.familyText, maxParts = 2, quick = true) { ok ->
-                speaker.say(if (ok) "${prefs.familyFirstName} už to má." else "Zprávu rodině se nepodařilo odeslat. Zkontrolujte, jestli má telefon signál a kredit.")
+                toast(if (ok) "${prefs.familyFirstName} už to má." else "Zprávu rodině se nepodařilo odeslat. Zkontrolujte, jestli má telefon signál a kredit.")
             }
         })
         if (prefs.familyContacts.isNotEmpty()) s.photo?.let { waButtons(root, Uri.fromFile(File(it)), s.familyText) }
@@ -495,12 +500,11 @@ class LetterActivity : SeniorActivity() {
             val label = if (contacts.size == 1) "💬  WhatsApp: poslat fotku" else "💬  WhatsApp: fotka pro ${c.name}"
             root.addView(Ui.button(this, label, Ui.BLUE) {
                 waOpened = true
-                speaker.say("Ve WhatsAppu ťukněte na zelenou šipku.")
                 Handler(Looper.getMainLooper()).postDelayed({
                     if (isFinishing || isDestroyed) return@postDelayed
                     if (!WhatsAppPhoto.open(this, photo, text, c)) {
                         waOpened = false
-                        speaker.say("WhatsApp se nepodařilo otevřít.")
+                        toast("WhatsApp se nepodařilo otevřít.")
                     }
                 }, 1500)
             })
@@ -539,7 +543,12 @@ class LetterActivity : SeniorActivity() {
         reminded = true
         spoken = null
         render()
-        speaker.say("Připomenu vám to ${LetterReader.date(at)} ráno. Teď ťukněte dole na Hotovo.")
+        toast("Připomenu vám to ${LetterReader.date(at)} ráno.")
+    }
+
+    /** Krátké oznámení na obrazovce místo mluvení (aplikace už nekomentuje nahlas). */
+    private fun toast(text: String) {
+        runOnUiThread { if (!isFinishing) android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }
     }
 
     private fun sendToFamily(auto: Boolean) {

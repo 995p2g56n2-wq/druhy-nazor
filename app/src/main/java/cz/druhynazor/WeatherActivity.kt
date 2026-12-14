@@ -48,7 +48,7 @@ class WeatherActivity : SeniorActivity() {
 
     private fun stop(why: NoPlace) {
         noPlace = why; loading = false; days = null
-        render(); speak()
+        render()
     }
 
     private fun fetch() {
@@ -58,26 +58,18 @@ class WeatherActivity : SeniorActivity() {
                 if (isFinishing) return@runOnUiThread
                 days = d; loading = false
                 render()
-                speak()
             }
         }.start()
     }
 
+    /** Jen na ťuknutí: počasí se samo nahlas nečte (přání Staňi 14. 12. 2026). */
     private fun speak() {
-        val d = days ?: run {
-            speaker.say(when (noPlace) {
-                NoPlace.PERMISSION -> "Abych věděl, kde jste, ťukněte dole na Povolit polohu. Pak v okénku ťukněte na Při používání aplikace."
-                NoPlace.OFF -> "Poloha v telefonu je vypnutá. Ťukněte dole na Zapnout polohu a pak na vypínač Poloha."
-                NoPlace.UNKNOWN -> "Telefon teď neví, kde jste. Zkuste to za chvilku, nejlépe u okna."
-                null -> "Počasí se teď nepodařilo zjistit. Je telefon připojený k internetu?"
-            })
-            return
-        }
+        val d = days ?: return
         val today = d.firstOrNull() ?: return
         val parts = mutableListOf(Weather.sentence(today, true))
         parts += Weather.warnings(today, this).map { it.text }
         d.getOrNull(1)?.let { parts += Weather.sentence(it, false) }
-        speaker.say(parts.joinToString(" "))
+        speaker.read(parts.joinToString(" "))
     }
 
     private fun render() {
@@ -130,7 +122,7 @@ class WeatherActivity : SeniorActivity() {
                     card.addView(Ui.text(this, Weather.sky(it.code).first + "  " + Weather.sentence(it, false), 22f))
                     root.addView(card)
                 }
-                root.addView(Ui.button(this, "🔊  Říct znovu", Ui.CARD, Ui.ACCENT, sp = 21f) { speak() })
+                root.addView(Ui.button(this, "🔊  Přečíst nahlas", Ui.CARD, Ui.ACCENT, sp = 21f) { speak() })
             }
         }
         root.addView(Ui.button(this, "Zavřít", Ui.BG, Ui.MUTED, sp = 18f) { finish() })

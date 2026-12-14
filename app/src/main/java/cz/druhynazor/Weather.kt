@@ -241,7 +241,7 @@ object Weather {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(ctx, PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
-    /** Ráno: když něco hrozí, ukázat to nahlas a případně poslat SMS rodině. Mimo hlavní vlákno. */
+    /** Ráno: když něco hrozí, ukázat to přes celou obrazovku a případně poslat SMS rodině. Mimo hlavní vlákno. */
     fun morning(ctx: Context) {
         val app = ctx.applicationContext
         val today = forecast(app)?.firstOrNull() ?: return

@@ -50,7 +50,6 @@ open class SeniorActivity : Activity() {
     }
 
     override fun onDestroy() {
-        muteSpeaker?.shutdown()
         alive.removeAll { it.get().let { a -> a == null || a === this } }
         super.onDestroy()
     }
@@ -94,7 +93,6 @@ open class SeniorActivity : Activity() {
 
     private var backBtn: android.widget.Button? = null
     private var muteBtn: android.widget.Button? = null
-    private var muteSpeaker: Speaker? = null
     // Ťuknutí na Ztlumit na jiné obrazovce (nebo ranní zapnutí) se ukáže i tady
     private val muteListener = Mute.listen { refreshMute() }
 
@@ -140,8 +138,9 @@ open class SeniorActivity : Activity() {
     private fun toggleMute() {
         val muted = Mute.toggle(this)
         refreshMute()
-        if (!muted) (muteSpeaker ?: Speaker(this).also { muteSpeaker = it }).say("Zvuk je zapnutý.")
-        else android.widget.Toast.makeText(this, "Ztlumeno. Ráno v 7 zase promluví zprávy a léky. Hry a rádio zůstanou potichu.", android.widget.Toast.LENGTH_LONG).show()
+        // Aplikace už nekomentuje nahlas (přání Staňi 14. 12. 2026), zapnutí zvuku stačí ukázat
+        android.widget.Toast.makeText(this, if (muted) "Ztlumeno. Ráno v 7 se zvuk zase zapne. Hry a rádio zůstanou potichu."
+            else "Zvuk je zapnutý.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Stejně jako systémová šipka: obrazovka sama ví, kam o krok zpátky. */

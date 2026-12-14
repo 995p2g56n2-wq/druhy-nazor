@@ -144,8 +144,15 @@ object Modules {
     }
 }
 
-/** Čte texty nahlas česky. */
-class Speaker(private val ctx: Context) {
+/**
+ * Čte texty nahlas česky.
+ *
+ * Přání Staňi 14. 12. 2026: aplikace NEKOMENTUJE nahlas, co se děje (bylo to otravné).
+ * Mluví jen průvodce instalací ([guide] = true: MainActivity, DnSetupActivity, BackGuide).
+ * Mimo instalaci [say] nic neřekne. Nahlas jen [read]: když si to senior sám vyžádá tlačítkem
+ * „Přečíst nahlas“, nebo u pár důležitých upozornění (Pomoc, léky, dopis), kde to Staňa chtěl.
+ */
+class Speaker(private val ctx: Context, private val guide: Boolean = false) {
     // Jeden hlas na celou obrazovku: rozjíždí se jen jednou, pak mluví hned bez čekání.
     private var tts: TextToSpeech? = null
     private var ready = false
@@ -153,7 +160,11 @@ class Speaker(private val ctx: Context) {
     // Ťuknutí na Ztlumit hned umlčí i to, co se zrovna čte
     private val muteListener = Mute.listen { muted -> if (muted) stop() }
 
-    fun say(text: String) {
+    /** Pokyn průvodce instalací. Mimo instalaci mlčí. */
+    fun say(text: String) { if (guide) read(text) }
+
+    /** Přečíst nahlas vždy (jen když není Ztlumeno): tlačítko Přečíst nahlas a důležitá upozornění. */
+    fun read(text: String) {
         if (Mute.on(ctx)) { pending = null; return }
         val t = tts
         if (t != null && ready) { t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "postarano"); return }
