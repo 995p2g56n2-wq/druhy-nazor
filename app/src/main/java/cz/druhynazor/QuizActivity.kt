@@ -121,6 +121,12 @@ class QuizActivity : SeniorActivity() {
         game("🔷  Tři v řadě\núroveň ${Match3Activity.currentLevel(this, GameProgress.level(this))}") {
             startActivity(android.content.Intent(this, Match3Activity::class.java))
         }
+        game("♥️  Solitér\nťukněte na kartu, sama se přesune") {
+            startActivity(android.content.Intent(this, SolitaireActivity::class.java))
+        }
+        game("♠️  Poker\njen o žetony, 4 až 8 protihráčů") {
+            startActivity(android.content.Intent(this, PokerActivity::class.java))
+        }
 
         // Jedna obtížnost pro všechny hry (Staňa 12. 12.: „ať je to pro dospělé, ne pro děcka“)
         root.addView(Ui.text(this, "Obtížnost všech her:", 19f, center = true, color = Ui.MUTED))
