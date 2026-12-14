@@ -99,6 +99,8 @@
         <activity android:name=".KrizovkaActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".OsmismerkaActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".Match3Activity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".SolitaireActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".PokerActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".LinkaActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".RadioActivity" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity
