@@ -101,7 +101,9 @@ object ScamCheck {
         "\\p{L}*\\s+(\\p{L}+\\s+){0,3}(kód|kod|pin|heslo|číslo z sms|cislo z sms)|omylem|omylu")
 
     /** Zpráva, která vám jen doručuje váš vlastní kód (přihlášení, platba kartou): „Váš ověřovací kód je 123456.“ */
-    private val codeDelivery = r("(kód|kod|heslo|pin)\\p{L}*\\s*(je|:|-)?\\s*\\d{4,8}\\b|(kód|kod|heslo)[^.!?\\n]{0,50}\\s(je|:)\\s*\\d{4,8}\\b|" +
+    private val codeDelivery = r("(kód|kod|heslo|pin)\\p{L}*\\s*(je|:|-)?\\s*\\d{4,8}\\b|" +
+        // „Kód pro vyzvednutí: 482915“, „PIN pro otevření boxu 1234“ (Balíkovna, Z-BOX, AlzaBox, ParcelShop)
+        "(kód|kod|pin)\\s+(pro|k|na)\\s+[\\p{L}\\s]{1,40}?(je\\s+|:\\s*|-\\s*)?\\d{4,8}\\b|(kód|kod|heslo)[^.!?\\n]{0,50}\\s(je|:)\\s*\\d{4,8}\\b|" +
         "\\b\\d{4,8}\\s+(je )?(váš|vas|tvůj|tvuj)\\s+(\\p{L}+\\s+)?(kód|kod)")
 
     /**
@@ -127,7 +129,7 @@ object ScamCheck {
         listOf("Dr.Max", "drmax") to setOf("drmax.cz"),
         listOf("Rohlík", "rohlik", "rohlikcz") to setOf("rohlik.cz"),
         listOf("Košík", "kosik", "kosikcz") to setOf("kosik.cz"),
-        listOf("Alza", "alza", "alzacz") to setOf("alza.cz", "alza.sk"),
+        listOf("Alza", "alza", "alzacz", "alzabox") to setOf("alza.cz", "alza.sk"),
         listOf("Mall", "mall", "mallcz") to setOf("mall.cz"),
         listOf("Notino", "notino") to setOf("notino.cz"),
         listOf("Datart", "datart") to setOf("datart.cz"),
@@ -137,11 +139,17 @@ object ScamCheck {
         listOf("Baťa", "bata") to setOf("bata.com", "bata.cz"),
         listOf("Tchibo", "tchibo") to setOf("tchibo.cz"),
         listOf("IKEA", "ikea") to setOf("ikea.com", "ikea.cz"),
-        listOf("Zásilkovna", "zasilkovna", "packeta") to setOf("zasilkovna.cz", "packeta.com", "packeta.cz"),
-        listOf("PPL", "ppl", "pplcz") to setOf("ppl.cz"),
-        listOf("DPD", "dpd", "dpdcz") to setOf("dpd.cz", "dpd.com"),
-        listOf("GLS", "gls", "glscz") to setOf("gls-group.eu", "gls-group.com", "gls-czech.com"),
-        listOf("Česká pošta", "ceskaposta", "postaonline") to setOf("ceskaposta.cz", "postaonline.cz"),
+        listOf("Zásilkovna", "zasilkovna", "packeta", "zbox") to setOf("zasilkovna.cz", "packeta.com", "packeta.cz"),
+        listOf("PPL", "ppl", "pplcz") to setOf("ppl.cz", "pplcz.cz"),
+        listOf("DPD", "dpd", "dpdcz") to setOf("dpd.cz", "dpd.com", "mydpd.cz"),
+        listOf("GLS", "gls", "glscz") to setOf("gls-group.eu", "gls-group.com", "gls-czech.com", "gls-czech.cz"),
+        listOf("DHL", "dhl", "dhlcz") to setOf("dhl.cz", "dhl.com", "dhl.de", "dhlparcel.cz"),
+        listOf("WeDo", "wedo", "ulozenka") to setOf("wedo.cz", "ulozenka.cz"),
+        listOf("Geis", "geis") to setOf("geis.cz", "geis-group.cz", "geis-group.com"),
+        // Pošta posílá SMS jako „CeskaPosta“ i „Balikovna“ a odkazy na všechny své weby (Staňa 15. 12.: pravá SMS
+        // z Balíkovny vyplašila rodinu)
+        listOf("Česká pošta", "ceskaposta", "postaonline", "balikovna", "cpost", "posta") to
+            setOf("ceskaposta.cz", "postaonline.cz", "cpost.cz", "balikovna.cz"),
         listOf("České dráhy", "cd", "ceskedrahy") to setOf("cd.cz"),
         listOf("RegioJet", "regiojet") to setOf("regiojet.cz", "regiojet.com")
     ).flatMap { (names, domains) -> names.drop(1).map { it to (names[0] to domains) } }.toMap()
@@ -241,6 +249,28 @@ object ScamCheck {
         // Seznam originálů: falešná adresa banky, pošty, úřadu… je podvod s tvrdým důkazem
         originals(text, sender, learned, hits.map { it.sign })?.let { return it }
 
+        val asks = askSend.containsMatchIn(text)
+        // Všechny odkazy vedou na pravý web pošty, přepravce, banky nebo úřadu (balikovna.cz, ppl.cz…): podvodník
+        // z takového odkazu nic nemá. Pravé avízo o balíku proto rodinu neruší, ať přišlo od kohokoli
+        // (pošta neříká, z jakého čísla SMS posílá). Vadí jen to, co je nebezpečné i bez odkazu.
+        val hostsAll = links(text).map { it.host }
+        if (hostsAll.isNotEmpty() && hostsAll.all { isOfficialSite(it) } &&
+            hits.none { it.danger && !(it.soft && !asks) }) {
+            val o = hostsAll.firstNotNullOfOrNull { Originaly.officialOf(it)?.name }
+                ?: knownSenders.values.firstOrNull { (_, d) -> siteOf(hostsAll.first()) in d }?.first
+            val delivery = hits.any { it.sign == "Jako doručení" }
+            val what = if (delivery) "Zpráva o zásilce${o?.let { " ($it)" } ?: ""}." else "Zpráva${o?.let { " od $it" } ?: ""}."
+            return Result(Level.OK, "$what Odkaz vede na pravou stránku ${siteOf(hostsAll.first())}.",
+                listOf(if (isServiceSender(sender)) "Reklama" else "Schváleno"), promo = true)
+        }
+        // Kód k vyzvednutí balíku nebo kód pro přihlášení bez odkazu, i z běžného čísla: sám o sobě není podvod
+        if (sender != null && links.isEmpty() && !asks && codeDelivery.containsMatchIn(text) &&
+            hits.none { it.danger && !it.soft }) {
+            val name = Originaly.bySender(norm(sender))?.name ?: sender.trim()
+            return Result(Level.OK, "Je v ní kód od $name. Nikomu ho neříkejte ani neposílejte, ani když volá banka nebo policie.",
+                listOf("Kód"), promo = true)
+        }
+
         // Odesílatel se jménem, nebo kdokoli, jehož zprávu rodina už jednou schválila
         if (isServiceSender(sender) || (!sender.isNullOrBlank() && !learned.isNullOrEmpty())) {
             val key = norm(sender!!)
@@ -248,12 +278,15 @@ object ScamCheck {
                 // „TescoMobil“, „TescoMobileCZ“, „TESCO MOB“: stačí shodný začátek jména
                 k.length >= 5 && key.length >= 6 && (key.startsWith(k) || k.startsWith(key))
             }.maxByOrNull { it.key.length }?.value
-            val official = (known?.second ?: emptySet()) + (learned ?: emptySet())
+                // Banky, pošta, přepravci a úřady ze seznamu originálů (Originaly.kt): „Balikovna“, „CSOB“, „DHL“…
+                ?: (if (isServiceSender(sender)) Originaly.bySender(key) else null)?.let { it.name to it.official }
+            // Jméno odesílatele patří originálu: platí i všechny jeho pravé weby (CeskaPosta → balikovna.cz, cpost.cz)
+            val original = if (isServiceSender(sender)) Originaly.bySender(key)?.official ?: emptySet() else emptySet()
+            val official = (known?.second ?: emptySet()) + original + (learned ?: emptySet())
             val name = known?.first ?: sender.trim()
             val foreign = links.filterNot { siteBelongs(key, it, official) }
             val trusted = known != null || !learned.isNullOrEmpty() ||
                 (links.isNotEmpty() && foreign.isEmpty()) // jméno odesílatele sedí na stránku v odkazu
-            val asks = askSend.containsMatchIn(text)
             // U známého odesílatele vadí jen to, co je opravdu nebezpečné (viz Rule.soft)
             val danger = hits.any { it.danger && !(trusted && it.soft && !asks) }
             val delivery = links.isEmpty() && !asks && codeDelivery.containsMatchIn(text)
@@ -312,9 +345,7 @@ object ScamCheck {
                 listOf("Falešná adresa") + other, hard = true, strong = true)
         }
         val key = sender?.let { norm(it) } ?: ""
-        val senderOriginal = if (isServiceSender(sender) && key.length >= 2) Originaly.all.firstOrNull { o ->
-            o.tokens.any { t -> val tk = norm(t); tk == key || (tk.length >= 5 && key.startsWith(tk)) }
-        } else null
+        val senderOriginal = if (isServiceSender(sender)) Originaly.bySender(key) else null
         val named = (Originaly.mentioned(text) + listOfNotNull(senderOriginal)).distinct()
         if (named.isEmpty()) return null
         val senderSites = knownSenders[key]?.second ?: emptySet()
@@ -333,6 +364,13 @@ object ScamCheck {
         return Result(Level.SCAM,
             "Tváří se jako ${o.name}, ale odkaz vede na cizí stránku $h. Pravý web je ${o.official.first()}.",
             listOf("Odkaz jinam") + other, hard = true)
+    }
+
+    /** Pravý web banky, pošty, přepravce, úřadu nebo známého obchodu (i podstránky: b2c.cpost.cz, tracking.packeta.com). */
+    private fun isOfficialSite(host: String): Boolean {
+        if (Originaly.isAnyOfficial(host)) return true
+        val site = siteOf(host)
+        return knownSenders.values.any { (_, d) -> site in d }
     }
 
     /** Znaky, které samy o sobě nejsou znakem podvodu (k „novému webu“ musí být ještě jiný, aby se blokovalo). */

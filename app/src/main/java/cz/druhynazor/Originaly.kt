@@ -54,7 +54,14 @@ object Originaly {
         Original("Česká pošta", r("(česká pošta|ceska posta|českou poštu|ceskou postu|balíkovn|balikovn)"),
             listOf("ceskaposta", "cpost", "balikovna", "posta", "postaonline"),
             setOf("ceskaposta.cz", "postaonline.cz", "cpost.cz", "balikovna.cz")),
-        Original("Zásilkovna", null, listOf("zasilkovna", "packeta"), setOf("zasilkovna.cz", "packeta.com", "packeta.cz")),
+        Original("Zásilkovna", null, listOf("zasilkovna", "packeta", "zbox"), setOf("zasilkovna.cz", "packeta.com", "packeta.cz")),
+        // Přepravci: jen falešné adresy a jméno odesílatele (o PPL nebo DPD píše v SMS i e-shop, který balík posílá)
+        Original("PPL", null, listOf("ppl", "pplcz"), setOf("ppl.cz", "pplcz.cz")),
+        Original("DPD", null, listOf("dpd", "dpdcz"), setOf("dpd.cz", "dpd.com", "mydpd.cz")),
+        Original("GLS", null, listOf("gls", "glscz"), setOf("gls-group.eu", "gls-group.com", "gls-czech.com", "gls-czech.cz")),
+        Original("DHL", null, listOf("dhl", "dhlcz"), setOf("dhl.cz", "dhl.com", "dhl.de", "dhlparcel.cz")),
+        Original("WeDo", null, listOf("wedo", "ulozenka"), setOf("wedo.cz", "ulozenka.cz")),
+        Original("Geis", null, listOf("geis"), setOf("geis.cz", "geis-group.cz", "geis-group.com")),
         // ---- Operátoři: jen falešné adresy (o O2 nebo Vodafone se v SMS píše i běžně, třeba O2 arena) ----
         Original("O2", null, listOf("o2"), setOf("o2.cz", "o2tv.cz", "o2family.cz")),
         Original("T-Mobile", null, listOf("tmobile", "t-mobile"), setOf("t-mobile.cz")),
@@ -125,10 +132,25 @@ object Originaly {
     private val phishWords = setOf("cz", "overeni", "overit", "bezpecnost", "secure", "security", "login", "prihlaseni", "ucet",
         "ucty", "platba", "platby", "klient", "klienti", "online", "banka", "bank", "banking", "support", "podpora", "aktualizace",
         "update", "verify", "verification", "identita", "id", "portal", "sms", "faktura", "vraceni", "vratka", "preplatek",
-        "doplatek", "help", "service", "servis", "info", "app", "web", "my", "moje", "auth", "kontrola", "blokace", "odblokovani")
+        "doplatek", "help", "doruceni", "dorucovani", "zasilka", "zasilky", "balik", "baliky", "tracking", "track", "parcel",
+        "delivery", "sledovani", "redelivery", "service", "servis", "info", "app", "web", "my", "moje", "auth", "kontrola", "blokace", "odblokovani")
 
     /** Běžná slova, která samotná falešnou adresu nedělají (posta.sk, znamka.eu, dalnice-d1.cz…). */
     private val weakTokens = setOf("posta", "znamka", "dalnice")
+
+    /**
+     * Originál podle jména odesílatele SMS: „CeskaPosta“, „Balikovna“, „PPL CZ“, „DHL“… (null = neznámé jméno).
+     * key = jméno odesílatele malými písmeny bez mezer a diakritiky (ScamCheck.norm).
+     */
+    fun bySender(key: String): Original? {
+        if (key.length < 2) return null
+        return all.firstOrNull { o ->
+            o.tokens.any { t -> val tk = t.replace("-", ""); tk == key || (tk.length >= 5 && key.startsWith(tk)) }
+        }
+    }
+
+    /** Web patří k některému originálu (bance, poště, přepravci, úřadu…)? */
+    fun officialOf(host: String): Original? = all.firstOrNull { isOfficial(it, host) }
 
     /** Originály, které text zprávy zmiňuje. */
     fun mentioned(text: String): List<Original> = all.filter { it.mention?.containsMatchIn(text) == true }

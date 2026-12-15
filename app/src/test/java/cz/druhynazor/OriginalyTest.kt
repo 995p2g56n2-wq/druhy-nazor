@@ -95,4 +95,30 @@ class OriginalyTest {
         notBlocked("+420605111222", "Muj novy eshop: rb-moda.cz, mrkni")
         notBlocked(null, "Koukni na posta.sk/sluzby a na znamka.eu")
     }
+
+    /** Staňa 15. 12.: pravá SMS z Balíkovny vyplašila rodinu. Pravá avíza pošty a přepravců musí projít. */
+    @Test fun praveBalikyNeplasi() {
+        ok("Balikovna", "Zasilka DR1234567890U je pripravena k vyzvednuti v Balikovne Ladna. Kod pro vyzvednuti: 482915. Vice na www.balikovna.cz")
+        ok("CeskaPosta", "Zasilka RR123456789CZ je ulozena na poste Ladna. Vyzvednete do 22.12. https://b2c.cpost.cz/zasilky")
+        ok("Ceska posta", "Vase zasilka DR1234567890U je pripravena v Balikovne. Detail: https://www.balikovna.cz/x")
+        ok("CeskaPosta", "Zasilka DR1234567890U bude dnes dorucena. Dobirka 450 Kc, zaplatit muzete kartou. https://www.postaonline.cz/x")
+        ok("BALIKOVNA", "Balikovna: zasilka DR1234567890U ceka ve vydejnim boxu, PIN pro otevreni 1234. Vyzvednete do 18.12.")
+        ok("7979", "Ceska posta: zasilka DR1234567890U ceka v Balikovne. Kod pro vyzvednuti 482915. www.balikovna.cz")
+        ok("+420731111222", "Ceska posta: zasilka DR1234567890U je pripravena v Balikovne. PIN pro vyzvednuti 482915.")
+        ok("PPL CZ", "Zasilka ceka na ParcelShopu. Kod pro vyzvednuti 1234. https://ppl.cz/x")
+        ok("DHL", "Vase zasilka bude dorucena zitra. Sledovani: https://www.dhl.com/cz-cs/x")
+        ok("AlzaBox", "Zasilka ceka v AlzaBoxu. Kod 123456. https://alza.cz/x")
+        ok("+420733111222", "Vas balik od DPD dorazi dnes, dobirka 990 Kc. Zaplatit muzete predem: https://www.dpd.com/cz/x")
+    }
+
+    @Test fun falesneBalikyDal() {
+        blocked("Balikovna", "Vas balik nelze dorucit. Doplatte 49 Kc: https://balikovna-cz.com/p")
+        blocked("CeskaPosta", "Zasilka ceka na doplatek cla 199 Kc: https://cpost-cz.online/x")
+        blocked("PPL", "Balik nelze dorucit, doplnte adresu https://ppl-cz.top/x")
+        blocked("+420733111222", "DHL: zasilka pozastavena, doplnte adresu https://dhl-doruceni.top/x")
+        blocked("DPD", "Vas balik ceka, zaplatte 35 Kc https://dpd-cz.shop/a")
+        assertEquals(ScamCheck.Level.SCAM, check("+420733111222", "Balikovna: vas balik ceka, uhradte poplatek 35 Kc https://bit.ly/abc").level)
+        // Pravý web, ale chce kód poslat nebo psát na WhatsApp: pořád hlásit
+        assertTrue(check("+420733111222", "Ceska posta: posli mi kod z SMS, jinak balik nedorucime. www.balikovna.cz").level != ScamCheck.Level.OK)
+    }
 }
