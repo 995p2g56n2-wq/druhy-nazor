@@ -56,12 +56,12 @@ object Originaly {
             setOf("ceskaposta.cz", "postaonline.cz", "cpost.cz", "balikovna.cz")),
         Original("Zásilkovna", null, listOf("zasilkovna", "packeta", "zbox"), setOf("zasilkovna.cz", "packeta.com", "packeta.cz")),
         // Přepravci: jen falešné adresy a jméno odesílatele (o PPL nebo DPD píše v SMS i e-shop, který balík posílá)
-        Original("PPL", null, listOf("ppl", "pplcz"), setOf("ppl.cz", "pplcz.cz")),
-        Original("DPD", null, listOf("dpd", "dpdcz"), setOf("dpd.cz", "dpd.com", "mydpd.cz")),
-        Original("GLS", null, listOf("gls", "glscz"), setOf("gls-group.eu", "gls-group.com", "gls-czech.com", "gls-czech.cz")),
-        Original("DHL", null, listOf("dhl", "dhlcz"), setOf("dhl.cz", "dhl.com", "dhl.de", "dhlparcel.cz")),
-        Original("WeDo", null, listOf("wedo", "ulozenka"), setOf("wedo.cz", "ulozenka.cz")),
-        Original("Geis", null, listOf("geis"), setOf("geis.cz", "geis-group.cz", "geis-group.com")),
+        Original("PPL", null, listOf("ppl", "pplcz"), setOf("ppl.cz")),
+        Original("DPD", null, listOf("dpd", "dpdcz"), setOf("dpd.cz", "dpd.com")),
+        Original("GLS", null, listOf("gls", "glscz"), setOf("gls-group.eu", "gls-group.com", "gls-czech.com")),
+        Original("DHL", null, listOf("dhl", "dhlcz"), setOf("dhl.cz", "dhl.com", "dhl.de")),
+        Original("WeDo", null, listOf("wedo"), setOf("wedo.cz")),
+        Original("Geis", null, listOf("geis"), setOf("geis.cz")),
         // ---- Operátoři: jen falešné adresy (o O2 nebo Vodafone se v SMS píše i běžně, třeba O2 arena) ----
         Original("O2", null, listOf("o2"), setOf("o2.cz", "o2tv.cz", "o2family.cz")),
         Original("T-Mobile", null, listOf("tmobile", "t-mobile"), setOf("t-mobile.cz")),

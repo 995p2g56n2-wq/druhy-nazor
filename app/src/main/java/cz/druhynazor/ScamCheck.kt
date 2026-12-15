@@ -68,7 +68,7 @@ object ScamCheck {
                 "(\\d{3}|peníz|penez|penize|korun|tisíc|tisic|litr|stovk).{0,40}(půjč|pujc))"), 4,
             "Chce půjčit", "Chce půjčit peníze. Účet kamaráda nebo vnoučete mohl někdo ukrást. Zavolejte mu na číslo, které znáte.",
             danger = true),
-        Rule(r("((pošl|posl|přepiš|prepis|napiš|napis)\\p{L}* (mi )?(ho |ten |ty |to |tu )?(kód|kod|číslo z sms|cislo z sms)|" +
+        Rule(r("((?<!ne)(pošl|posl|přepiš|prepis|napiš|napis)\\p{L}*\\s+(\\p{L}+\\s+){0,3}(kód|kod|číslo z sms|cislo z sms)|" +
                 "(přišel|prisel|přijde|prijde|dorazil) ti (\\p{L}+ )?(kód|kod)|(omylem|omylu).{0,40}(kód|kod|sms)|" +
                 "\\dmístný kód|\\dmistny kod|ciferný kód|ciferny kod)"), 4,
             "Kód z SMS", "Chce kód, který vám přišel v SMS. S ním vám ukradne účet nebo peníze. Nikomu ho neposílejte.",
@@ -140,18 +140,144 @@ object ScamCheck {
         listOf("Tchibo", "tchibo") to setOf("tchibo.cz"),
         listOf("IKEA", "ikea") to setOf("ikea.com", "ikea.cz"),
         listOf("Zásilkovna", "zasilkovna", "packeta", "zbox") to setOf("zasilkovna.cz", "packeta.com", "packeta.cz"),
-        listOf("PPL", "ppl", "pplcz") to setOf("ppl.cz", "pplcz.cz"),
-        listOf("DPD", "dpd", "dpdcz") to setOf("dpd.cz", "dpd.com", "mydpd.cz"),
-        listOf("GLS", "gls", "glscz") to setOf("gls-group.eu", "gls-group.com", "gls-czech.com", "gls-czech.cz"),
-        listOf("DHL", "dhl", "dhlcz") to setOf("dhl.cz", "dhl.com", "dhl.de", "dhlparcel.cz"),
-        listOf("WeDo", "wedo", "ulozenka") to setOf("wedo.cz", "ulozenka.cz"),
-        listOf("Geis", "geis") to setOf("geis.cz", "geis-group.cz", "geis-group.com"),
+        listOf("PPL", "ppl", "pplcz") to setOf("ppl.cz"),
+        listOf("DPD", "dpd", "dpdcz") to setOf("dpd.cz", "dpd.com"),
+        listOf("GLS", "gls", "glscz") to setOf("gls-group.eu", "gls-group.com", "gls-czech.com"),
+        listOf("DHL", "dhl", "dhlcz") to setOf("dhl.cz", "dhl.com", "dhl.de"),
+        listOf("WeDo", "wedo") to setOf("wedo.cz"),
+        listOf("Geis", "geis") to setOf("geis.cz"),
         // Pošta posílá SMS jako „CeskaPosta“ i „Balikovna“ a odkazy na všechny své weby (Staňa 15. 12.: pravá SMS
         // z Balíkovny vyplašila rodinu)
         listOf("Česká pošta", "ceskaposta", "postaonline", "balikovna", "cpost", "posta") to
             setOf("ceskaposta.cz", "postaonline.cz", "cpost.cz", "balikovna.cz"),
         listOf("České dráhy", "cd", "ceskedrahy") to setOf("cd.cz"),
-        listOf("RegioJet", "regiojet") to setOf("regiojet.cz", "regiojet.com")
+        listOf("RegioJet", "regiojet") to setOf("regiojet.cz", "regiojet.com"),
+        // ---- Velký seznam firem, které v Česku posílají SMS (Staňa 15. 12.: „ať to netestujeme do nekonečna“) ----
+        // Jen weby, které jsme ověřili (oficiální stránka nebo seznam úřadu), nebo web = přesně jméno firmy.
+        // Sociální sítě a služby s cizím obsahem (Google, Facebook, Microsoft…) tu záměrně nejsou:
+        // podvodník si na nich umí udělat vlastní stránku.
+        // Banky a půjčky (falešné adresy hlídá Originaly.kt)
+        listOf("Česká spořitelna", "csas", "ceskasporitelna", "sporitelna", "george") to setOf("csas.cz", "ceskasporitelna.cz", "servis24.cz"),
+        listOf("ČSOB", "csob", "postovnisporitelna") to setOf("csob.cz", "postovnisporitelna.cz"),
+        listOf("Komerční banka", "kb", "komercnibanka", "mojekb") to setOf("kb.cz", "mojekb.cz"),
+        listOf("Raiffeisenbank", "raiffeisen", "raiffeisenbank", "rb", "rbcz") to setOf("rb.cz"),
+        listOf("Moneta", "moneta", "monetabank") to setOf("moneta.cz"),
+        listOf("Air Bank", "airbank") to setOf("airbank.cz"),
+        listOf("Fio banka", "fio", "fiobanka") to setOf("fio.cz"),
+        listOf("UniCredit", "unicredit", "unicreditbank") to setOf("unicreditbank.cz"),
+        listOf("mBank", "mbank") to setOf("mbank.cz"),
+        listOf("Creditas", "creditas") to setOf("creditas.cz"),
+        listOf("Partners Banka", "partners", "partnersbanka") to setOf("partnersbanka.cz"),
+        listOf("J&T Banka", "jtbanka") to setOf("jtbanka.cz"),
+        listOf("Hello bank", "hellobank") to setOf("hellobank.cz"),
+        listOf("Oberbank", "oberbank") to setOf("oberbank.cz"),
+        listOf("Revolut", "revolut") to setOf("revolut.com"),
+        listOf("Twisto", "twisto") to setOf("twisto.cz"),
+        listOf("Home Credit", "homecredit") to setOf("homecredit.cz"),
+        listOf("Cofidis", "cofidis") to setOf("cofidis.cz"),
+        listOf("Essox", "essox") to setOf("essox.cz"),
+        listOf("Bankovní identita", "bankid", "bankovniidentita") to setOf("bankid.cz", "bankovniidentita.cz"),
+        listOf("Modrá pyramida", "modrapyramida") to setOf("modrapyramida.cz"),
+        listOf("Buřinka", "burinka") to setOf("burinka.cz"),
+        listOf("GoPay", "gopay") to setOf("gopay.com", "gopay.cz"),
+        listOf("ComGate", "comgate") to setOf("comgate.cz"),
+        // Pojišťovny
+        listOf("Kooperativa", "koop", "kooperativa") to setOf("koop.cz"),
+        listOf("ČPP", "cpp", "cppcz") to setOf("cpp.cz"),
+        listOf("Allianz", "allianz") to setOf("allianz.cz"),
+        listOf("Generali Česká", "generali", "generaliceska", "ceskapojistovna") to setOf("generaliceska.cz"),
+        listOf("ČSOB Pojišťovna", "csobpoj", "csobpojistovna") to setOf("csobpoj.cz"),
+        listOf("UNIQA", "uniqa") to setOf("uniqa.cz"),
+        listOf("Direct", "direct") to setOf("direct.cz"),
+        listOf("NN", "nn") to setOf("nn.cz"),
+        listOf("Pillow", "pillow") to setOf("pillow.cz"),
+        // Zdravotní pojišťovny (ověřeno na mzd.gov.cz, rozcestník služeb zdravotních pojišťoven)
+        listOf("VZP", "vzp") to setOf("vzp.cz"),
+        listOf("VoZP", "vozp") to setOf("vozp.cz"),
+        listOf("ČPZP", "cpzp") to setOf("cpzp.cz"),
+        listOf("OZP", "ozp") to setOf("ozp.cz"),
+        listOf("ZP Škoda", "zps", "zpskoda") to setOf("zpskoda.cz"),
+        listOf("ZP MV ČR", "zpmv", "zpmvcr") to setOf("zpmvcr.cz"),
+        listOf("RBP", "rbp", "rbp213", "my213") to setOf("rbp-zp.cz", "rbp213.cz", "my213.cz"),
+        listOf("eRecept", "erecept", "sukl") to setOf("sukl.cz"),
+        // Úřady
+        listOf("Finanční správa", "financnisprava", "fs") to setOf("financnisprava.cz", "mfcr.cz"),
+        listOf("ČSSZ", "cssz") to setOf("cssz.cz"),
+        listOf("Úřad práce", "uradprace", "upcr") to setOf("uradprace.cz"),
+        listOf("Datová schránka", "datovaschranka", "isds") to setOf("mojedatovaschranka.cz"),
+        listOf("Identita občana", "identitaobcana", "nia") to setOf("identitaobcana.cz"),
+        listOf("Portál občana", "portalobcana", "gov", "govcz") to setOf("gov.cz"),
+        listOf("Policie ČR", "policie", "policiecr") to setOf("policie.cz"),
+        listOf("eDálnice", "edalnice") to setOf("edalnice.cz"),
+        listOf("ČHMÚ", "chmu") to setOf("chmu.cz"),
+        listOf("Hasiči", "hzscr", "hasici") to setOf("hzscr.cz"),
+        // Operátoři
+        listOf("Kaktus", "kaktus", "mujkaktus") to setOf("mujkaktus.cz"),
+        listOf("Mobil.cz", "mobilcz") to setOf("mobil.cz"),
+        listOf("Nordic Telecom", "nordictelecom", "nordic") to setOf("nordictelecom.cz"),
+        listOf("SAZKAmobil", "sazkamobil") to setOf("sazkamobil.cz"),
+        // Energie a voda
+        listOf("ČEZ", "cez", "cezprodej", "cezdistribuce") to setOf("cez.cz", "cezdistribuce.cz", "skupinacez.cz"),
+        listOf("E.ON", "eon") to setOf("eon.cz"),
+        listOf("PRE", "pre", "prazskaenergetika") to setOf("pre.cz"),
+        listOf("Pražská plynárenská", "ppas", "prazskaplynarenska") to setOf("ppas.cz"),
+        listOf("Bohemia Energy", "bohemiaenergy") to setOf("bohemiaenergy.cz"),
+        listOf("Centropol", "centropol") to setOf("centropol.cz"),
+        listOf("MND", "mnd") to setOf("mnd.cz"),
+        listOf("GasNet", "gasnet") to setOf("gasnet.cz"),
+        listOf("Veolia", "veolia") to setOf("veolia.cz"),
+        // Obchody, lékárny, služby
+        listOf("CZC", "czc") to setOf("czc.cz"),
+        listOf("Electro World", "electroworld") to setOf("electroworld.cz"),
+        listOf("Okay", "okay") to setOf("okay.cz"),
+        listOf("Euronics", "euronics") to setOf("euronics.cz"),
+        listOf("Kasa", "kasa") to setOf("kasa.cz"),
+        listOf("Rossmann", "rossmann") to setOf("rossmann.cz"),
+        listOf("Benu", "benu") to setOf("benu.cz"),
+        listOf("Pilulka", "pilulka") to setOf("pilulka.cz"),
+        listOf("Hornbach", "hornbach") to setOf("hornbach.cz"),
+        listOf("OBI", "obi") to setOf("obi.cz"),
+        listOf("Bauhaus", "bauhaus") to setOf("bauhaus.cz"),
+        listOf("Mountfield", "mountfield") to setOf("mountfield.cz"),
+        listOf("Decathlon", "decathlon") to setOf("decathlon.cz"),
+        listOf("Sportisimo", "sportisimo") to setOf("sportisimo.cz"),
+        listOf("Intersport", "intersport") to setOf("intersport.cz"),
+        listOf("Answear", "answear") to setOf("answear.cz"),
+        listOf("Zalando", "zalando") to setOf("zalando.cz"),
+        listOf("Makro", "makro") to setOf("makro.cz"),
+        listOf("JYSK", "jysk") to setOf("jysk.cz"),
+        listOf("XXXLutz", "xxxlutz") to setOf("xxxlutz.cz"),
+        listOf("Sconto", "sconto") to setOf("sconto.cz"),
+        listOf("Bonami", "bonami") to setOf("bonami.cz"),
+        listOf("Heureka", "heureka") to setOf("heureka.cz"),
+        listOf("Slevomat", "slevomat") to setOf("slevomat.cz"),
+        listOf("Knihy Dobrovský", "dobrovsky", "knihydobrovsky") to setOf("knihydobrovsky.cz"),
+        listOf("Luxor", "luxor") to setOf("luxor.cz"),
+        listOf("Allegro", "allegro") to setOf("allegro.cz"),
+        listOf("Sazka", "sazka") to setOf("sazka.cz"),
+        listOf("Tipsport", "tipsport") to setOf("tipsport.cz"),
+        listOf("Fortuna", "fortuna", "ifortuna") to setOf("ifortuna.cz"),
+        listOf("Benzina", "benzina", "orlen") to setOf("benzina.cz"),
+        listOf("Wolt", "wolt") to setOf("wolt.com"),
+        listOf("Foodora", "foodora") to setOf("foodora.cz"),
+        listOf("Bolt", "bolt") to setOf("bolt.eu"),
+        listOf("Uber", "uber") to setOf("uber.com"),
+        listOf("Liftago", "liftago") to setOf("liftago.com"),
+        // Doprava
+        listOf("Leo Express", "leoexpress") to setOf("leoexpress.com"),
+        listOf("FlixBus", "flixbus") to setOf("flixbus.cz"),
+        listOf("Arriva", "arriva") to setOf("arriva.cz"),
+        listOf("DPP", "dpp") to setOf("dpp.cz"),
+        listOf("Lítačka", "litacka", "pid") to setOf("litacka.cz", "pid.cz"),
+        listOf("Smartwings", "smartwings") to setOf("smartwings.com"),
+        // Přepravci navíc
+        listOf("TOPTRANS", "toptrans") to setOf("toptrans.cz"),
+        listOf("UPS", "ups") to setOf("ups.com"),
+        listOf("FedEx", "fedex") to setOf("fedex.com"),
+        // Laboratoře a objednání k lékaři
+        listOf("Synlab", "synlab") to setOf("synlab.cz"),
+        listOf("Unilabs", "unilabs") to setOf("unilabs.cz"),
+        listOf("Reservio", "reservio") to setOf("reservio.com")
     ).flatMap { (names, domains) -> names.drop(1).map { it to (names[0] to domains) } }.toMap()
 
     // U jména odesílatele, které sedí na název stránky, věříme jen běžným koncovkám
@@ -256,7 +382,8 @@ object ScamCheck {
         val hostsAll = links(text).map { it.host }
         if (hostsAll.isNotEmpty() && hostsAll.all { isOfficialSite(it) } &&
             hits.none { it.danger && !(it.soft && !asks) }) {
-            val o = hostsAll.firstNotNullOfOrNull { Originaly.officialOf(it)?.name }
+            val o = (if (isServiceSender(sender)) knownSenders[norm(sender!!)]?.first else null)
+                ?: hostsAll.firstNotNullOfOrNull { Originaly.officialOf(it)?.name }
                 ?: knownSenders.values.firstOrNull { (_, d) -> siteOf(hostsAll.first()) in d }?.first
             val delivery = hits.any { it.sign == "Jako doručení" }
             val what = if (delivery) "Zpráva o zásilce${o?.let { " ($it)" } ?: ""}." else "Zpráva${o?.let { " od $it" } ?: ""}."
