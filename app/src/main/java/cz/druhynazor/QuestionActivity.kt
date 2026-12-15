@@ -7,17 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import cz.druhynazor.Ui.dp
-import java.util.Locale
 
 /** Celá obrazovka po hovoru s neznámým číslem: „Chtěl po vás peníze nebo kód?“ */
 class QuestionActivity : SeniorActivity() {
 
-    private var tts: TextToSpeech? = null
     private var number = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +39,6 @@ class QuestionActivity : SeniorActivity() {
         row.addView(yes, lp()); row.addView(no, lp())
         root.addView(row)
         setContentView(root)
-        say("Právě vám volalo neznámé číslo. Chtěl po vás peníze nebo kód? Klepněte ano, nebo ne.")
     }
 
     private fun answerYes() {
@@ -68,26 +64,6 @@ class QuestionActivity : SeniorActivity() {
         })
         root.addView(Ui.button(this, "Zavřít", Ui.BAD, Color.WHITE, sp = 18f) { finish() })
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BAD); isFillViewport = true; addView(root) })
-        say("Podvod. Nic neposílejte a nikam nechoďte. ${prefs.familyName} už o tom ví.")
-    }
-
-    private val muteListener = Mute.listen { muted -> if (muted) tts?.stop() }
-
-    private fun say(text: String) {
-        tts?.shutdown()
-        if (Mute.on(this)) { tts = null; return }
-        tts = Voice.tts(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("cs", "CZ")
-                tts?.setSpeechRate(0.9f)
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dn")
-            }
-        }
-    }
-
-    override fun onDestroy() {
-        tts?.shutdown()
-        super.onDestroy()
     }
 
     companion object {

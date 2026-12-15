@@ -474,7 +474,7 @@ class LetterActivity : SeniorActivity() {
         photoView(s)?.let { root.addView(it) }
         val next = "Až bude zaplaceno, ťukněte dole na Už je zaplaceno."
         root.addView(Ui.text(this, next, 21f, center = true))
-        say("Připomínám. ${s.about} ${s.todo(LocalDate.now())}", important = true)
+        say("Připomínám. ${s.about} ${s.todo(LocalDate.now())}")
         root.addView(Ui.text(this, "👇", 40f, center = true))
         root.addView(Ui.button(this, "✅  Už je zaplaceno", Ui.OK) {
             LetterStore.done(this, s.id); LetterReminder.cancel(this, s.id); finish()
