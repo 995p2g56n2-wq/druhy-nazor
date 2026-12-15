@@ -13,7 +13,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -241,7 +240,10 @@ object Weather {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(ctx, PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
-    /** Ráno: když něco hrozí, ukázat to přes celou obrazovku a případně poslat SMS rodině. Mimo hlavní vlákno. */
+    /**
+     * Ráno: když něco hrozí, jen tiché oznámení (žádná obrazovka sama od sebe, žádný hlas: Staňa se 15. 12.
+     * lekl, když telefon sám začal mluvit o náledí) a případně SMS rodině. Mimo hlavní vlákno.
+     */
     fun morning(ctx: Context) {
         val app = ctx.applicationContext
         val today = forecast(app)?.firstOrNull() ?: return
@@ -250,9 +252,7 @@ object Weather {
         val main = Handler(Looper.getMainLooper())
         main.post {
             val i = Intent(app, WeatherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            Notify.show(app, NOTIF, Notify.CH_QUESTION, "${sky(today.code).first} Počasí: pozor", warn.first().text, i)
-            val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            if (h in 8..20) try { app.startActivity(i) } catch (e: Exception) { Log.w("DruhyNazor", "Počasí: obrazovka nejde otevřít", e) }
+            Notify.show(app, NOTIF, Notify.CH_MSG, "${sky(today.code).first} Počasí: pozor", warn.first().text, i)
             // Rodině jen při velkém nebezpečí a nejvýš jednou za den (každá SMS stojí kredit)
             val big = warn.firstOrNull { it.level >= 2 && it.family.isNotEmpty() }
             val p = prefs(app)

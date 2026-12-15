@@ -100,7 +100,7 @@ object FunUi {
         val card = Ui.card(a)
         card.addView(Ui.title(a, "☀️  Počasí a výstrahy",
             "Ráno v 8:00 se podívá na předpověď. Když hrozí vedro (od 31 °C), náledí, mráz, silný vítr nebo bouřky, " +
-                "ukáže přes celou obrazovku jednou větou, co dělat. Dlaždice Počasí ukáže předpověď na dnes a zítra kdykoli.",
+                "pošle oznámení s jednou větou, co dělat. Dlaždice Počasí ukáže předpověď na dnes a zítra kdykoli.",
             "Místo: počasí se hlásí tam, kde je telefon. Jen když chcete jiné místo, ťukněte na Jiné místo a napište obec.",
             "Předpověď: Open-Meteo.com (CC BY 4.0). Pošle se jen přibližné místo (asi na 1 km). " +
                 "Varování jsou pomůcka, ne oficiální výstrahy ČHMÚ."))
