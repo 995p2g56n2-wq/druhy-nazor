@@ -917,15 +917,23 @@ button.zpet{background:var(--card);color:var(--ink);border:2px solid var(--line)
 const STRANKA_NEPLATNA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
-<title>Jsme tu</title><style>${STYL}</style></head><body><main><h1>Odkaz už neplatí</h1>
-<p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Nastavení, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main></body></html>`;
+<title>Jsme tu</title><style>${STYL}</style></head><body><main><button class="zpet" id="zpet" hidden>⬅ Zpět</button><h1>Odkaz už neplatí</h1>
+<p>Tento odkaz nefunguje. Na telefonu seniora otevřete „Nebojím se“, Nastavení, a v části Od rodiny ťukněte na Poslat odkaz znovu.</p></main>
+<script>
+// Zpět jen tam, odkud se dá vrátit (z Jsme tu nebo z jiné stránky)
+const z = document.getElementById("zpet");
+let seznam = false; try { seznam = sessionStorage.getItem("jsmetu-rozcesti") === "1" || JSON.parse(localStorage.getItem("jsmetu-seznam") || "[]").length > 0; } catch (e) { }
+if (seznam || history.length > 1) z.hidden = false;
+z.addEventListener("click", () => { if (history.length > 1) history.back(); else location.replace("/jsme-tu"); });
+</script></body></html>`;
 
 const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="apple-mobile-web-app-title" content="Jsme tu"><meta name="application-name" content="Jsme tu"><meta name="theme-color" content="#0136AE">
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="{{ZAKLAD}}/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <div id="domu">
-<a class="vsichni" id="vsichni" href="/jsme-tu" hidden>⬅ Všichni blízcí</a>
+<!-- Staňa 16. 12.: všude velké Zpět. Z dlaždic Rodina/Děda zpět na volbu, z volby zpět do Jsme tu (všichni blízcí). -->
+<button class="zpet" id="horniZpet" hidden>⬅ Zpět</button>
 <h1>{{NADPIS}}</h1>
 <div class="card srdce" id="ticho" hidden><b>⚠️ Telefon {{GEN_TEL}} se už <span id="tichoDny"></span> nepřipojil.</b>
 <p>Co sem pošlete, tam teď nedojde. Nejspíš byla „Nebojím se“ na tom telefonu znovu nainstalovaná a tenhle odkaz už neplatí.</p>
@@ -1114,6 +1122,10 @@ const $ = (id) => document.getElementById(id);
 // Obrazovky jako v aplikaci u babičky: úvod s dlaždicemi, každá dlaždice otevře svou obrazovku s velkým Zpět.
 // Adresa #foto, #zed… ať funguje i tlačítko Zpět v telefonu.
 let zDomu = false;
+// Horní Zpět: vede do Jsme tu (všichni blízcí), jen když jich je víc nebo sem člověk přišel z Jsme tu
+var maRozcesti = false;
+const zRozcesti = new URLSearchParams(location.search).get("z") === "rozcesti";
+function horniZpet() { const b = document.getElementById("horniZpet"); if (b) b.hidden = !(rezim || maRozcesti); }
 function ukazat() {
   const id = location.hash.slice(1);
   const o = id && document.getElementById("o-" + id);
@@ -1135,6 +1147,14 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",
 });
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a.dl"); if (a) zDomu = true;
+  if (e.target.closest && e.target.closest("#horniZpet")) {
+    if (rezim) { nastavRezim(null); window.scrollTo(0, 0); return; }
+    // Přišel z Jsme tu: obyčejně zpátky. Jinak otevřít Jsme tu a tam nabídnout Zpět sem (bez hromadění historie).
+    if (zRozcesti && history.length > 1) { history.back(); return; }
+    try { sessionStorage.setItem("jsmetu-zpet", zaklad); } catch (e) { }
+    location.replace("/jsme-tu");
+    return;
+  }
   if (e.target.closest && e.target.closest("button.zpet")) zpet();
 });
 function stav(el, text, ok) { el.textContent = text; el.className = "stav " + (ok ? "ok" : "chyba"); }
@@ -1148,6 +1168,7 @@ function nastavRezim(r) {
   if (r) $("rezimText").textContent = r === "rodina" ? "👪 Rodina" : {{KDO_JE_VELKE_JSON}};
   document.querySelectorAll("[data-jen]").forEach((x) => { x.hidden = x.dataset.jen !== r; });
   document.querySelectorAll('.komu input[value="' + (r || "senior") + '"]').forEach((x) => { x.checked = true; });
+  horniZpet();
 }
 document.querySelectorAll("button.vol").forEach((b) => b.addEventListener("click", () => nastavRezim(b.dataset.rezim)));
 // Fotka blízkého (z dlaždice v Jsme tu) i na volbě Jen …
@@ -1220,7 +1241,7 @@ try {
   sez.push({ cesta: zaklad, jmeno: {{KDO_JE_VELKE_JSON}}, cas: Date.now() });
   localStorage.setItem("jsmetu-seznam", JSON.stringify(sez.slice(-12)));
   if (sez.length > 1 || new URLSearchParams(location.search).get("z") === "rozcesti") sessionStorage.setItem("jsmetu-rozcesti", "1");
-  if (sessionStorage.getItem("jsmetu-rozcesti") === "1") $("vsichni").hidden = false;
+  if (sessionStorage.getItem("jsmetu-rozcesti") === "1") { maRozcesti = true; horniZpet(); }
 } catch (e) { }
 // Návod k uložení: na začátku otevřený. Když je stránka už spuštěná z plochy, jen zavřený nadpis.
 // Spuštěná z plochy: krok a návod „uložte na plochu“ vůbec neukazovat (Staňa 7. 12.: už to na ploše mám).
@@ -1810,6 +1831,8 @@ const ROZCESTI = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><me
 <link rel="icon" type="image/png" href="/ikona/jsme-tu-192.png?v=4"><link rel="apple-touch-icon" href="/ikona/jsme-tu-180.png?v=4">
 <link rel="manifest" href="/jsme-tu/manifest"><title>Jsme tu</title><style>${STYL}</style></head><body><main>
 <div id="domu">
+<!-- Staňa 16. 12.: když sem přišel ze stránky blízkého, velké Zpět vede zpátky k němu -->
+<button class="zpet" id="zpetBlizky" hidden>⬅ Zpět</button>
 <h1>Jsme tu</h1>
 <div class="dlazdice" id="lide"></div>
 <p class="muted" id="fotoTip" hidden>Tip: podržte prst na dlaždici a můžete na ni dát fotku.</p>
@@ -1953,7 +1976,7 @@ async function vykreslit() {
       const del = document.createElement("small"); del.textContent = "✕ Odebrat z ikony"; del.className = "odebrat"; a.appendChild(del);
       a.addEventListener("click", (e) => { e.preventDefault(); ulozit(seznam().filter((y) => y.cesta !== x.cesta)); serverPost("odebrat", x.cesta); vykreslit(); });
     } else {
-      a.addEventListener("click", () => { try { sessionStorage.setItem("jsmetu-rozcesti", "1"); } catch (e) { } });
+      a.addEventListener("click", () => { try { sessionStorage.setItem("jsmetu-rozcesti", "1"); sessionStorage.removeItem("jsmetu-zpet"); } catch (e) { } });
     }
     box.appendChild(a);
     fetch(x.cesta + "/stav", { cache: "no-store" }).then((r) => r.json()).then((j) => {
@@ -1968,6 +1991,7 @@ async function vykreslit() {
   // Dlaždice jsou jen lidé (Staňa 13. 12.). Pozvat do rodiny je tlačítko pod nimi.
   $("pozvatBtn").hidden = !sez.length;
   $("upravit").hidden = !sez.length; $("upravit").textContent = upravy ? "Hotovo" : "Upravit seznam";
+  $("zpetBlizky").hidden = upravy || !zpetKam();
   zvonek();
 }
 // ---------- Upozornění a číslo na ikoně na ploše (Staňa 13. 12.) ----------
@@ -2116,7 +2140,10 @@ function ukazat() {
   if (!pr && !po) vykreslit();
 }
 window.addEventListener("hashchange", ukazat);
-document.querySelectorAll("button.zpet").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", location.pathname + location.search); ukazat(); }));
+document.querySelectorAll("button.zpet:not(#zpetBlizky)").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", location.pathname + location.search); ukazat(); }));
+// Zpět k blízkému, od kterého člověk přišel (jeho stránka ho sem poslala přes Zpět)
+function zpetKam() { let c = ""; try { c = sessionStorage.getItem("jsmetu-zpet") || ""; } catch (e) { } return c && seznam().some((x) => x.cesta === c) ? c : ""; }
+$("zpetBlizky").addEventListener("click", () => { const c = zpetKam(); if (c) location.replace(c); });
 $("chybi").addEventListener("click", () => { location.hash = "pridat"; });
 const zPlochy = !!(window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
 $("naPlochu").hidden = zPlochy;
