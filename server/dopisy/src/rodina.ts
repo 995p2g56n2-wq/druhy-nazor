@@ -125,6 +125,8 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
       id TEXT PRIMARY KEY, klic TEXT, od TEXT, popis TEXT, verejny TEXT, zabaleny TEXT, cas INTEGER)`);
     // Starší schránky (0.41) sloupec velikost ještě nemají
     try { this.sql.exec(`ALTER TABLE polozka ADD COLUMN velikost INTEGER DEFAULT 0`); } catch { /* už je */ }
+    // Kdo z rodiny věc poslal (klíč): srdíčko a text „Jen seniorovi“ patří jen jemu (Staňa 16. 12.)
+    try { this.sql.exec(`ALTER TABLE polozka ADD COLUMN klic TEXT DEFAULT ''`); } catch { /* už je */ }
   }
 
   private meta(k: string): string | null {
@@ -213,15 +215,15 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     }
   }
 
-  async pridat(od: string, druh: string, popis: string, mime: string, data: ArrayBuffer | null): Promise<string> {
+  async pridat(od: string, druh: string, popis: string, mime: string, data: ArrayBuffer | null, klic = ""): Promise<string> {
     this.uklid();
     const zaDen = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM polozka WHERE cas > ?`, Date.now() - DEN).one().n;
     if (zaDen >= MAX_ZA_DEN) return "";
     const id = nahodne();
     const velikost = data?.byteLength ?? 0;
     const poKusech = velikost > KUS;
-    this.sql.exec(`INSERT INTO polozka (id, od, druh, popis, mime, data, cas, velikost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, od, druh, popis, mime, poKusech ? null : data, Date.now(), velikost);
+    this.sql.exec(`INSERT INTO polozka (id, od, druh, popis, mime, data, cas, velikost, klic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, od, druh, popis, mime, poKusech ? null : data, Date.now(), velikost, klic);
     if (poKusech && data) {
       for (let n = 0; n * KUS < velikost; n++) {
         this.sql.exec(`INSERT INTO kus (id, n, data) VALUES (?, ?, ?)`, id, n, data.slice(n * KUS, (n + 1) * KUS));
@@ -238,10 +240,34 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
       `SELECT id, seq, od, druh, popis, mime, cas, videno, srdce FROM polozka WHERE seq > ? ORDER BY seq`, po).toArray();
   }
 
-  async posledni(): Promise<Polozka[]> {
+  /** Co odešlo pro člověka z rodiny: text cizích vzkazů se mu neposílá (byl „Jen seniorovi“, Staňa 16. 12.). */
+  async posledni(klic: string): Promise<(Polozka & { moje: boolean })[]> {
     this.uklid();
-    return this.sql.exec<Polozka>(
-      `SELECT id, seq, od, druh, popis, mime, cas, videno, srdce FROM polozka ORDER BY seq DESC LIMIT 15`).toArray();
+    const jmeno = this.jmenoClena(klic);
+    return this.sql.exec<Polozka & { klic: string }>(
+      `SELECT id, seq, od, druh, popis, mime, cas, videno, srdce, klic FROM polozka ORDER BY seq DESC LIMIT 15`).toArray()
+      .map(({ klic: k, ...p }) => {
+        const moje = k ? k === klic : p.od === jmeno;
+        return { ...p, popis: moje ? p.popis : "", moje };
+      });
+  }
+
+  /** Jméno člena nebo pozvaného podle klíče (pro věci uložené před 16. 12. bez klíče odesílatele). */
+  private jmenoClena(klic: string): string {
+    this.tabHoste();
+    const r = this.sql.exec<{ jmeno: string }>(
+      `SELECT jmeno FROM clen WHERE klic = ? UNION ALL SELECT jmeno FROM host WHERE klic = ?`, klic, klic).toArray();
+    return r.length ? r[0].jmeno : "\u0000";
+  }
+
+  /** Klíče lidí, kterým věc patří: odesílatel, u starších věcí podle jména. */
+  private klicOdesilatele(id: string): string[] {
+    const r = this.sql.exec<{ od: string; klic: string }>(`SELECT od, klic FROM polozka WHERE id = ?`, id).toArray();
+    if (!r.length) return [];
+    if (r[0].klic) return [r[0].klic];
+    this.tabHoste();
+    return this.sql.exec<{ klic: string }>(
+      `SELECT klic FROM clen WHERE jmeno = ? UNION SELECT klic FROM host WHERE jmeno = ?`, r[0].od, r[0].od).toArray().map((x) => x.klic);
   }
 
   async soubor(id: string): Promise<{ mime: string; data: ArrayBuffer } | null> {
@@ -267,8 +293,11 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     if (!srdce) return;
     const uz = this.sql.exec<{ srdce: number }>(`SELECT srdce FROM polozka WHERE id = ?`, id).toArray();
     this.sql.exec(`UPDATE polozka SET srdce = ? WHERE id = ?`, Date.now(), id);
-    // Srdíčko poprvé: cinknout rodině (Staňa 9. 12.: ať mi na ikonce visí červené číslo)
-    if (uz.length && !uz[0].srdce) this.ctx.waitUntil(this.rozeslat().catch(() => {}));
+    // Srdíčko poprvé: cinknout jen tomu, kdo věc poslal (Staňa 16. 12.: srdíčko pro Niku chodilo celé rodině)
+    if (uz.length && !uz[0].srdce) {
+      const komu = this.klicOdesilatele(id);
+      if (komu.length) this.ctx.waitUntil(this.rozeslat("", komu).catch(() => {}));
+    }
   }
 
 
@@ -475,14 +504,18 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
     else this.sql.exec(`DELETE FROM meta WHERE k = ?`, "uvod_" + klic);
   }
 
+  /** Nová srdíčka jen na vlastní věci (cizí srdíčka člověku nepatří). */
   async noveSrdce(klic: string): Promise<number> {
     const od = Number(this.meta("otevreno_" + klic) ?? "0") || 0;
-    return this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM polozka WHERE srdce > ?`, od).one().n;
+    return this.sql.exec<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM polozka WHERE srdce > ? AND (klic = ? OR (COALESCE(klic, '') = '' AND od = ?))`,
+      od, klic, this.jmenoClena(klic)).one().n;
   }
 
   /** Cinknout rodině. bez = klíč člověka, který to sám napsal (tomu se necinká). */
-  private async rozeslat(bez = ""): Promise<void> {
-    const adresy = this.sql.exec<{ endpoint: string }>(`SELECT endpoint FROM push WHERE klic != ?`, bez).toArray();
+  private async rozeslat(bez = "", jen: string[] = []): Promise<void> {
+    const adresy = this.sql.exec<{ endpoint: string; klic: string }>(`SELECT endpoint, klic FROM push WHERE klic != ?`, bez).toArray()
+      .filter((a) => !jen.length || jen.includes(a.klic));
     if (!adresy.length) return;
     const { pub, priv } = await this.vapid();
     for (const { endpoint } of adresy) {
@@ -746,10 +779,10 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     const zed = await box.noveZed(klic);
     const noveSrdce = await box.noveSrdce(klic);
     if (url.searchParams.get("otevreno") === "1") await box.otevreno(klic);
-    const p = await box.posledni();
+    const p = await box.posledni(klic);
     return json({ ok: true, kdo: Object.hasOwn(DATIV, kdo.senior) ? kdo.senior : "Váš blízký",
       telefon: await box.telefonNaposledy(), nove: noveSrdce, zed: zed.n, zedOd: zed.od,
-      polozky: p.map(({ id, od, druh, popis, cas, videno, srdce }) => ({ id, od, druh, popis, cas, videno, srdce })) });
+      polozky: p.map(({ id, od, druh, popis, cas, videno, srdce, moje }) => ({ id, od, druh, popis, cas, videno, srdce, moje })) });
   }
   if (akce === "/zed" && req.method === "GET") {
     const z = url.searchParams.get("z") ?? "";
@@ -804,7 +837,7 @@ export async function rodina(req: Request, env: RodinaEnv): Promise<Response | n
     } else if (druh === "text") {
       if (!popis) return json({ ok: false, chyba: "prazdne" }, 400);
     } else return json({ ok: false, chyba: "druh" }, 400);
-    const id = await box.pridat(kdo.jmeno, druh, popis, mime, data);
+    const id = await box.pridat(kdo.jmeno, druh, popis, mime, data, klic);
     if (!id) return json({ ok: false, chyba: "moc" }, 429);
     return json({ ok: true, id });
   }
@@ -1560,7 +1593,7 @@ async function nacist() {
     const ul = $("seznam"); ul.innerHTML = "";
     // Srdíčka za posledních 7 dní ukázat hned pod nadpisem
     const tyden = Date.now() - 7 * 864e5;
-    const srdce = j.polozky.filter((p) => p.srdce && p.srdce > tyden);
+    const srdce = j.polozky.filter((p) => p.moje && p.srdce && p.srdce > tyden);
     const box = $("srdce"); box.innerHTML = "";
     if (srdce.length) {
       const h = document.createElement("b"); h.textContent = "❤️ " + srdceText; box.appendChild(h);
