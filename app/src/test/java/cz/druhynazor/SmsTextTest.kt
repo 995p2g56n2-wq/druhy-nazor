@@ -13,13 +13,13 @@ class SmsTextTest {
 
     @Test fun oneSmsAlert() {
         val head = SmsText.clean("Postaráno: Babi: podezřelá SMS")
-        val tail = SmsText.clean("Odpovězte ANO 3 = v pořádku, NE 3 = podvod.")
+        val tail = SmsText.clean("Odpovězte ANO = v pořádku, NE = podvod.")
         val body = SmsText.fit(SmsText.clean("Od 777123456: " + "Vaše zásilka čeká na doplatek 35 Kč, zaplaťte zde https://x.y/abc ".repeat(5)),
             SmsText.ONE_SMS - head.length - tail.length - 2)
         val text = listOf(head, body, tail).joinToString("\n")
         assertTrue(text.length <= SmsText.ONE_SMS)
         assertTrue(gsm(text))
-        assertTrue(text.endsWith("NE 3 = podvod."))
+        assertTrue(text.endsWith("NE = podvod."))
     }
 
     @Test fun fitCutsAtWord() {

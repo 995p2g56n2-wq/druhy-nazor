@@ -5,7 +5,9 @@ import android.content.Intent
 import android.graphics.Color
 
 /**
- * Rodina potvrzuje podezřelé zprávy odpovědí na SMS: „ANO 2“ = v pořádku, „NE 2“ = podvod.
+ * Rodina potvrzuje podezřelé zprávy odpovědí na SMS: „ANO“ = v pořádku, „NE“ = podvod.
+ * Číslo („ANO 2“) se v SMS objeví jen tehdy, když na odpověď čekají dvě zprávy najednou
+ * (Staňa 16. 12.: „Proč je tam ANO 1, ANO 2, ANO 3?“).
  * Počítá se jen odpověď z čísla, které je v seznamu rodiny.
  */
 object Verdicts {
@@ -28,10 +30,10 @@ object Verdicts {
     fun testText(ctx: Context): String {
         val pm = Prefs(ctx)
         val who = pm.seniorName.replaceFirstChar { it.lowercase() }
-        val q = registerQuestion(ctx, TEST_KEY)
+        val q = numberSuffix(ctx, registerQuestion(ctx, TEST_KEY))
         return "Nebojím se: Dobrý den, $who si do telefonu ${Care.g(pm, "dala", "dal")} ochranu před podvody. Nejvíc pomůže, když jste v tom oba. " +
             "Když ${Care.g(pm, "jí", "mu")} přijde něco podezřelého, napíšu vám a vy odpovíte ANO (v pořádku), nebo NE (podvod). " +
-            "Teď je to zkouška: odpovězte prosím ANO $q."
+            "Teď je to zkouška: odpovězte prosím ANO$q."
     }
 
     /** Kdy naposledy odešla zkouška (0 = nikdy) a jestli na ni někdo z rodiny odpověděl. */
@@ -67,6 +69,7 @@ object Verdicts {
         if (p.getString("v_$key", null) == v) return false
         p.edit().putString("v_$key", v).apply { if (byName != null) putString("by_$key", byName) else remove("by_$key") }.apply()
 
+        markAnswered(ctx, key)
         val prefsMain = Prefs(ctx)
         val ok = verdict == Verdict.OK
         if (key == TEST_KEY) { testDone(ctx, ok, byName ?: prefsMain.familyName, byNumber); return true }
@@ -125,24 +128,68 @@ object Verdicts {
 
     // ---------- Odpovědi rodiny přes SMS ----------
 
-    /** Věta na konec SMS pro rodinu. Každá čekající zpráva má krátké číslo 1–9. */
+    /** Věta na konec SMS pro rodinu. Číslo jen když čeká víc zpráv najednou. */
     fun smsQuestion(ctx: Context, key: String): String {
-        val n = registerQuestion(ctx, key)
-        return "Odpovězte ANO $n = v pořádku, NE $n = podvod."
+        val n = numberSuffix(ctx, registerQuestion(ctx, key))
+        return "Odpovězte ANO$n = v pořádku, NE$n = podvod."
+    }
+
+    private const val WEEK = 7L * 24 * 3600 * 1000
+
+    /** Čekající otázka: krátké číslo 1–9, kdy odešla, jestli už je vyřízená a jestli v SMS bylo číslo. */
+    data class Slot(val n: Int, val time: Long, val answered: Boolean, val numbered: Boolean)
+
+    private fun slots(ctx: Context): List<Slot> {
+        val p = prefs(ctx)
+        return (1..9).mapNotNull { n ->
+            val t = p.getLong("pt_$n", 0L)
+            if (t == 0L || p.getString("p_$n", null) == null) null
+            else Slot(n, t, p.getBoolean("pa_$n", false), p.getBoolean("pn_$n", true))
+        }
     }
 
     /** Zapíše čekající otázku a vrátí její krátké číslo 1–9. */
     private fun registerQuestion(ctx: Context, key: String): Int {
         val p = prefs(ctx)
         val n = (p.getInt("next_n", 0) % 9) + 1
-        p.edit().putInt("next_n", n).putString("p_$n", key).putLong("pt_$n", System.currentTimeMillis()).apply()
+        val numbered = needsNumber(slots(ctx).filter { it.n != n }, System.currentTimeMillis())
+        p.edit().putInt("next_n", n).putString("p_$n", key).putLong("pt_$n", System.currentTimeMillis())
+            .putBoolean("pa_$n", false).putBoolean("pn_$n", numbered).apply()
         return n
+    }
+
+    /** „ “ + číslo, když ho SMS má obsahovat, jinak prázdný text. */
+    private fun numberSuffix(ctx: Context, n: Int) = if (prefs(ctx).getBoolean("pn_$n", true)) " $n" else ""
+
+    /** Otázku s tímto klíčem označit jako vyřízenou (odpověď z SMS i ťuknutí v telefonu). */
+    private fun markAnswered(ctx: Context, key: String) {
+        val p = prefs(ctx)
+        val e = p.edit()
+        (1..9).filter { p.getString("p_$it", null) == key }.forEach { e.putBoolean("pa_$it", true) }
+        e.apply()
+    }
+
+    /** Číslo do SMS jen tehdy, když už na odpověď čeká jiná zpráva (z posledního týdne). */
+    fun needsNumber(others: List<Slot>, now: Long) = others.any { !it.answered && now - it.time < WEEK }
+
+    /**
+     * Ke které otázce patří odpověď. S číslem: ta s tím číslem. Bez čísla: nejnovější nevyřízená otázka,
+     * která v SMS číslo neměla (u ní rodina číslo psát neměla). Když žádná nečeká, poslední otázka,
+     * aby rodina dostala „už je vyřízená“.
+     */
+    fun pickSlot(all: List<Slot>, number: Int?, now: Long): Int? {
+        val recent = all.filter { now - it.time < WEEK }
+        if (number != null) return recent.firstOrNull { it.n == number }?.n
+        val open = recent.filter { !it.answered }
+        return (open.filter { !it.numbered }.maxByOrNull { it.time }
+            ?: open.maxByOrNull { it.time }
+            ?: recent.maxByOrNull { it.time })?.n
     }
 
     private val replyRegex = Regex("^\\s*(ano|ne)\\s*([1-9])?\\s*[.!]*\\s*$", RegexOption.IGNORE_CASE)
 
     /**
-     * SMS od člena rodiny ve tvaru „ANO 2“ / „NE“. Vrací true, když byla zpracovaná jako odpověď
+     * SMS od člena rodiny ve tvaru „ANO“ / „NE 2“. Vrací true, když byla zpracovaná jako odpověď
      * (pak se neukazuje jako běžná zpráva).
      */
     fun handleSmsReply(ctx: Context, from: String, body: String): Boolean {
@@ -150,13 +197,7 @@ object Verdicts {
         val m = replyRegex.find(body) ?: return false
         val verdict = if (m.groupValues[1].equals("ano", ignoreCase = true)) Verdict.OK else Verdict.SCAM
         val p = prefs(ctx)
-        val week = 7L * 24 * 3600 * 1000
-        val now = System.currentTimeMillis()
-        val n = m.groupValues[2].toIntOrNull()
-            // Bez čísla: poslední otázka
-            ?: (1..9).filter { now - p.getLong("pt_$it", 0L) < week }.maxByOrNull { p.getLong("pt_$it", 0L) }
-            ?: return false
-        if (now - p.getLong("pt_$n", 0L) > week) return false
+        val n = pickSlot(slots(ctx), m.groupValues[2].toIntOrNull(), System.currentTimeMillis()) ?: return false
         val key = p.getString("p_$n", null) ?: return false
         if (!record(ctx, key, verdict, member.name, from)) {
             Family.sendSms(ctx, from, "Nebojím se: Tahle zpráva už je vyřízená. Nemusíte nic dělat.")
