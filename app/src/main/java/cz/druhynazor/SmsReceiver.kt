@@ -18,7 +18,7 @@ class SmsReceiver : BroadcastReceiver() {
         val todo = mutableListOf<Triple<String, String, Long?>>()
         for ((address, msgs) in grouped) {
             val body = msgs.joinToString("") { it.displayMessageBody ?: "" }
-            // Odpověď rodiny „ANO 2“ / „NE 2“: zpracovat a neukazovat jako běžnou zprávu
+            // Odpověď rodiny „ANO“ / „NE 2“: zpracovat a neukazovat jako běžnou zprávu
             if (Verdicts.handleSmsReply(context, address, body)) continue
             val sentAt = msgs.first().timestampMillis
             val id = SmsStore.saveIncoming(context, address, body, sentAt)
