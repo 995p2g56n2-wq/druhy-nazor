@@ -240,16 +240,15 @@ export class RodinnaSchranka extends DurableObject<RodinaEnv> {
       `SELECT id, seq, od, druh, popis, mime, cas, videno, srdce FROM polozka WHERE seq > ? ORDER BY seq`, po).toArray();
   }
 
-  /** Co odešlo pro člověka z rodiny: text cizích vzkazů se mu neposílá (byl „Jen seniorovi“, Staňa 16. 12.). */
+  /** Co odešlo pro člověka z rodiny: JEN jeho vlastní věci. Cizí soukromé vzkazy („Jen seniorovi“)
+   *  nesmí vidět vůbec, ani že nějaké byly (Staňa 17. 12.: „ani já bych neměl vidět, že si něco psali“). */
   async posledni(klic: string): Promise<(Polozka & { moje: boolean })[]> {
     this.uklid();
     const jmeno = this.jmenoClena(klic);
     return this.sql.exec<Polozka & { klic: string }>(
-      `SELECT id, seq, od, druh, popis, mime, cas, videno, srdce, klic FROM polozka ORDER BY seq DESC LIMIT 15`).toArray()
-      .map(({ klic: k, ...p }) => {
-        const moje = k ? k === klic : p.od === jmeno;
-        return { ...p, popis: moje ? p.popis : "", moje };
-      });
+      `SELECT id, seq, od, druh, popis, mime, cas, videno, srdce, klic FROM polozka
+       WHERE klic = ? OR (COALESCE(klic, '') = '' AND od = ?) ORDER BY seq DESC LIMIT 15`, klic, jmeno).toArray()
+      .map(({ klic: _k, ...p }) => ({ ...p, moje: true }));
   }
 
   /** Jméno člena nebo pozvaného podle klíče (pro věci uložené před 16. 12. bez klíče odesílatele). */
@@ -1088,7 +1087,7 @@ const STRANKA = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><met
 <section class="obr" id="o-seznam" hidden>
 <button class="zpet">⬅ Zpět</button>
 <div class="card">
-  <h2>Co už odešlo {{KOMU}}</h2>
+  <h2>Co jste poslali {{KOMU}}</h2>
   <ul id="seznam"><li class="muted">Načítám…</li></ul>
 </div>
 </section>
@@ -1623,7 +1622,7 @@ async function nacist() {
       // Vždy vidět, komu to šlo (Staňa 11. 12.: má babičku i dědu a v historii to nepoznal)
       const co = document.createElement("b"); co.textContent = (CO[p.druh] || p.druh) + " → " + KOMU; li.appendChild(co);
       li.appendChild(document.createElement("br"));
-      li.appendChild(document.createTextNode("od " + p.od + " · " + kdy(p.cas) + " · " + (p.videno ? "viděno ✓" : "zatím neviděno")));
+      li.appendChild(document.createTextNode(kdy(p.cas) + " · " + (p.videno ? "viděno ✓" : "zatím neviděno")));
       if (p.srdce) { const sp = document.createElement("span"); sp.className = "srd"; sp.textContent = " · ❤️ srdíčko"; li.appendChild(sp); }
       ul.appendChild(li);
     }
