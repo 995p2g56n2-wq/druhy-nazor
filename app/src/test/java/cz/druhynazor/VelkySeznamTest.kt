@@ -91,4 +91,23 @@ class VelkySeznamTest {
         // Falešný web s jménem operátora se blokuje dál
         assertTrue(ScamCheck.check("Vase body vyprsi dnes! Uplatnete na https://tmobile-body.top/x", "T-Mobile").hard)
     }
+
+    /**
+     * Staňa 17. 12.: zablokovalo se vánoční přání a soutěž SuriJump od Tesco Mobile („důchodci rádi hrají soutěže“).
+     * Video na YouTube je v pořádku hned. Vlastní web soutěže (surijump.cz) v telefonu neznáme: rozhodne server
+     * podle stáří webu (SharedList.check), proto tady jen ověříme, že je to jediná pochybnost.
+     */
+    @Test fun vanocniPraniASoutez() {
+        val prani = "Pavel Cejnar vam za Tesco Mobile preje krasne Vanoce! Jedeme dal. https://www.youtube.com/watch?v=abc tescomobile.cz"
+        assertEquals(ScamCheck.Level.OK, ScamCheck.check(prani, "Tescomobile").level)
+        val soutez = "Vanocni losovacka SuriJump je tady! Zahrajte si a zapojte se do losovani o 30 000 Kc na kredit! " +
+            "Hrajte na https://surijump.cz Pravidla na tescomobile.cz/pravidla"
+        val r = ScamCheck.check(soutez, "Tescomobile")
+        assertTrue(r.signs.toString(), ScamCheck.onlyLinkDoubt(r.signs))
+        assertEquals(setOf("surijump.cz"), ScamCheck.unknownSites(soutez))
+        // Podvod, který něco chce, tudy neprojde, ani se zavedeným webem
+        val podvod = "Vas tarif bude zrusen. Zaplatte 49 Kc na https://surijump.cz"
+        assertTrue(!ScamCheck.onlyLinkDoubt(ScamCheck.check(podvod, "Tescomobile").signs))
+        assertTrue(!ScamCheck.onlyLinkDoubt(ScamCheck.check("Overte ucet: https://csob-overeni.com", "CSOB").signs))
+    }
 }

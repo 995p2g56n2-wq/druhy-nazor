@@ -104,6 +104,14 @@ object Originaly {
     private val appLinks = setOf("onelink.me", "app.link", "page.link", "apps.apple.com", "itunes.apple.com",
         "play.google.com", "app.adjust.com", "adj.st", "go.link", "appgallery.huawei.com")
 
+    /** Oficiální profily firem na velkých sítích (vánoční video na YouTube, soutěž na Facebooku). */
+    private val brandChannels = setOf("youtube.com", "youtu.be", "facebook.com", "instagram.com", "tiktok.com")
+
+    fun isBrandChannel(host: String): Boolean {
+        val h = host.lowercase().trimEnd('.').removePrefix("www.")
+        return brandChannels.any { h == it || h.endsWith(".$it") }
+    }
+
     fun isAppLink(host: String): Boolean {
         val h = host.lowercase().trimEnd('.').removePrefix("www.")
         return appLinks.any { h == it || h.endsWith(".$it") }

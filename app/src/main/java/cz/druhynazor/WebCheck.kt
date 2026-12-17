@@ -94,22 +94,24 @@ object WebCheck {
      * kam vedou zkrácené odkazy a jestli není web čerstvě založený.
      * targets = cílové weby zkrácených odkazů (zpráva se s nimi zkontroluje znovu).
      */
-    data class Found(val targets: List<String>, val young: Pair<String, Int>?)
+    data class Found(val targets: List<String>, val young: Pair<String, Int>?, val established: Set<String> = emptySet())
 
     fun found(ctx: Context, text: String, learned: Set<String>?): Found {
         val targets = mutableListOf<String>()
         var young: Pair<String, Int>? = null
+        val established = mutableSetOf<String>()
         for (link in ScamCheck.links(text)) {
             if (!worth(link)) continue
             val info = cached(ctx, link) ?: continue
             info.target?.let { targets += it }
             val site = info.target ?: link.host
             val days = info.days
+            if (days != null && days >= YOUNG_DAYS) established += ScamCheck.siteOf(site)
             if (young == null && days != null && days < YOUNG_DAYS && ScamCheck.siteOf(site) !in (learned ?: emptySet()) &&
                 !Originaly.isAnyOfficial(site) && !Originaly.isNeutral(site) && !SharedList.isProtected(site)) {
                 young = site to days
             }
         }
-        return Found(targets, young)
+        return Found(targets, young, established)
     }
 }
