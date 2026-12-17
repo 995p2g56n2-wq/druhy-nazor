@@ -131,7 +131,7 @@ object Verdicts {
     /** Věta na konec SMS pro rodinu. Číslo jen když čeká víc zpráv najednou. */
     fun smsQuestion(ctx: Context, key: String): String {
         val n = numberSuffix(ctx, registerQuestion(ctx, key))
-        return "Odpovězte ANO$n = v pořádku, NE$n = podvod."
+        return "ANO$n = v pořádku, NE$n = podvod"
     }
 
     private const val WEEK = 7L * 24 * 3600 * 1000

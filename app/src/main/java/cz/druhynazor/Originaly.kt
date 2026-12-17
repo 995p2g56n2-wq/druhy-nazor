@@ -96,6 +96,19 @@ object Originaly {
 
     fun isAnyOfficial(host: String) = all.any { isOfficial(it, host) }
 
+    /**
+     * Odkazy do obchodu s aplikacemi a „chytré odkazy“ na aplikaci firmy (tescomobile.onelink.me, vodafone.app.link).
+     * Operátoři a obchody je posílají běžně („stáhněte si aplikaci“). Nejsou falešnou adresou ani odkazem jinam,
+     * jméno firmy v nich je jen označení účtu u služby, která odkaz vytvořila.
+     */
+    private val appLinks = setOf("onelink.me", "app.link", "page.link", "apps.apple.com", "itunes.apple.com",
+        "play.google.com", "app.adjust.com", "adj.st", "go.link", "appgallery.huawei.com")
+
+    fun isAppLink(host: String): Boolean {
+        val h = host.lowercase().trimEnd('.').removePrefix("www.")
+        return appLinks.any { h == it || h.endsWith(".$it") }
+    }
+
     fun isNeutral(host: String): Boolean {
         val h = host.lowercase().removePrefix("www.")
         return neutral.any { h == it || h.endsWith(".$it") }
@@ -108,7 +121,7 @@ object Originaly {
      */
     fun lookalike(host: String): Original? {
         val h = host.lowercase().trimEnd('.').removePrefix("www.")
-        if (isAnyOfficial(h) || isNeutral(h) || h in shorteners) return null
+        if (isAnyOfficial(h) || isNeutral(h) || isAppLink(h) || h in shorteners) return null
         val words = h.split('.', '-').filter { it.isNotEmpty() }
         val compact = h.replace("-", "")
         for (o in all) {

@@ -33,10 +33,20 @@ class SmsTextTest {
     }
 
     @Test fun penizeChceNekdoPoSeniorovi() {
-        assertEquals("někdo po něm chce peníze", SmsText.plain("Chce peníze"))
-        assertEquals("někdo po ní chce kód z SMS", SmsText.plain("Kód z SMS", male = false))
-        assertEquals("Spěchá", SmsText.plain("Spěchá"))
-        val a = SmsText.alert("777", listOf("Chce peníze", "Spěchá"), emptyList(), "Posli mi penize")
-        assertTrue(a, a.startsWith("Od 777. Proc: Někdo po něm chce peníze, Spěchá."))
+        assertEquals("chce penize", SmsText.plain("Chce peníze"))
+        assertEquals("chce kod z SMS", SmsText.plain("Kód z SMS", male = false))
+        val a = SmsText.alert("777", listOf("Spěchá", "Chce peníze"), emptyList(), "Posli mi penize")
+        assertEquals("Od 777, chce penize, tlaci ke spechu: \"Posli mi penize\"", a)
+    }
+
+    /** Staňa 17. 12.: z „Zacatek:...“ nešlo poznat nic. Rodina musí vidět text zprávy a důvod, vše v jedné SMS. */
+    @Test fun rodinaVidiTextZpravy() {
+        val body = "Darek k Vanocum! Aktivujte si 10 GB zdarma na tmcz.cz/vanoce do nedele."
+        val sms = SmsText.oneSms("Mamka: zablokovana SMS",
+            SmsText.alert("Tescomobile", listOf("Odkaz jinam", "Odkaz"), listOf("tmcz.cz"), body), "ANO 3 = v pořádku, NE 3 = podvod")
+        println(sms)
+        assertTrue(sms, sms.length <= SmsText.ONE_SMS)
+        assertTrue(sms, sms.contains("Od Tescomobile, odkaz vede na tmcz.cz, ne na web firmy: \"Darek k Vanocum!"))
+        assertTrue(sms, sms.endsWith("ANO 3 = v poradku, NE 3 = podvod"))
     }
 }
