@@ -30,11 +30,7 @@ object Family {
         val question = reviewKey?.let { Verdicts.smsQuestion(context, it) } ?: ""
         // Celé upozornění se musí vejít do jedné SMS (každá další část stojí kredit).
         // Nadpis a otázka zůstanou celé, zkrátí se jen text zprávy uprostřed.
-        val head = SmsText.clean("Nebojím se: $title")
-        val tail = SmsText.clean(question)
-        val room = SmsText.ONE_SMS - head.length - 1 - (if (tail.isNotEmpty()) tail.length + 1 else 0)
-        val body = SmsText.fit(SmsText.clean(message), room.coerceAtLeast(0))
-        val text = listOf(head, body, tail).filter { it.isNotEmpty() }.joinToString("\n")
+        val text = SmsText.oneSms(title, message, question)
         sms(context, text, done = done)
     }
 

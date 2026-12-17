@@ -41,40 +41,66 @@ object SmsText {
     /** Nejvýš kolik znaků smí mít SMS, aby nepřesáhla parts částí. */
     fun limit(parts: Int) = if (parts <= 1) ONE_SMS else PART * parts
 
-    /** Kolik znaků cizí zprávy nejvýš dostane rodina (GDPR: co nejméně z textu, který psal někdo jiný). */
-    const val EXCERPT = 60
-
     /**
-     * Znak podvodu obyčejnou větou pro rodinu. „Chce peníze“ by znělo, jako by peníze chtěl senior,
-     * proto „někdo po něm chce peníze“.
+     * Kolik znaků cizí zprávy nejvýš dostane rodina (GDPR: jen tolik, kolik potřebuje k rozhodnutí).
+     * Ve skutečnosti bývá míň: celé upozornění se musí vejít do jedné SMS (Family.notify zkrátí konec).
      */
-    fun plain(sign: String, male: Boolean = true): String {
-        val po = if (male) "po něm" else "po ní"
-        val od = if (male) "od něj" else "od ní"
-        return when (sign) {
-            "Chce peníze" -> "někdo $po chce peníze"
-            "Chce půjčit" -> "někdo si $od chce půjčit peníze"
-            "Chce kód" -> "někdo $po chce PIN, heslo nebo kód"
-            "Kód z SMS" -> "někdo $po chce kód z SMS"
-            "Chce doklad" -> "někdo $po chce fotku dokladu nebo karty"
-            "Chce zaplatit" -> "někdo $po chce zaplatit přes odkaz"
-            "Za prodej" -> "někdo $po chce údaje z karty"
-            else -> sign
-        }
+    const val EXCERPT = 110
+
+    /** Znak podvodu krátce a obyčejně, aby rodina pochopila, proč se ptáme (Staňa 17. 12.). */
+    fun plain(sign: String, male: Boolean = true, host: String? = null): String = when (sign) {
+        "Chce peníze" -> "chce penize"
+        "Chce půjčit" -> "chce pujcit penize"
+        "Chce kód" -> "chce PIN nebo kod"
+        "Kód z SMS" -> "chce kod z SMS"
+        "Chce doklad" -> "chce foto dokladu"
+        "Chce zaplatit" -> "chce zaplatit pres odkaz"
+        "Za prodej" -> "chce udaje z karty"
+        "Odkaz jinam" -> if (host != null) "odkaz vede na $host, ne na web firmy" else "odkaz nevede na web firmy"
+        "Falešná adresa" -> "falesny web" + (host?.let { " $it" } ?: "")
+        "Schovaný odkaz" -> "schovany odkaz" + (host?.let { " $it" } ?: "")
+        "Nový web" -> "uplne novy web" + (host?.let { " $it" } ?: "")
+        "Odkaz" -> "neznamy odkaz" + (host?.let { " $it" } ?: "")
+        "Jako doručení" -> "jako od posty"
+        "Banka / policie" -> "jako banka nebo policie"
+        "Spěchá" -> "tlaci ke spechu"
+        "Nové číslo" -> "nove cislo"
+        "Jinam psát" -> "chce psat jinam"
+        "Výhra / investice" -> "slibuje vyhru"
+        "Zablokování" -> "strasi zablokovanim"
+        "Nahlášené číslo" -> "nahlasene cislo"
+        "Zablokované číslo" -> "uz zablokovane cislo"
+        "Nahlášená stránka", "Podvodná stránka" -> "nahlaseny web"
+        else -> sign.lowercase()
     }
 
+    /** Co po seniorovi chtějí, je nejdůležitější: ukáže se první. */
+    private val wants = setOf("Chce peníze", "Chce půjčit", "Chce kód", "Kód z SMS", "Chce doklad", "Chce zaplatit", "Za prodej")
+
     /**
-     * Text upozornění pro rodinu: od koho, proč je zpráva podezřelá, kam vede odkaz
-     * a jen krátký začátek zprávy. Celou zprávu rodina uvidí v telefonu seniora.
+     * Text upozornění pro rodinu: od koho, proč je zpráva podezřelá (nejvýš 2 důvody obyčejnými slovy)
+     * a samotný text zprávy, aby rodina mohla rozhodnout ANO/NE. Příklad:
+     * Od Tescomobile, odkaz nevede na web firmy: "Darek k Vanocum! Aktivujte na tmcz.cz/vanoce"
      */
     fun alert(from: String, signs: List<String>, hosts: List<String>, text: String, male: Boolean = true): String {
-        val parts = mutableListOf("Od $from.")
-        val why = signs.filter { it.isNotBlank() }.distinct().map { plain(it, male) }
-            .sortedBy { if (it.startsWith("někdo")) 0 else 1 }.take(3) // co po něm chtějí, je nejdůležitější
-        if (why.isNotEmpty()) parts += "Proc: ${why.joinToString(", ").replaceFirstChar { it.uppercase() }}."
-        hosts.firstOrNull()?.let { parts += "Odkaz: $it." }
-        val start = fit(text.replace(Regex("\\s+"), " ").trim(), EXCERPT)
-        if (start.isNotEmpty()) parts += "Zacatek: \"$start\""
-        return parts.joinToString(" ")
+        val why = signs.filter { it.isNotBlank() && it != "Reklama" && it != "Schváleno" }.distinct()
+            .sortedBy { if (it in wants) 0 else 1 }
+            .let { l -> if (l.size > 1) l.filter { it != "Odkaz" && it != "Jako doručení" }.ifEmpty { l } else l }
+            .take(2)
+        // Podezřelý odkaz jmenovat zvlášť: z konce zkrácené zprávy by se ztratil
+        val host = hosts.firstOrNull { !ScamCheck.isOfficialSite(it) && !Originaly.isAppLink(it) }
+        val shown = why.map { plain(it, male, host) }
+        val msg = fit(clean(text).replace(Regex("\\s+"), " ").trim(), EXCERPT)
+        val head = "Od $from" + (if (shown.isNotEmpty()) ", ${shown.joinToString(", ")}" else "")
+        return if (msg.isEmpty()) "$head." else "$head: \"$msg\""
+    }
+
+    /** Upozornění rodině v jedné SMS: nadpis a otázka zůstanou celé, zkrátí se jen text uprostřed. */
+    fun oneSms(title: String, message: String, question: String = ""): String {
+        val head = clean("Nebojím se: $title")
+        val tail = clean(question)
+        val room = ONE_SMS - head.length - 1 - (if (tail.isNotEmpty()) tail.length + 1 else 0)
+        val body = fit(clean(message), room.coerceAtLeast(0))
+        return listOf(head, body, tail).filter { it.isNotEmpty() }.joinToString("\n")
     }
 }

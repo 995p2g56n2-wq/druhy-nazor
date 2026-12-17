@@ -379,7 +379,8 @@ object ScamCheck {
         // Všechny odkazy vedou na pravý web pošty, přepravce, banky nebo úřadu (balikovna.cz, ppl.cz…): podvodník
         // z takového odkazu nic nemá. Pravé avízo o balíku proto rodinu neruší, ať přišlo od kohokoli
         // (pošta neříká, z jakého čísla SMS posílá). Vadí jen to, co je nebezpečné i bez odkazu.
-        val hostsAll = links(text).map { it.host }
+        // Odkaz na aplikaci (tescomobile.onelink.me, App Store) nerozhoduje, rozhodují ostatní odkazy
+        val hostsAll = links(text).map { it.host }.filterNot { Originaly.isAppLink(it) }
         if (hostsAll.isNotEmpty() && hostsAll.all { isOfficialSite(it) } &&
             hits.none { it.danger && !(it.soft && !asks) }) {
             val o = (if (isServiceSender(sender)) knownSenders[norm(sender!!)]?.first else null)
@@ -411,7 +412,11 @@ object ScamCheck {
             val original = if (isServiceSender(sender)) Originaly.bySender(key)?.official ?: emptySet() else emptySet()
             val official = (known?.second ?: emptySet()) + original + (learned ?: emptySet())
             val name = known?.first ?: sender.trim()
-            val foreign = links.filterNot { siteBelongs(key, it, official) }
+            // Odkaz jinam není: odkaz na aplikaci firmy ani na jiný ověřený web (Tesco Mobile → clubcard.cz, banka → bankid.cz)
+            val appSites = links(text).filter { Originaly.isAppLink(it.host) }.map { siteOf(it.host) }.toSet()
+            val otherSites = links(text).filterNot { Originaly.isAppLink(it.host) }.map { siteOf(it.host) }.toSet()
+            val foreign = links.filterNot { siteBelongs(key, it, official) || isOfficialSite(it) ||
+                (it in appSites && it !in otherSites) }
             val trusted = known != null || !learned.isNullOrEmpty() ||
                 (links.isNotEmpty() && foreign.isEmpty()) // jméno odesílatele sedí na stránku v odkazu
             // U známého odesílatele vadí jen to, co je opravdu nebezpečné (viz Rule.soft)
@@ -424,7 +429,8 @@ object ScamCheck {
             if (trusted && !danger && foreign.isEmpty()) {
                 val why = if (known == null && !learned.isNullOrEmpty()) "Rodina už zprávy od $name schválila."
                           else if (links.isEmpty()) "Zpráva od $name, nechce žádné kódy ani peníze."
-                          else "Odkaz vede na oficiální stránku ${links.first()}."
+                          else otherSites.firstOrNull()?.let { "Odkaz vede na oficiální stránku $it." }
+                              ?: "Odkaz vede do aplikace $name."
                 val what = if (isServiceSender(sender)) "Reklama nebo informace od $name." else "Zpráva od $name."
                 return Result(Level.OK, "$what $why", listOf(if (isServiceSender(sender)) "Reklama" else "Schváleno"), promo = true)
             }
@@ -478,7 +484,8 @@ object ScamCheck {
         val senderSites = knownSenders[key]?.second ?: emptySet()
         val foreign = hosts.filter { h ->
             val site = siteOf(h)
-            !Originaly.isAnyOfficial(h) && !Originaly.isNeutral(h) && h !in Originaly.shorteners &&
+            !Originaly.isAnyOfficial(h) && !Originaly.isNeutral(h) && !Originaly.isAppLink(h) && !isOfficialSite(h) &&
+                h !in Originaly.shorteners &&
                 site !in approved && !(isServiceSender(sender) && siteBelongs(key, site, senderSites))
         }
         val o = named.first()
@@ -494,7 +501,7 @@ object ScamCheck {
     }
 
     /** Pravý web banky, pošty, přepravce, úřadu nebo známého obchodu (i podstránky: b2c.cpost.cz, tracking.packeta.com). */
-    private fun isOfficialSite(host: String): Boolean {
+    fun isOfficialSite(host: String): Boolean {
         if (Originaly.isAnyOfficial(host)) return true
         val site = siteOf(host)
         return knownSenders.values.any { (_, d) -> site in d }

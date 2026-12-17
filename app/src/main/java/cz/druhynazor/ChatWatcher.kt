@@ -96,19 +96,19 @@ class ChatWatcher : NotificationListenerService() {
             try { cancelNotification(sbn.key) } catch (e: Exception) { Log.w("DruhyNazor", "Oznámení nejde schovat", e) }
             Blocked.add(this, key, -1L, "$title ($app)", text, app)
             Blocked.notifySenior(this, id, "$title ($app)", key, null, text, chat = true)
-            Family.notify(this, "${prefs.seniorName}: zablokovana podvodna zprava na $app",
+            Family.notify(this, "${prefs.seniorName}: zablokovana zprava ($app)",
                 SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text, prefs.seniorMale || prefs.seniorName == Prefs.OTHER),
                 reviewKey = key)
         } else if (result.level == ScamCheck.Level.SCAM) {
             Notify.show(this, id, Notify.CH_WARN, "⚠️ Pozor, podvod na $app",
                 "Od: $title. Na nic neklikejte a nic neposílejte. ${prefs.familyName} už o tom ví.", tap, Color.RED)
-            Family.notify(this, "${prefs.seniorName}: podvodná zpráva na $app",
+            Family.notify(this, "${prefs.seniorName}: podvodna zprava ($app)",
                 SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text, prefs.seniorMale || prefs.seniorName == Prefs.OTHER),
                 reviewKey = key)
         } else {
             Notify.show(this, id, Notify.CH_WARN, "⚠️ Podezřelá zpráva na $app",
                 "Od: $title. Zatím nic nedělejte, ptáme se: ${prefs.familyName}.", tap, Color.rgb(0xA8, 0x5D, 0x00))
-            Family.notify(this, "${prefs.seniorName}: podezřelá zpráva na $app",
+            Family.notify(this, "${prefs.seniorName}: podezrela zprava ($app)",
                 SmsText.alert(title, result.signs, ScamCheck.links(text).map { it.host }, text, prefs.seniorMale || prefs.seniorName == Prefs.OTHER), urgent = false,
                 reviewKey = key)
         }

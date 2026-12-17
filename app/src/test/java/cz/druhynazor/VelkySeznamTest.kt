@@ -75,4 +75,20 @@ class VelkySeznamTest {
     )
         for ((a, b) in bad) assertTrue("$a: $b", ScamCheck.check(b, a).level != ScamCheck.Level.OK)
     }
+
+    /** Staňa 17. 12.: pravá SMS od Tesco Mobile se zablokovala. Odkaz na aplikaci nebo na jiný ověřený web firmy je v pořádku. */
+    @Test fun operatoriAplikaceASesterskeWeby() {
+        val good = listOf(
+            "Tescomobile" to "Vas kredit je 50 Kc. Dobijte na tescomobile.cz/dobiti nebo v aplikaci https://tescomobile.onelink.me/abc",
+            "Tescomobile" to "Body Clubcard za tarif! Vice na tescomobile.cz/akce a clubcard.cz",
+            "Tescomobile" to "Stahnete si aplikaci Muj Tesco Mobile: https://apps.apple.com/cz/app/id1438099220",
+            "O2" to "Nova O2 TV: https://o2.onelink.me/x vice na o2.cz",
+            "Vodafone" to "Aplikace Muj Vodafone: https://vodafone.app.link/abc",
+            "T-Mobile" to "Aplikace Muj T-Mobile https://play.google.com/store/apps/details?id=cz.tmobile",
+            "CSOB" to "Aktivujte si Bankovni identitu na bankid.cz nebo v aplikaci https://csob.onelink.me/a",
+        )
+        for ((a, b) in good) assertEquals("$a: $b", ScamCheck.Level.OK, ScamCheck.check(b, a).level)
+        // Falešný web s jménem operátora se blokuje dál
+        assertTrue(ScamCheck.check("Vase body vyprsi dnes! Uplatnete na https://tmobile-body.top/x", "T-Mobile").hard)
+    }
 }
