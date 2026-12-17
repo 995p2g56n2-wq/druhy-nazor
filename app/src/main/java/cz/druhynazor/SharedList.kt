@@ -153,6 +153,17 @@ object SharedList {
         } ?: local
         val num = numberHit(ctx, sender)
         val web = webHit(ctx, full)
+        // Firma se jménem (Tescomobile) posílá soutěž nebo přání na svůj vlastní web, který ještě neznáme
+        // (surijump.cz). Když server ověřil, že web není čerstvě založený, a zpráva nic nechce, rodinu neplašit
+        // (Staňa 17. 12.: „důchodci rádi hrají soutěže“). Falešná adresa banky nebo pošty sem nepatří (jiný znak).
+        val unknown = ScamCheck.unknownSites(full)
+        if (num == null && web == null && found.young == null && base.level != ScamCheck.Level.OK &&
+            sender != null && ScamCheck.isServiceSender(sender) && ScamCheck.onlyLinkDoubt(base.signs) &&
+            unknown.isNotEmpty() && unknown.all { it in found.established }) {
+            return ScamCheck.Result(ScamCheck.Level.OK,
+                "Reklama nebo informace od ${sender.trim()}. Odkaz vede na zavedený web ${unknown.first()}, nic po vás nechce.",
+                listOf("Reklama"), promo = true)
+        }
         val (level, sign, reason) = when {
             num?.source == Source.FAMILY -> Triple(ScamCheck.Level.SCAM, "Nahlášené číslo",
                 "Toto číslo už rodina jednou označila jako podvod.")

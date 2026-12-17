@@ -415,7 +415,7 @@ object ScamCheck {
             // Odkaz jinam není: odkaz na aplikaci firmy ani na jiný ověřený web (Tesco Mobile → clubcard.cz, banka → bankid.cz)
             val appSites = links(text).filter { Originaly.isAppLink(it.host) }.map { siteOf(it.host) }.toSet()
             val otherSites = links(text).filterNot { Originaly.isAppLink(it.host) }.map { siteOf(it.host) }.toSet()
-            val foreign = links.filterNot { siteBelongs(key, it, official) || isOfficialSite(it) ||
+            val foreign = links.filterNot { siteBelongs(key, it, official) || isOfficialSite(it) || Originaly.isBrandChannel(it) ||
                 (it in appSites && it !in otherSites) }
             val trusted = known != null || !learned.isNullOrEmpty() ||
                 (links.isNotEmpty() && foreign.isEmpty()) // jméno odesílatele sedí na stránku v odkazu
@@ -506,6 +506,17 @@ object ScamCheck {
         val site = siteOf(host)
         return knownSenders.values.any { (_, d) -> site in d }
     }
+
+    /**
+     * Weby ze zprávy, které neznáme: nejsou na seznamu firem, nejsou to odkazy do aplikace, velké známé weby
+     * ani zkracovače (surijump.cz u vánoční soutěže Tesco Mobile).
+     */
+    fun unknownSites(text: String): Set<String> = links(text).map { it.host }
+        .filterNot { isOfficialSite(it) || Originaly.isAppLink(it) || Originaly.isNeutral(it) || it in Originaly.shorteners }
+        .map { siteOf(it) }.toSet()
+
+    /** Jediná pochybnost je, že odkaz vede jinam než na známý web firmy (nic nechce, nestraší, nespěchá s penězi). */
+    fun onlyLinkDoubt(signs: List<String>) = signs.all { it in notScamSigns || it == "Odkaz jinam" }
 
     /** Znaky, které samy o sobě nejsou znakem podvodu (k „novému webu“ musí být ještě jiný, aby se blokovalo). */
     private val notScamSigns = setOf(LINK_SIGN, "Reklama", "Schváleno", "Kód", "Spěchá", "Jako doručení", "Nový web")
