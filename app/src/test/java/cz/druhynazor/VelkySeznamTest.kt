@@ -117,6 +117,9 @@ class VelkySeznamTest {
             "ePojisteni" to "OS: Neplatite za povinne ruceni zbytecne moc? Srovnejte na https://l.epojisteni.cz/abc Odhlaseni: odhlas-sms.cz/x",
             "ePojisteni" to "OS: Neplatite za pojisteni moc? Usetrete az 40 %. l.epojisteni.cz/x",
             "Mujrozvoz" to "OS: Doprava zdarma! https://www.mujrozvoz.cz partner: https://www.kosmetika-eshop.cz",
+            // Zkracovač vedle vlastního webu poplach nespouští (skill nebojimse-reklama-neni-podvod)
+            "ePojisteni" to "OS: akce l.epojisteni.cz a https://bit.ly/abc",
+            "Notino" to "OS: Soutez o parfemy! Hrajte na notino.cz/soutez, pravidla bit.ly/xyz",
         )
         for ((a, b) in ok) assertEquals("$a: $b", ScamCheck.Level.OK, ScamCheck.check(b, a).level)
         // Pořád hlásit: chce peníze, banka nebo pošta s cizím odkazem, neznámý web bez vlastního, zkracovač
@@ -124,7 +127,8 @@ class VelkySeznamTest {
             "ePojisteni" to "Vase pojistka propadne, zaplatte 49 Kc na https://l.epojisteni.cz a https://platba-pojistky.top",
             "CSOB" to "Info na csob.cz, potvrdte ucet na https://csob-info-overeni.online",
             "PojistkaCZ" to "OS: Pojisteni od 49 Kc! https://pojistka-akce.top/x",
-            "ePojisteni" to "OS: akce l.epojisteni.cz a https://bit.ly/abc",
+            "ePojisteni" to "OS: Overte svuj ucet, zadejte PIN na l.epojisteni.cz a https://bit.ly/abc",
+            "ePojisteni" to "OS: akce l.epojisteni.cz a https://epojisteni-cz.top/x",
         )
         for ((a, b) in no) assertTrue("$a: $b", ScamCheck.check(b, a).level != ScamCheck.Level.OK)
     }
