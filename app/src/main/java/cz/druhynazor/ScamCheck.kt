@@ -431,8 +431,11 @@ object ScamCheck {
             // (ty si podvodníci půjčují nejčastěji, tam platí přísná kontrola). Staňa 21. 12.: reklama nemá plašit rodinu.
             val own = links.filter { siteBelongs(key, it, official) || isOfficialSite(it) }
             if (isServiceSender(sender) && own.isNotEmpty() && foreign.isNotEmpty() && Originaly.bySender(key) == null &&
-                hits.none { it.danger } && hits.all { it.sign in notScamSigns } &&
-                foreign.none { it in Originaly.shorteners || Originaly.lookalike(it) != null }) {
+                // Skill „nebojimse-reklama-neni-podvod“ (Staňa 21. 12.): poplach jen když něco chce (peníze, kód, PIN,
+                // přihlášení, kartu) nebo je tu falešná adresa. Odhlášení, partner ani zkracovač poplach nespouští.
+                hits.none { it.danger || it.sign in setOf("Chce zaplatit", "Jsi to ty?") } &&
+                // Falešná adresa: cizí web se jménem odesílatele (epojisteni-cz.top) nebo jménem banky či pošty
+                foreign.none { Originaly.lookalike(it) != null || (key.length >= 4 && norm(it).contains(key)) }) {
                 return Result(Level.OK, "Reklama od $name. Odkaz vede na její web ${own.first()}, nic po vás nechce.",
                     listOf("Reklama"), promo = true)
             }
