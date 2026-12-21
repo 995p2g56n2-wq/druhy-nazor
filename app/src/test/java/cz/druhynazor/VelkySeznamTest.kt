@@ -110,4 +110,22 @@ class VelkySeznamTest {
         assertTrue(!ScamCheck.onlyLinkDoubt(ScamCheck.check(podvod, "Tescomobile").signs))
         assertTrue(!ScamCheck.onlyLinkDoubt(ScamCheck.check("Overte ucet: https://csob-overeni.com", "CSOB").signs))
     }
+
+    /** Staňa 21. 12.: reklama od ePojištění (vlastní web + další odkaz) šla rodině jako podezřelá. */
+    @Test fun reklamaBezneFirmy() {
+        val ok = listOf(
+            "ePojisteni" to "OS: Neplatite za povinne ruceni zbytecne moc? Srovnejte na https://l.epojisteni.cz/abc Odhlaseni: odhlas-sms.cz/x",
+            "ePojisteni" to "OS: Neplatite za pojisteni moc? Usetrete az 40 %. l.epojisteni.cz/x",
+            "Mujrozvoz" to "OS: Doprava zdarma! https://www.mujrozvoz.cz partner: https://www.kosmetika-eshop.cz",
+        )
+        for ((a, b) in ok) assertEquals("$a: $b", ScamCheck.Level.OK, ScamCheck.check(b, a).level)
+        // Pořád hlásit: chce peníze, banka nebo pošta s cizím odkazem, neznámý web bez vlastního, zkracovač
+        val no = listOf(
+            "ePojisteni" to "Vase pojistka propadne, zaplatte 49 Kc na https://l.epojisteni.cz a https://platba-pojistky.top",
+            "CSOB" to "Info na csob.cz, potvrdte ucet na https://csob-info-overeni.online",
+            "PojistkaCZ" to "OS: Pojisteni od 49 Kc! https://pojistka-akce.top/x",
+            "ePojisteni" to "OS: akce l.epojisteni.cz a https://bit.ly/abc",
+        )
+        for ((a, b) in no) assertTrue("$a: $b", ScamCheck.check(b, a).level != ScamCheck.Level.OK)
+    }
 }

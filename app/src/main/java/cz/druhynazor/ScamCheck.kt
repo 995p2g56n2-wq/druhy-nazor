@@ -426,6 +426,16 @@ object ScamCheck {
             if (trusted && !danger && foreign.isEmpty() && delivery) {
                 return Result(Level.OK, codeReason, listOf("Kód"), promo = true)
             }
+            // Reklama od běžné firmy (ePojisteni, e-shop): jeden odkaz vede na její vlastní web (l.epojisteni.cz),
+            // další odkaz je třeba odhlášení nebo partner. Nic nechce, nestraší, není to banka, pošta, operátor ani úřad
+            // (ty si podvodníci půjčují nejčastěji, tam platí přísná kontrola). Staňa 21. 12.: reklama nemá plašit rodinu.
+            val own = links.filter { siteBelongs(key, it, official) || isOfficialSite(it) }
+            if (isServiceSender(sender) && own.isNotEmpty() && foreign.isNotEmpty() && Originaly.bySender(key) == null &&
+                hits.none { it.danger } && hits.all { it.sign in notScamSigns } &&
+                foreign.none { it in Originaly.shorteners || Originaly.lookalike(it) != null }) {
+                return Result(Level.OK, "Reklama od $name. Odkaz vede na její web ${own.first()}, nic po vás nechce.",
+                    listOf("Reklama"), promo = true)
+            }
             if (trusted && !danger && foreign.isEmpty()) {
                 val why = if (known == null && !learned.isNullOrEmpty()) "Rodina už zprávy od $name schválila."
                           else if (links.isEmpty()) "Zpráva od $name, nechce žádné kódy ani peníze."
